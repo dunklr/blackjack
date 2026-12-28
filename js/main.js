@@ -28,14 +28,15 @@
   // Spielstand
   const KEY = 'siebzehn-und-vier';
   // hearts nimmst du von Gegner zu Gegner mit. rivalHearts 0 heißt: Der Gegner beginnt mit vollen Herzen.
-  const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, rivalHearts: 0, lastBet: 10, best: 0, muted: false, style: STYLES[0].id });
+  const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, golden: 0, rivalHearts: 0, lastBet: 10, best: 0, muted: false, style: STYLES[0].id });
   const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style });
   let save = fresh();
   try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
   if (!RIVALS[save.rival]) save.rival = 0;
   if (save.gold === 0 || save.hearts === 0) save = newRun(); // Das Spiel war schon vorbei
   const within = (n, max) => Number.isInteger(n) && n > 0 && n <= max;
-  if (!within(save.hearts, PLAYER_HEARTS)) save.hearts = PLAYER_HEARTS;
+  if (!within(save.golden, save.rival)) save.golden = 0; // höchstens eins je besiegtem Gegner
+  if (!within(save.hearts - save.golden, PLAYER_HEARTS)) Object.assign(save, { hearts: PLAYER_HEARTS, golden: 0 });
   if (!within(save.rivalHearts, RIVALS[save.rival].hearts)) save.rivalHearts = 0;
   if (!Number.isInteger(save.gold) || save.gold < 0) save.gold = START_GOLD;
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
@@ -211,7 +212,7 @@
   function showGold() {
     // Ein offener Einsatz gehört noch dir, falls die Seite mitten in der Runde neu lädt.
     save.gold = duel.gold + (duel.playing ? duel.staked : 0);
-    if (duel.rivalHearts) Object.assign(save, { hearts: duel.playerHearts, rivalHearts: duel.rivalHearts });
+    if (duel.rivalHearts) Object.assign(save, { hearts: duel.playerHearts, golden: duel.goldenHearts, rivalHearts: duel.rivalHearts });
     store();
     $('gold').textContent = duel.gold;
     const open = duel.playing || scene.coins.length > 0;
@@ -245,21 +246,23 @@
   const HEART = ['.kk...kk.', 'khrk.krrk', 'khrrkrrrk', 'krrrrrrdk', '.krrrrdk.', '..krrdk..', '...kdk...', '....k....'];
   const root = document.documentElement.style;
   root.setProperty('--heart', iconUrl(HEART, { k: '#1a0a12', r: '#d8403c', h: '#ffc9a8', d: '#8a1c2c' }));
+  root.setProperty('--heart-golden', iconUrl(HEART, { k: '#1a0a12', r: '#f0b429', h: '#fff6c8', d: '#a8641a' }));
   root.setProperty('--heart-empty', iconUrl(HEART, { k: '#1a0a12', r: '#3b2a35', h: '#4c3844', d: '#2c1e28' }));
 
 
-  function hearts(el, have, max, label) {
-    const before = Number(el.dataset.have ?? have);
-    el.dataset.have = have;
-    el.setAttribute('aria-label', `${label}: ${have} von ${max} Herzen`);
-    el.replaceChildren(...Array.from({ length: max }, (_, i) => {
-      const h = document.createElement('i');
-      h.className = i < have ? 'heart' : i < before ? 'heart empty lost' : 'heart empty';
-      return h;
-    }));
+  // golden: zusätzliche Herzen. Sie stehen hinter den roten und verschwinden, wenn sie verloren sind.
+  function hearts(el, have, max, label, golden = 0) {
+    const [redBefore, goldBefore] = (el.dataset.have ?? `${have} ${golden}`).split(' ').map(Number);
+    el.dataset.have = `${have} ${golden}`;
+    el.setAttribute('aria-label', `${label}: ${have} von ${max} Herzen${golden ? `, dazu ${golden} ${golden === 1 ? 'goldenes' : 'goldene'}` : ''}`);
+    const heart = (name) => Object.assign(document.createElement('i'), { className: name });
+    el.replaceChildren(
+      ...Array.from({ length: max }, (_, i) => heart(i < have ? 'heart' : i < redBefore ? 'heart empty lost' : 'heart empty')),
+      ...Array.from({ length: Math.max(golden, goldBefore) }, (_, i) => heart(i >= golden ? 'heart golden gone' : i >= goldBefore ? 'heart golden won' : 'heart golden')),
+    );
   }
   function showHearts() {
-    hearts($('playerHearts'), duel.playerHearts, PLAYER_HEARTS, 'Du');
+    hearts($('playerHearts'), duel.playerHearts - duel.goldenHearts, PLAYER_HEARTS, 'Du', duel.goldenHearts);
     hearts($('rivalHearts'), duel.rivalHearts, duel.rival.hearts, foe().name);
     $('rivalName').textContent = foe().name;
   }
@@ -381,7 +384,7 @@
     if (paused) { resumeDuel(); return; }
     busy = true;
     document.body.dataset.view = 'game';
-    duel = new Duel(save.rival, Math.random, save.gold, { player: save.hearts, rival: save.rivalHearts });
+    duel = new Duel(save.rival, Math.random, save.gold, { player: save.hearts, golden: save.golden, rival: save.rivalHearts });
     scene.showRival = true;
     scene.setRival(save.rival);
     scene.deckCount = 52;
@@ -525,11 +528,11 @@
     if (save.rival < RIVALS.length - 1) {
       save.rival++;
       const left = duel.playerHearts;
-      Object.assign(save, { hearts: left, rivalHearts: 0 });
+      Object.assign(save, { hearts: left, golden: duel.goldenHearts, rivalHearts: 0 });
       store();
       sheet({
         title: 'Sieg!',
-        text: () => `${named(beaten)} ${style.text.loot(prize)}. Du hast jetzt ${gold} ${style.text.money} und nimmst ${left === 1 ? 'dein letztes Herz' : `deine ${left} Herzen`} mit. Als Nächstes kommt ${named(beaten + 1).replace(/^Der /, 'der ')}.`,
+        text: () => `${named(beaten)} ${style.text.loot(prize)}. Du hast jetzt ${gold} ${style.text.money}. Für den Sieg gibt es ein goldenes Herz dazu, damit gehst du mit ${left} Herzen weiter. Als Nächstes kommt ${named(beaten + 1).replace(/^Der /, 'der ')}.`,
         primary: 'Weiterspielen', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
       });
       return;

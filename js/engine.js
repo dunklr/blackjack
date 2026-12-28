@@ -41,11 +41,12 @@ globalThis.BJ = globalThis.BJ || {};
   // Ein Duell gegen einen Gegner. phase: 'idle' | 'player' | 'dealer' | 'settled'
   // hands enthält eine Hand, nach dem Teilen zwei; active ist die Hand, die gerade gespielt wird.
   class Duel {
-    // hearts: { player, rival } setzt einen früheren Stand fort, sonst beginnen beide mit vollen Herzen.
+    // hearts: { player, golden, rival } setzt einen früheren Stand fort, sonst beginnen beide mit vollen Herzen.
     constructor(rivalIndex, rng = Math.random, gold = START_GOLD, hearts = {}) {
       this.rng = rng;
       this.rival = RIVALS[rivalIndex];
       this.playerHearts = hearts.player || PLAYER_HEARTS;
+      this.goldenHearts = hearts.golden || 0; // so viele davon sind für besiegte Gegner dazugekommen
       this.rivalHearts = hearts.rival || this.rival.hearts;
       this.gold = gold;
       this.payout = null; // { net, back, prize } der letzten Runde
@@ -195,7 +196,13 @@ globalThis.BJ = globalThis.BJ || {};
         r = { winner: net > 0 ? 'player' : net < 0 ? 'rival' : null, reason: 'split', damage: Math.abs(net), hands: each };
       }
       if (r.winner === 'player') this.rivalHearts = Math.max(0, this.rivalHearts - r.damage);
-      if (r.winner === 'rival') this.playerHearts = Math.max(0, this.playerHearts - r.damage);
+      if (r.winner === 'rival') {
+        // Die goldenen gehen zuerst.
+        this.playerHearts = Math.max(0, this.playerHearts - r.damage);
+        this.goldenHearts = Math.max(0, this.goldenHearts - r.damage);
+      }
+      // Für jeden besiegten Gegner gibt es ein goldenes Herz, solange noch einer kommt.
+      if (this.rivalHearts === 0 && this.rival !== RIVALS.at(-1)) { this.playerHearts++; this.goldenHearts++; }
       this.result = r;
       this.phase = 'settled';
       this.pay(each);

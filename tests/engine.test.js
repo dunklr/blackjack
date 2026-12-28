@@ -237,3 +237,29 @@ test('Zufällige Duelle laufen immer zu Ende', () => {
     }
   }
 });
+
+test('Herzen: Ein besiegter Gegner bringt ein goldenes, der letzte nicht', () => {
+  const beat = (rival, hearts) => {
+    const d = duel('K K 9 8', rival);
+    Object.assign(d, { rivalHearts: 1, ...hearts });
+    d.stand(); finish(d);
+    return [d.playerHearts, d.goldenHearts];
+  };
+  assert.deepEqual(beat(0), [6, 1]);
+  assert.deepEqual(beat(1, { playerHearts: 2, goldenHearts: 0 }), [3, 1]);
+  assert.deepEqual(beat(2, { playerHearts: 7, goldenHearts: 2 }), [8, 3]);
+  assert.deepEqual(beat(3, { playerHearts: 4, goldenHearts: 0 }), [4, 0]);
+});
+
+test('Herzen: Goldene gehen zuerst verloren', () => {
+  const lose = (player, golden) => {
+    const d = duel('9 A 9 K', 1);
+    if (d.phase === 'settled') { d.phase = 'player'; }
+    Object.assign(d, { playerHearts: player, goldenHearts: golden });
+    d.settle();
+    return [d.playerHearts, d.goldenHearts];
+  };
+  assert.deepEqual(lose(6, 1), [5, 0]);
+  assert.deepEqual(lose(5, 2), [4, 1]);
+  assert.deepEqual(lose(3, 0), [2, 0]);
+});

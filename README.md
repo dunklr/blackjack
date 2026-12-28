@@ -18,7 +18,7 @@ Repository herunterladen (**Code → Download ZIP**), entpacken und `index.html`
 | D | Doppelschlag (im Casino: Verdoppeln): genau eine Karte, die Hand zählt zwei Herzen |
 | T | Teilen: aus zwei gleich hohen Karten werden zwei Hände |
 
-Du hast fünf Herzen. Wer eine Runde verliert, verliert ein Herz, ein Blackjack von dir nimmt dem Gegner zwei. Der Gegner zieht bis 16 und steht ab 17. Besiegst du einen Gegner, nimmst du deine übrigen Herzen mit zum nächsten. Ohne Herzen ist das Spiel vorbei, und du fängst beim ersten Gegner neu an. Der Fortschritt bleibt im Browser gespeichert.
+Du hast fünf Herzen. Wer eine Runde verliert, verliert ein Herz, ein Blackjack von dir nimmt dem Gegner zwei. Der Gegner zieht bis 16 und steht ab 17. Besiegst du einen Gegner, nimmst du deine übrigen Herzen mit zum nächsten und bekommst ein goldenes dazu. Die goldenen gehen zuerst verloren. Ohne Herzen ist das Spiel vorbei, und du fängst beim ersten Gegner neu an. Der Fortschritt bleibt im Browser gespeichert.
 
 ### Gold
 
