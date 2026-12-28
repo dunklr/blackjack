@@ -10,6 +10,7 @@ globalThis.BJ = globalThis.BJ || {};
     pale: ['#2c1a22', '#6a4146', '#a4705f', '#cf9d7e', '#e8c3a0', '#f8e2c4'],
     bone: ['#1b1722', '#4b4246', '#857866', '#bcae8c', '#e2d8b2', '#fbf6dc'],
     linen: ['#2a2026', '#574548', '#8b7568', '#bba68a', '#ddccaa', '#f3e8cb'],
+    foam: ['#4a3a38', '#a08a78', '#cbb596', '#e6d6b4', '#f6ecd0', '#fffbec'],
     leather: ['#1a0d10', '#3a1d1a', '#5e3324', '#85502f', '#ab7440', '#cf9c5b'],
     habit: ['#150d12', '#2a1a1c', '#432a26', '#5f3e32', '#7d5640', '#9d7350'],
     shroud: ['#06060c', '#0f0f1a', '#1b1c2b', '#2b2d41', '#3f425b', '#5b5f7b'],

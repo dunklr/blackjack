@@ -59,13 +59,20 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     const stackOf = (seat) => table.players[seat].stack - (paid || !table.result ? 0 : table.result.won[seat]);
+    // Marken am Platz: D gibt, SB und BB zahlen den kleinen und den großen Blind.
+    function marks(seat) {
+      if (table.phase === 'idle') return [];
+      return [['D', table.button, 'Geber'], ['SB', table.small, 'Small Blind'], ['BB', table.big, 'Big Blind']].filter(([, at]) => at === seat)
+        .map(([text, , title]) => Object.assign(document.createElement('i'), { className: `mark ${text.toLowerCase()}`, textContent: text, title }));
+    }
     function show() {
       const { L } = scene;
       const { players, phase } = table;
       const inHand = phase !== 'idle';
       $('pGold').textContent = stackOf(0);
       const bet = inHand && phase !== 'done' ? players[0].bet : 0;
-      $('pBet').textContent = bet ? `Einsatz ${bet}` : `Tisch ${save.table}`;
+      const allIn = inHand && phase !== 'done' && !players[0].stack && players[0].total;
+      $('pBet').textContent = allIn ? `All-in ${allIn}` : bet ? `Einsatz ${bet}` : `Tisch ${save.table}`;
       $('pBlinds').textContent = `Blinds ${(inHand ? table.bigBlind : table.blind) / 2}/${inHand ? table.bigBlind : table.blind}`;
       $('pBest').textContent = `Rekord ${save.best}`;
       const pot = phase === 'done' ? (paid ? 0 : table.finalPot) : table.pot;
@@ -79,8 +86,7 @@ globalThis.BJ = globalThis.BJ || {};
         const gone = !p.stack && !p.cards.length;
         plate.hidden = gone;
         plate.firstChild.textContent = game.style().rivals[seat - 1].short;
-        plate.lastChild.textContent = stackOf(seat);
-        plate.classList.toggle('dealer', inHand && table.button === seat);
+        plate.lastChild.replaceChildren(String(stackOf(seat)), ...marks(seat));
         plate.classList.toggle('active', phase === 'bet' && table.turn === seat);
         plate.classList.toggle('folded', inHand && p.folded);
         place(plate, seatX(seat), L.horizon);
@@ -89,7 +95,7 @@ globalThis.BJ = globalThis.BJ || {};
         note.textContent = notes[seat] || '';
         place(note, seatX(seat), min(L.boardY - 15, L.dealerY + CARD_H - 9));
       }
-      $('pDealer').hidden = !(inHand && table.button === 0);
+      $('pMarks').replaceChildren(...marks(0));
       // Dein Blatt in Worten, sobald du deine Karten kennst
       const known = cards.filter((c) => c.faceUp && (c.seat === 0 || c.seat === 'board'));
       const own = known.filter((c) => c.seat === 0).length === 2 && !players[0].folded;
@@ -225,6 +231,7 @@ globalThis.BJ = globalThis.BJ || {};
           const start = table.board.length;
           const dealt = table.deal();
           notes = {};
+          for (const seat of RIVALS) if (!table.players[seat].folded && !table.players[seat].stack) notes[seat] = 'All-in';
           show();
           for (let i = 0; i < dealt.length; i++) await lay('board', start + i, dealt[i]);
           await turnUp(cardsOf('board').filter((c) => !c.faceUp));
@@ -311,9 +318,9 @@ globalThis.BJ = globalThis.BJ || {};
 
     async function finish() {
       const { result, players } = table;
-      const { won, net, shown, best } = result;
+      const { won, net, shown, best, pots, back } = result;
       const winners = won.map((n, i) => (n ? i : -1)).filter((i) => i >= 0);
-      const top = winners.reduce((a, b) => (won[b] > won[a] ? b : a));
+      const [top] = pots[0].winners; // Den Haupttopf gewinnt das beste Blatt
       notes = {};
       show();
       if (shown) {
@@ -345,10 +352,15 @@ globalThis.BJ = globalThis.BJ || {};
         const name = (i) => (i ? rivals[i - 1].short : 'Du');
         const hand = shown ? ` mit ${WITH[best[top].name]}` : '';
         let line;
-        if (winners.length > 1 && shown && winners.every((i) => best[i].value === best[top].value)) line = `Geteilter Topf: ${winners.map(name).join(' und ')}${hand}.`;
+        const list = (seats) => seats.map(name).join(' und ');
+        if (pots.length > 1) {
+          // Wer nur einen Teil mitgehen konnte, spielt nur um den Haupttopf. Um den Rest spielen die anderen.
+          line = pots.map((p, i) => `${i ? 'Nebentopf' : 'Haupttopf'} ${p.amount}: ${list(p.winners)} mit ${WITH[best[p.winners[0]].name]}.`).join(' ');
+        } else if (winners.length > 1) line = `Geteilter Topf ${pots[0].amount}: ${list(winners)}${hand}.`;
         else if (top === 0) line = shown ? `Du gewinnst ${won[0]} ${money}${hand}.` : `Alle passen. Der Topf mit ${won[0]} ${money} gehört dir.`;
         else line = `${name(top)} gewinnt ${won[top]} ${money}${hand}.`;
         if (busted.length) line += ` ${busted.map(name).join(' und ')} ${busted.length > 1 ? 'sind' : 'ist'} pleite.`;
+        if (shown && back.seat === 0 && back.amount) line += ` ${back.amount} ${money} waren nicht gedeckt und kommen zu dir zurück.`;
         return line + (record ? ' Neuer Rekord!' : '');
       });
       $('pMessage').hidden = false;
@@ -436,8 +448,10 @@ globalThis.BJ = globalThis.BJ || {};
     $('pNext').onclick = () => { if (!$('pAfter').hidden) { $('pAfter').hidden = true; startHand(); } };
     for (const b of $('pRaises').children) {
       b.onclick = () => {
+        if (!mine) return;
         const step = table.bigBlind;
         aim = b.dataset.aim ? aims()[b.dataset.aim] : aim + (b.id === 'pMore' ? step : -step);
+        if (b.dataset.aim === 'all') { act('raise'); return; } // All-in gilt sofort
         sound.tap();
         showControls();
       };

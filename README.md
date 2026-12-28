@@ -42,6 +42,8 @@ Bei der Null verlieren alle Felder außer der Null selbst. Der Vorteil der Bank 
 
 Texas Hold'em ohne Limit gegen alle vier Gegner zugleich, wieder mit eigener Kasse und eigenem Rekord. Alle starten mit 100. Die Blinds beginnen bei 1/2 und steigen alle sechs Runden. Sind alle vier pleite, geht es mit deinem Gewinn am nächsten Tisch weiter, dort bringt jeder Gegner halb so viel mit wie du. Bist du pleite, beginnt eine neue Partie. Lädt die Seite mitten in einer Runde neu, wird diese Runde gestrichen.
 
+Bei ungleichen All-ins gibt es Haupttopf und Nebentöpfe, ungedeckter Einsatz kommt zurück. Marken am Platz zeigen Geber (D), Small Blind (SB) und Big Blind (BB).
+
 Die Gegner entscheiden nur nach ihren eigenen und den offenen Karten. Mehr reicht ihnen `view()` in `js/poker.js` nicht heraus, ein Test prüft das. Sie schätzen ihre Gewinnchance durch Auslosen und spielen verschieden: Der erste geht gern mit, der zweite wartet auf gute Karten, der dritte greift an und blufft, der vierte rechnet.
 
 Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde beim Blackjack oder Poker wartet dort, bis du das Spiel wieder öffnest.

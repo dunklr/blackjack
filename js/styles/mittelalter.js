@@ -1,7 +1,7 @@
 // Stil "Mittelalter": Tavernen und Burgen, Panzerhand, altdeutsche Karten, Goldmünzen.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Pix, RAMPS, raster, ell, cap, plate, poly, textured, mail, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
+  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, textured, mail, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
 
   // --- Räume und Tisch ---
   const THEMES = [
@@ -113,6 +113,30 @@ globalThis.BJ = globalThis.BJ || {};
     return p.canvas();
   }
 
+  // Bierkrug, schräg von oben: Dauben, zwei Eisenreifen und Boden wölben sich nach vorn, also nach unten.
+  const MUG_W = 14.5;
+  const MUG = [
+    ell(8, 15, 21, 5, 'wood', { soft: true, bias: -3 }),
+    cap(12, -6, 20, -5, 2.7, 2.7, 'wood', { bias: 0.4 }), cap(20, -5, 20, 5, 2.7, 2.7, 'wood', { bias: 0.4 }), cap(20, 5, 12, 8, 2.7, 2.7, 'wood', { bias: 0.4 }),
+    {
+      ramp: 'leather',
+      at(u, v) {
+        const a = u / MUG_W;
+        if (Math.abs(a) >= 1) return null;
+        const h = v - 4.4 * Math.sqrt(1 - a * a); // Höhe am Krug, die Wölbung herausgerechnet
+        if (h < -13 || h > 12) return null;
+        const hoop = [-6.5, 7].find((at) => Math.abs(h - at) < 2.3);
+        if (hoop !== undefined) return { ramp: 'steel', nx: a * 0.93, ny: 0, edge: Math.abs(h - hoop) > 1.4 || MUG_W - Math.abs(u) < 1.2, bias: -0.3 };
+        const stave = Math.abs(((Math.asin(a) / 0.44 + 10.5) % 1) - 0.5) > 0.42;
+        return { nx: a * 0.93, ny: 0, edge: MUG_W - Math.abs(u) < 1.2 || h > 11, bias: h < -11 ? 1.4 : stave ? -1.6 : 0.2 };
+      },
+    },
+    ell(0, -13, MUG_W, 4.6, 'leather', { bias: 1.2 }),
+    ell(0, -13, MUG_W - 2, 3.4, 'linen', { soft: true, bias: 0.4 }),
+    // Schaum: ein Haufen, der vorn über den Rand läuft
+    blob([[-8.5, -15, 8.5, -15, 4.6, 4.6], [-3, -18, 4, -18, 4, 3.4], [-7, -12, -7, -4, 2.6, 2], [3, -11, 3, -8, 2.4, 1.8]], [[-6, -17, 4, 2], [1, -20, 4, 2], [7, -16, 4, 2]], 'foam', { bevel: 5, melt: 4 }),
+  ];
+
   function buildTable(L) {
     const { W, H, cx, horizon } = L;
     const h = H - horizon;
@@ -154,13 +178,7 @@ globalThis.BJ = globalThis.BJ || {};
     if (L.wide) {
       // Bierkrug und Kerze
       const mx = cx - Math.min(L.propX || 172, cx - 26);
-      raster(p, [
-        ell(6, 13, 22, 7, 'wood', { soft: true, bias: -3 }),
-        cap(12, -9, 20, -6, 2.6, 2.6, 'wood'), cap(20, -6, 19, 5, 2.6, 2.6, 'wood'), cap(19, 5, 11, 7, 2.6, 2.6, 'wood'),
-        plate(0, -14, 14, 26, 29, 'leather', { bow: 3 }),
-        plate(0, -10, -7, 27, 27, 'black', { bow: 3, bias: 1 }), plate(0, 7, 10, 29, 29, 'black', { bow: 3, bias: 1 }),
-        ell(-6, -14, 6, 5, 'linen', { bias: 1 }), ell(6, -14, 7, 5, 'linen', { bias: 0.6 }), ell(0, -16, 7, 5, 'linen', { bias: 1.2 }),
-      ], { ox: mx, oy: 38 });
+      raster(p, [...MUG], { ox: mx, oy: 38 });
       raster(p, [
         ell(5, 15, 17, 5, 'wood', { soft: true, bias: -3 }),
         ell(0, 13, 13, 5, 'brass'), ell(0, 11, 9, 3, 'brass', { bias: -1 }),

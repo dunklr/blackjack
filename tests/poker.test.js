@@ -95,6 +95,42 @@ test('Nebentöpfe: Wer wenig setzt, gewinnt auch nur wenig', () => {
   assert.deepEqual(t.players.map((p) => p.stack), [60, 60, 50, 0, 0]);
 });
 
+test('Zwei kurze All-ins hintereinander öffnen das Erhöhen, sobald sie zusammen eine volle Erhöhung ergeben', () => {
+  const u = new Poker({ stacks: [100, 100, 15, 19, 100], button: 2 });
+  u.start(); // Blinds bei 4 und 0: Platz 1 beginnt
+  u.act('raise', 10); u.act('raise', 15); u.act('raise', 19); u.act('fold'); u.act('fold');
+  assert.equal(u.turn, 1);
+  assert.equal(u.options.canRaise, false); // Mitspieler sind alle all-in, es gibt niemanden zum Erhöhen
+  const v = new Poker({ stacks: [100, 100, 15, 19, 100], button: 2 });
+  v.start();
+  v.act('raise', 10); v.act('raise', 15); v.act('raise', 19); v.act('call'); v.act('fold');
+  assert.equal(v.options.canRaise, true);
+});
+
+test('Ein zu kurzer großer Blind verlangt von niemandem mehr, als er selbst hält', () => {
+  const t = new Poker({ stacks: [100, 0, 1, 0, 0], button: 2 });
+  t.start(); // Platz 0 zahlt den kleinen Blind 1, Platz 2 hat nur noch 1
+  assert.equal(t.phase, 'deal'); // nichts mehr zu entscheiden
+  const u = new Poker({ stacks: [0, 322, 3, 6, 334], button: 4, hands: 18 });
+  u.start(); // Blinds 5/10, Platz 2 und 3 sind damit all-in
+  u.act('fold');
+  assert.equal(u.options.toCall, 6);
+});
+
+test('Haupttopf und Nebentopf werden getrennt ausgewiesen, Überschuss kommt zurück', () => {
+  const t = new Poker({ stacks: [100, 20, 50, 0, 0], button: 2 });
+  t.start(); // Platz 0 beginnt
+  t.players[0].cards = cards('Dh De');
+  t.players[1].cards = cards('Ah Ae');
+  t.players[2].cards = cards('Kh Ke');
+  t.deck = cards('2h 7e 9s 3l 4s').reverse();
+  t.act('raise', 100); t.act('call'); t.act('call');
+  while (t.phase !== 'done') t.deal();
+  assert.deepEqual(t.result.pots, [{ amount: 60, winners: [1] }, { amount: 60, winners: [2] }]);
+  assert.deepEqual(t.result.back, { seat: 0, amount: 50 });
+  assert.deepEqual(t.players.map((p) => p.stack), [50, 60, 60, 0, 0]);
+});
+
 test('Geteilter Topf', () => {
   const t = new Poker({ stacks: [50, 50, 0, 0, 0], button: 1 });
   t.start();

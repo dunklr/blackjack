@@ -93,7 +93,7 @@ globalThis.BJ = globalThis.BJ || {};
       this.rng = rng;
       this.unit = unit;
       this.hands = hands;
-      this.players = stacks.map((stack) => ({ stack, bet: 0, total: 0, cards: [], folded: true, acted: false, mayRaise: true }));
+      this.players = stacks.map((stack) => ({ stack, bet: 0, total: 0, cards: [], folded: true, acted: false, actedAt: 0 }));
       this.button = button < 0 ? Math.floor(rng() * stacks.length) : button;
       this.board = [];
       this.phase = 'idle'; // idle | bet | deal | done
@@ -129,7 +129,7 @@ globalThis.BJ = globalThis.BJ || {};
       this.bigBlind = this.blind;
       this.hands++;
       const deck = newDeck(this.rng);
-      for (const p of this.players) Object.assign(p, { bet: 0, total: 0, cards: [], folded: !has(p), acted: false, mayRaise: true });
+      for (const p of this.players) Object.assign(p, { bet: 0, total: 0, cards: [], folded: !has(p), acted: false, actedAt: 0 });
       const seated = this.players.filter((p) => !p.folded).length;
       // Zu zweit zahlt der Geber den kleinen Blind.
       this.small = seated === 2 ? this.button : this.after(this.button, has);
@@ -147,10 +147,17 @@ globalThis.BJ = globalThis.BJ || {};
       this.advance();
     }
 
+    // So viel kann der reichste Mitspieler in dieser Setzrunde höchstens halten. Mehr muss niemand ausgleichen,
+    // wichtig etwa, wenn der große Blind nur noch einen Teil zahlen konnte.
+    reach(p) { return Math.max(0, ...this.players.filter((o) => o !== p && !o.folded).map((o) => o.bet + o.stack)); }
+
+    // Einsatz, den p ausgleichen muss
+    due(p) { return Math.min(this.current, this.reach(p)); }
+
     // Wer muss noch handeln?
     mustAct(p) {
       if (p.folded || p.stack === 0) return false;
-      if (p.bet < this.current) return true;
+      if (p.bet < this.due(p)) return true;
       return !p.acted && this.players.some((o) => o !== p && !o.folded && o.stack > 0);
     }
 
@@ -167,7 +174,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (this.phase !== 'deal') throw new Error('Es wird noch gesetzt');
       const cards = Array.from({ length: this.board.length ? 1 : 3 }, () => this.deck.pop());
       this.board.push(...cards);
-      for (const p of this.players) Object.assign(p, { bet: 0, acted: false, mayRaise: true });
+      for (const p of this.players) Object.assign(p, { bet: 0, acted: false, actedAt: 0 });
       this.current = 0;
       this.minRaise = this.bigBlind;
       this.raises = 0;
@@ -179,31 +186,30 @@ globalThis.BJ = globalThis.BJ || {};
     // Was der Platz am Zug tun darf. min und max sind Einsätze dieser Setzrunde ("erhöhen auf").
     get options() {
       const p = this.players[this.turn];
-      const toCall = Math.min(p.stack, this.current - p.bet);
+      const toCall = Math.max(0, Math.min(p.stack, this.due(p) - p.bet));
       const max = p.bet + p.stack;
-      const others = this.players.some((o) => o !== p && !o.folded && o.stack > 0);
-      return { toCall, max, min: Math.min(max, this.current + this.minRaise), canRaise: p.mayRaise && max > this.current && others };
+      // Wer schon dran war, darf erst wieder erhöhen, wenn inzwischen mindestens eine volle Erhöhung dazukam.
+      const open = !p.acted || this.current - p.actedAt >= this.minRaise;
+      return { toCall, max, min: Math.min(max, this.current + this.minRaise), canRaise: open && max > this.current && this.reach(p) > this.current };
     }
 
     // move: 'fold' | 'call' (auch Schieben) | 'raise' mit to
     act(move, to = 0) {
       if (this.phase !== 'bet') throw new Error('Niemand ist am Zug');
       const p = this.players[this.turn];
-      const { min, max, canRaise } = this.options;
+      const { toCall, min, max, canRaise } = this.options;
       if (move === 'fold') p.folded = true;
-      else if (move === 'call') this.pay(p, this.current - p.bet);
+      else if (move === 'call') this.pay(p, toCall);
       else if (move === 'raise') {
         if (!canRaise || !Number.isInteger(to) || to < min || to > max) throw new Error('Erhöhung nicht möglich');
         const by = to - this.current;
         this.pay(p, to - p.bet);
-        // Ein All-in unter der Mindesterhöhung gibt denen, die schon dran waren, kein neues Recht zu erhöhen.
-        const full = by >= this.minRaise;
-        for (const o of this.players) if (o !== p) { if (full) o.mayRaise = true; else if (o.acted) o.mayRaise = false; o.acted = false; }
-        if (full) this.minRaise = by;
+        this.minRaise = Math.max(this.minRaise, by); // Ein kleineres All-in ändert die Mindesterhöhung nicht
         this.current = to;
         this.raises++;
       } else throw new Error('Unbekannter Zug');
       p.acted = true;
+      p.actedAt = this.current;
       this.advance();
     }
 
@@ -217,6 +223,8 @@ globalThis.BJ = globalThis.BJ || {};
       const [top, second] = [...spent].sort((a, b) => b - a);
       const lone = spent.indexOf(top);
       if (top > second) { players[lone].stack += top - second; players[lone].total = second; }
+      const back = { seat: lone, amount: top - second };
+      const pots = []; // Haupttopf zuerst, dann Nebentöpfe mit anderen Gewinnern
       const pot = this.pot;
       const shown = live.length > 1;
       const best = players.map((p) => (shown && !p.folded ? bestHand([...p.cards, ...this.board]) : null));
@@ -230,13 +238,16 @@ globalThis.BJ = globalThis.BJ || {};
         const n = players.length;
         winners.sort((a, b) => ((a - this.button - 1 + n) % n) - ((b - this.button - 1 + n) % n));
         winners.forEach((i, k) => { won[i] += Math.floor(share / winners.length) + (k < share % winners.length ? 1 : 0); });
+        const last = pots.at(-1);
+        if (last && last.winners.join() === winners.join()) last.amount += share;
+        else pots.push({ amount: share, winners });
         floor = level;
       }
       // Von Ausgestiegenen kann mehr im Topf liegen als vom letzten Verbliebenen.
       const rest = pot - won.reduce((a, b) => a + b, 0);
-      if (rest) won[won.indexOf(Math.max(...won))] += rest;
+      if (rest) { won[pots.at(-1).winners[0]] += rest; pots.at(-1).amount += rest; }
       players.forEach((p, i) => { p.stack += won[i]; });
-      this.result = { won, pot, shown, best, net: players.map((p, i) => won[i] - p.total) };
+      this.result = { won, pot, pots, back, shown, best, net: players.map((p, i) => won[i] - p.total) };
       for (const p of players) p.total = 0;
       this.finalPot = pot;
       this.turn = -1;

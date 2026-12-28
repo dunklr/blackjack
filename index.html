@@ -84,7 +84,7 @@
 
     <section id="pokerPage" data-page="poker" aria-label="Pokertisch">
       <header>
-        <div class="fighter"><b>Du <i class="coin"></i><span id="pGold" class="gold" aria-label="Dein Stand"></span><i id="pDealer" class="dealerMark" title="Du gibst" hidden>D</i></b><span id="pBet"></span></div>
+        <div class="fighter"><b>Du <i class="coin"></i><span id="pGold" class="gold" aria-label="Dein Stand"></span><span id="pMarks"></span></b><span id="pBet"></span></div>
         <div class="fighter right"><span id="pBlinds"></span><span id="pBest"></span></div>
       </header>
       <div id="seats"></div>
@@ -98,7 +98,7 @@
             <button class="btn" data-aim="min">Min</button>
             <button class="btn" data-aim="half">½ Topf</button>
             <button class="btn" data-aim="pot">Topf</button>
-            <button class="btn" data-aim="all">Alles</button>
+            <button class="btn" data-aim="all">All-in</button>
             <button id="pMore" class="btn" aria-label="Mehr">+</button>
           </div>
           <div class="row">
@@ -165,8 +165,9 @@
       <li>Texas Hold’em: Du bekommst zwei Karten, die nur du siehst. In die Mitte kommen nach und nach fünf offene für alle. Das beste Blatt aus fünf Karten gewinnt den Topf.</li>
       <li>Gesetzt wird viermal: mit deinen zwei Karten, dann nach drei, vier und fünf offenen Karten.</li>
       <li><b>Checken:</b> weiter ohne Einsatz. <b>Mitgehen:</b> den höchsten Einsatz ausgleichen. <b>Passen:</b> aussteigen, dein Einsatz bleibt im Topf.</li>
-      <li><b>Erhöhen:</b> Die obere Reihe stellt die Höhe ein, der Knopf darunter setzt sie. Die Zahl ist dein ganzer Einsatz in dieser Setzrunde.</li>
-      <li><b>Blinds:</b> Zwei Plätze links vom Geber (D) müssen vorab setzen. Alle sechs Runden steigt der Betrag.</li>
+      <li><b>Erhöhen:</b> Min, ½ Topf, Topf, − und + stellen die Höhe ein, der Knopf darunter setzt sie. Die Zahl ist dein ganzer Einsatz in dieser Setzrunde.</li>
+      <li><b>Blinds:</b> Zwei Plätze links vom Geber (D) müssen vorab setzen. Alle sechs Runden steigt der Betrag. Marken am Platz: D ist der Geber, SB zahlt den kleinen, BB den großen Blind.</li>
+      <li><b>All-in:</b> Ein Druck setzt sofort alles. Du kannst von jedem höchstens so viel gewinnen, wie du selbst gesetzt hast. Haben andere mehr, spielen sie um einen Nebentopf. Was niemand halten kann, bekommst du zurück.</li>
       <li><b>Rangfolge:</b> Paar, Zwei Paare, Drilling, Straße (fünf in Folge), Flush (fünf einer Farbe), Full House (Drilling und Paar), Vierling, Straight Flush, Royal Flush.</li>
       <li>Die Gegner kennen nur ihre eigenen und die offenen Karten. Deine sehen sie nicht.</li>
       <li>Poker hat eine eigene Kasse. Alle starten mit 100. Sind alle vier pleite, geht es mit deinem Gewinn am nächsten Tisch weiter, und die Gegner bringen je halb so viel mit wie du. Bist du pleite, beginnt eine neue Partie. Dein Rekord ist dein höchster Stand.</li>

@@ -189,12 +189,14 @@ nav { position: fixed; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); dis
 /* Poker */
 body[data-view='poker'] #speech { left: calc(var(--at, 100) * var(--u)); right: auto; bottom: auto; top: max(calc(5 * var(--u)), var(--clear-top)); transform: translateX(-50%); width: max-content; max-width: calc(120 * var(--u)); text-align: center; }
 [data-view='poker'] #speech::after { display: none; }
-[data-view='poker']:not(.narrow) .message { position: static; transform: none; width: auto; }
+[data-view='poker']:not(.narrow) .message { position: static; transform: none; width: auto; max-width: calc(255 * var(--u)); }
 .seat, .note, #pPot { position: absolute; transform: translateX(-50%); white-space: nowrap; line-height: 1; text-align: center; }
 .seat { transform: translate(-50%, -100%); min-width: calc(38 * var(--u)); padding: 2px 4px 3px; background: var(--ink); box-shadow: inset 0 0 0 1px #6b3a1c; font-size: max(16px, calc(8 * var(--u))); line-height: 0.95; }
 .seat b { display: block; font-weight: 400; }
 .seat span { color: #f7d777; font-variant-numeric: tabular-nums; }
-.seat.dealer b::after, .dealerMark { content: 'D'; display: inline-block; margin-left: 4px; padding: 0 4px 1px; font-style: normal; background: #fff6dc; color: #2a1a22; text-shadow: none; }
+.mark { display: inline-block; margin-left: 4px; padding: 0 4px 1px; font-style: normal; line-height: 1; background: #fff6dc; color: #2a1a22; text-shadow: none; }
+.mark.sb { background: #7fb2dc; }
+.mark.bb { background: #f2c14e; }
 .seat.active { box-shadow: inset 0 0 0 2px #fbe59a; }
 .seat.folded > * { opacity: 0.45; }
 .note { padding: 2px 5px 3px; background: var(--parchment); color: #2a1a22; box-shadow: 0 0 0 1px var(--ink); font-size: max(16px, calc(8 * var(--u))); }
