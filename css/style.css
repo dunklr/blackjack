@@ -32,7 +32,7 @@ body {
 canvas { position: fixed; inset: 0 auto auto 0; image-rendering: pixelated; }
 #clearTop { position: fixed; top: 0; width: 1px; height: var(--clear-top); visibility: hidden; }
 main > section { position: fixed; inset: 0; }
-[data-view='title'] nav, body:not([data-view='title']) #title, [data-view='title'] [data-page], [data-view='game'] [data-page]:not([data-page='game']), [data-view='roulette'] [data-page]:not([data-page='roulette']), [data-view='poker'] [data-page]:not([data-page='poker']) { display: none !important; }
+[data-view='title'] nav, body:not([data-view='title']) #title, [data-view='title'] [data-page], [data-view='game'] [data-page]:not([data-page='game']), [data-view='roulette'] [data-page]:not([data-page='roulette']), [data-view='poker'] [data-page]:not([data-page='poker']), [data-view='schock'] [data-page]:not([data-page='schock']) { display: none !important; }
 
 /* Knöpfe: Holz mit Metallkante, beim Drücken sinken sie ein. */
 .btn, .small { font: inherit; color: inherit; border: 0; cursor: pointer; }
@@ -179,17 +179,17 @@ nav { position: fixed; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); dis
 .narrow .field[style*='span 4'] { writing-mode: vertical-rl; }
 .narrow .field[style*='span 4'] .stake { writing-mode: horizontal-tb; }
 .narrow #controls { flex-direction: column; align-items: center; }
-.narrow:is([data-view='roulette'], [data-view='poker']) nav { flex-direction: row; justify-content: space-between; left: calc(8 * var(--u)); right: calc(8 * var(--u)); top: auto; bottom: max(2px, env(safe-area-inset-bottom, 0px) - 8px); }
-.narrow:is([data-view='roulette'], [data-view='poker']) nav .small { position: relative; }
-.narrow:is([data-view='roulette'], [data-view='poker']) nav .small::after { content: ''; position: absolute; inset: -6px -12px; } /* größere Fläche für den Finger */
-.narrow:is([data-view='roulette'], [data-view='poker']) footer { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
+.narrow:is([data-view='roulette'], [data-view='poker'], [data-view='schock']) nav { flex-direction: row; justify-content: space-between; left: calc(8 * var(--u)); right: calc(8 * var(--u)); top: auto; bottom: max(2px, env(safe-area-inset-bottom, 0px) - 8px); }
+.narrow:is([data-view='roulette'], [data-view='poker'], [data-view='schock']) nav .small { position: relative; }
+.narrow:is([data-view='roulette'], [data-view='poker'], [data-view='schock']) nav .small::after { content: ''; position: absolute; inset: -6px -12px; } /* größere Fläche für den Finger */
+.narrow:is([data-view='roulette'], [data-view='poker'], [data-view='schock']) footer { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
 [data-style='casino'] .red { background: #b3202f; } [data-style='casino'] .black { background: #14161f; } [data-style='casino'] .green { background: #1f7a4c; } [data-style='casino'] .plain { background: #0f4a30; }
 [data-style='casino'] .stake { background: #f4f2ec; color: #16161e; box-shadow: inset 0 0 0 2px #2c5fa8, 0 0 0 1px var(--ink); }
 
 /* Poker */
-body[data-view='poker'] #speech { left: calc(var(--at, 100) * var(--u)); right: auto; bottom: auto; top: max(calc(5 * var(--u)), var(--clear-top)); transform: translateX(-50%); width: max-content; max-width: calc(120 * var(--u)); text-align: center; }
-[data-view='poker'] #speech::after { display: none; }
-[data-view='poker']:not(.narrow) .message { position: static; transform: none; width: auto; max-width: calc(255 * var(--u)); }
+body:is([data-view='poker'], [data-view='schock']) #speech { left: calc(var(--at, 100) * var(--u)); right: auto; bottom: auto; top: max(calc(5 * var(--u)), var(--clear-top)); transform: translateX(-50%); width: max-content; max-width: calc(120 * var(--u)); text-align: center; }
+:is([data-view='poker'], [data-view='schock']) #speech::after { display: none; }
+:is([data-view='poker'], [data-view='schock']):not(.narrow) .message { position: static; transform: none; width: auto; max-width: calc(255 * var(--u)); }
 .seat, .note, #pPot { position: absolute; transform: translateX(-50%); white-space: nowrap; line-height: 1; text-align: center; }
 .seat { transform: translate(-50%, -100%); min-width: calc(38 * var(--u)); padding: 2px 4px 3px; background: var(--ink); box-shadow: inset 0 0 0 1px #6b3a1c; font-size: max(16px, calc(8 * var(--u))); line-height: 0.95; }
 .seat b { display: block; font-weight: 400; }
@@ -210,6 +210,19 @@ body:not(.narrow) #pHand { transform: translateX(-100%); }
 #pRaises .btn { min-width: 40px; padding-inline: calc(3 * var(--u)); }
 #pRaises [aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 .narrow #pTurn { flex-direction: column; align-items: center; }
+
+/* Schocken */
+.lid { display: inline-block; width: calc(11 * var(--u)); height: calc(8 * var(--u)); margin: 0 calc(2 * var(--u)) 0 calc(4 * var(--u)); background: var(--lid) center / contain no-repeat; image-rendering: pixelated; }
+.seat .lid { width: 17px; height: 12px; margin: 0 4px -1px 0; }
+.mark.half { background: #d8403c; color: #fff6dc; }
+#sPile { position: absolute; transform: translateX(-50%); white-space: nowrap; line-height: 1; color: #f7d777; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
+#sHand { background: var(--ink); color: #fff6dc; }
+#sHalf, #sStreak, #sBest { line-height: 1; }
+.die { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
+.die[aria-pressed='true'] { box-shadow: 0 0 0 max(2px, var(--u)) #fbe59a; }
+#sTurn { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(4 * var(--u)); }
+.narrow #sTurn { max-width: 100vw; }
+#sSix[aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 
 /* Tafeln */
 .panel {

@@ -480,6 +480,15 @@ globalThis.BJ = globalThis.BJ || {};
       lose: [[[330, 0, 0.35], [294, 0.18, 0.35], [247, 0.36, 0.7]], 'triangle', 0.09],
       victory: [[[330, 0, 0.18], [440, 0.18, 0.18], [523, 0.36, 0.18], [659, 0.54, 0.4], [587, 0.9, 0.18], [659, 1.08, 0.18], [880, 1.26, 0.9]], 'sine', 0.1],
     },
+    dice: {
+      die: { face: '#c01f33', light: '#ee7a70', side: '#7a1020', line: '#1a0509', pip: '#fff8ec', one: '#ffffff' },
+      cup: { body: 'black', rim: 'brass' },
+      lid: { face: '#f4f2ec', ring: '#c9a24a', line: '#11141f', side: '#8a8d98' },
+    },
+    schock: {
+      dark: ['Dunkel im Ersten.', 'Dunkel. Verdeckt arbeite ich am besten.', 'Dunkel. Nervös?'],
+      win: ['Der Deckel geht an Sie.', 'Setzen Sie es auf die Spesen.', 'Auf Ihr Wohl. Und Ihre Rechnung.', 'Wie gewonnen, so zerronnen.'],
+    },
     roulette: {
       wheel: { wood: 'mahogany', red: ['#c01f33', '#6e0f1e'], black: ['#1d2030', '#0b0d16'], green: ['#1f7a4c', '#0d4028'], ink: '#ffffff' },
       start: ['Faites vos jeux, der Herr.', 'Der Herr spielt nach System?'],

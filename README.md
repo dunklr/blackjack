@@ -46,9 +46,25 @@ Bei ungleichen All-ins gibt es Haupttopf und Nebentöpfe, ungedeckter Einsatz ko
 
 Die Gegner entscheiden nur nach ihren eigenen und den offenen Karten. Mehr reicht ihnen `view()` in `js/poker.js` nicht heraus, ein Test prüft das. Sie schätzen ihre Gewinnchance durch Auslosen und spielen verschieden: Der erste geht gern mit, der zweite wartet auf gute Karten, der dritte greift an und blufft, der vierte rechnet.
 
-Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde beim Blackjack oder Poker wartet dort, bis du das Spiel wieder öffnest.
+### Schocken
 
-Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**. Der Knopf verwirft nur diese Partie und beginnt sofort eine neue mit 100. Die anderen Spiele und alle Rekorde bleiben.
+Das Würfelspiel aus der Kneipe gegen alle vier Gegner: drei Würfel, ein Becher, 13 Deckel, zwei Hälften und bei zwei verschiedenen Verlierern ein Finale. Gezählt wird statt Gold die Serie von Partien, die du nicht verlierst. Die längste ist der Rekord.
+
+| Wurf | Deckel für den Schlechtesten |
+|---|---|
+| Schock aus (1-1-1) | alle 13, die Hälfte ist sofort verloren |
+| Schock (1-1 und eine Zahl) | so viele wie die Zahl |
+| General (drei Gleiche) | 3 |
+| Straße | 2 |
+| Alles andere | 1 |
+
+Der Erste gibt mit seinen Würfen vor, wie oft die anderen höchstens dürfen. Einsen dürfen liegen bleiben, von zwei Sechsen darf eine zur Eins gedreht werden, wenn man danach noch einmal würfelt. Bei gleichem Wurf ist schlechter dran, wer später dran war. **Dunkel im Ersten** darf ansagen, wer beginnt: ein Wurf für jeden, niemand schaut nach, aufgedeckt wird nacheinander, und die Deckel zählen doppelt. Ist der Stapel leer, gibt der Beste seine Deckel an den Schlechtesten ab, und wer keine hat, ist raus. Die Gegner sehen nur ihre eigenen Würfel und offen liegende Einsen, auch das prüft ein Test.
+
+### Menü und neue Partie
+
+Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde beim Blackjack, Poker oder Schocken wartet dort, bis du das Spiel wieder öffnest.
+
+Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**. Der Knopf verwirft nur diese Partie und beginnt sofort eine neue. Die anderen Spiele und alle Rekorde bleiben. Beim Schocken endet damit auch die laufende Serie.
 
 ## Aufbau
 
@@ -60,6 +76,9 @@ Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**
 | `js/table.js` | Roulette: Setzfeld, Wurf, Kasse und Rekord |
 | `js/poker.js` | Poker: Blattwert, Setzrunden, Nebentöpfe und Gegner, ohne Grafik |
 | `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
+| `js/schock.js` | Schocken: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
+| `js/schocktable.js` | Schocken: Ablauf, Bedienung, Serie und Rekord |
+| `js/dice.js` | Zeichnet Würfel, Becher und Deckel |
 | `js/pixel.js` | Pixel-Zeichner und Farbreihen |
 | `js/hands.js` | Spieler- und Gegnerhände als Gelenkmodell |
 | `js/rivals.js` | Setzt die Brustbilder der Gegner zusammen |

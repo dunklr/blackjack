@@ -1,0 +1,558 @@
+// Schocken: Ablauf, Bewegung und Bedienung. Gezählt wird, wie viele Partien in Folge du nicht verlierst.
+globalThis.BJ = globalThis.BJ || {};
+{
+  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, sound } = BJ;
+  const KEY = 'siebzehn-und-vier-schocken';
+  const RIVALS = [1, 2, 3, 4];
+  const SEATS = [0, ...RIVALS];
+  const $ = (id) => document.getElementById(id);
+  const throws = (n) => (n === 1 ? '1 Wurf' : `${n} Würfe`);
+  const lidsText = (n) => (n === 1 ? 'einen Deckel' : `${n} Deckel`);
+
+  // game liefert Bühne, Bewegung und Anzeigen aus main.js.
+  function schockTable(game) {
+    const { scene, tween, wait, say, hush, live, sheet, purse, place } = game;
+    let table = null; // laufende Partie, null außerhalb
+    let paused = null; // Partie mit offener Runde, während du im Menü bist
+    let mine = false; // Du bist am Zug
+    let places = []; // je Platz: Becher, drei Würfel und ob der Becher darübersteht
+    let notes = {};
+    let out = []; // welche deiner Einsen liegen bleiben
+    let turned = -1; // diese Sechs wird zur Eins
+    let shownLids = null; // Die Deckel zählen erst, wenn sie angekommen sind
+    let next = null; // Was der Knopf nach der Runde tut
+
+    // --- Spielstand ---
+    const fresh = () => ({ lids: null, pile: SCHOCK_LIDS, lost: [], begin: null, rounds: 0 });
+    let save = { ...fresh(), streak: 0, best: 0 };
+    try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
+    const whole = (n, max = Infinity) => Number.isInteger(n) && n >= 0 && n <= max;
+    const valid = whole(save.rounds) && whole(save.pile, SCHOCK_LIDS) && (save.begin === null || whole(save.begin, 4))
+      && Array.isArray(save.lost) && save.lost.length <= 2 && new Set(save.lost).size === save.lost.length && save.lost.every((s) => whole(s, 4))
+      && (save.lost.length < 2 || save.lost.includes(0))
+      && (save.lids === null ? save.pile === SCHOCK_LIDS : Array.isArray(save.lids) && save.lids.length === 5 && save.lids.every((n) => whole(n, SCHOCK_LIDS - 1)) && save.lids.reduce((a, b) => a + b, save.pile) === SCHOCK_LIDS);
+    if (!valid) Object.assign(save, fresh());
+    if (!whole(save.streak)) save.streak = 0;
+    if (!whole(save.best) || save.best < save.streak) save.best = save.streak;
+    const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
+    const keep = () => { Object.assign(save, { lids: [...table.lids], pile: table.pile, lost: [...table.lost], begin: table.begin }); store(); };
+
+    // --- Plätze auf dem Tisch ---
+    const { round, min, max } = Math;
+    const seatX = (seat) => round(scene.L.cx + (seat - 2.5) * scene.L.seatStep);
+    // Der Becher steht über den Würfeln oder, bei dir nach dem Wurf, daneben.
+    function cupSpot(seat) {
+      const { L } = scene;
+      if (seat) return { x: seatX(seat) - (places[seat].laid ? 7 : 0), y: L.dealerY - 1 };
+      return places[0].over ? { x: L.handX, y: L.playerY - 14 } : { x: L.handX - 56, y: L.playerY - 14 };
+    }
+    function dieSpot(seat, i) {
+      const { L } = scene;
+      if (!seat) return { x: L.handX - round(BIG_DIE * 1.5) - 3 + i * (BIG_DIE + 3), y: L.playerY + 11 - (out[i] || i === turned ? 11 : 0) };
+      const p = places[seat];
+      if (p.over && i < p.laid) return { x: seatX(seat) + 8, y: L.dealerY + 3 + i * (SMALL_DIE + 3) };
+      return { x: seatX(seat) - round(SMALL_DIE * 1.5) - 1 + i * (SMALL_DIE + 1), y: L.dealerY + (L.boardY - L.dealerY > 40 ? 12 : 4) };
+    }
+    // Der Stapel liegt in der Mitte, in zwei Türmen.
+    const pileX = () => scene.L.cx + (scene.L.wide ? 96 : 0);
+    const lidSpot = (i) => ({ x: pileX() - 19 + (i % 2) * 19, y: scene.L.boardY + 18 - (i >> 1) * 3 });
+    const chest = (seat) => (seat === 0 ? purse() : { x: seatX(seat) - 8, y: scene.L.horizon - 14 });
+    const park = () => ({ x: scene.L.handX + (scene.L.wide ? 72 : 56), y: scene.L.playerY + 24 });
+
+    function setPlaces(shown = true) {
+      places = SEATS.map((seat) => ({
+        over: true, laid: 0,
+        cup: { x: 0, y: 0, big: !seat, show: shown && table.field.includes(seat) },
+        dice: [0, 1, 2].map(() => ({ x: 0, y: 0, v: 1, big: !seat, show: false })),
+      }));
+      arrange();
+      hand();
+    }
+    function hand() { // gibt die Bilder an die Bühne
+      scene.cups = places.map((p) => p.cup);
+      scene.dice = places.flatMap((p) => p.dice);
+      scene.lids = Array.from({ length: shownPile() }, (_, i) => lidSpot(i));
+    }
+    function arrange() {
+      places.forEach((p, seat) => {
+        Object.assign(p.cup, cupSpot(seat));
+        p.dice.forEach((d, i) => Object.assign(d, dieSpot(seat, i)));
+      });
+    }
+
+    // --- Anzeige ---
+    for (const seat of RIVALS) {
+      const plate = Object.assign(document.createElement('div'), { className: 'seat', id: `sSeat${seat}` });
+      plate.append(document.createElement('b'), document.createElement('span'));
+      const note = Object.assign(document.createElement('div'), { className: 'note', id: `sNote${seat}` });
+      $('sSeats').append(plate, note);
+    }
+    for (let i = 0; i < 3; i++) {
+      const b = Object.assign(document.createElement('button'), { className: 'die', id: `sDie${i}` });
+      b.onclick = () => {
+        if (!mine || table.players[0].dice[i] !== 1) return;
+        out[i] = !out[i];
+        sound.tap();
+        Object.assign(places[0].dice[i], dieSpot(0, i));
+        show();
+      };
+      $('sDice').append(b);
+    }
+    const lidsOf = (seat) => (shownLids || table.lids)[seat];
+    const shownPile = () => (shownLids ? shownLids.pile : table.pile);
+    function marks(seat) {
+      return table.lost.includes(seat) ? [Object.assign(document.createElement('i'), { className: 'mark half', textContent: '1/2', title: 'Hat eine Hälfte verloren' })] : [];
+    }
+    const icon = () => Object.assign(document.createElement('i'), { className: 'lid' });
+    function show() {
+      const { L } = scene;
+      const { phase, field } = table;
+      const half = table.result && table.result.loser !== null && phase === 'done' ? table.result.half : table.lost.length + 1;
+      $('sLids').textContent = lidsOf(0);
+      $('sMarks').replaceChildren(...marks(0));
+      $('sHalf').textContent = ['1. Hälfte', '2. Hälfte', 'Finale'][half - 1];
+      $('sBest').textContent = `Rekord ${save.best}`;
+      $('sStreak').textContent = `Serie ${save.streak}`;
+      const pile = shownPile();
+      const dark = table.dark && phase !== 'idle' && phase !== 'call';
+      const setLimit = phase === 'roll' && !dark && table.turn !== table.begin;
+      $('sPile').textContent = dark ? 'Dunkel im Ersten, doppelt' : setLimit ? `Höchstens ${throws(table.limit)}` : pile ? `Stapel ${pile}` : 'Stapel leer';
+      place($('sPile'), pileX(), L.boardY + 33);
+      for (const seat of RIVALS) {
+        const plate = $(`sSeat${seat}`);
+        plate.hidden = !scene.guests.some((g) => g.index === seat - 1);
+        plate.firstChild.textContent = game.style().rivals[seat - 1].short;
+        plate.lastChild.replaceChildren(icon(), String(lidsOf(seat)), ...marks(seat));
+        plate.classList.toggle('active', (phase === 'roll' || phase === 'call') && table.turn === seat);
+        plate.classList.toggle('folded', phase !== 'done' && !field.includes(seat));
+        place(plate, seatX(seat), L.horizon);
+        const note = $(`sNote${seat}`);
+        note.hidden = !notes[seat];
+        note.textContent = notes[seat] || '';
+        place(note, seatX(seat), min(L.boardY - 12, L.dealerY + CARD_H - 9));
+      }
+      const seen = places[0].dice[0].show;
+      $('sHand').hidden = !seen;
+      if (seen) $('sHand').textContent = rateDice(places[0].dice.map((d) => d.v)).name;
+      place($('sHand'), L.handX, L.playerY - (L.wide ? 13 : 16));
+      showControls();
+    }
+    function showControls() {
+      $('sTurn').hidden = !mine;
+      for (const b of $('sDice').children) b.hidden = true;
+      if (!mine) return;
+      const { phase, players: [me], limit } = table;
+      const o = table.options;
+      const calling = phase === 'call';
+      const first = calling || !me.used;
+      const outs = outCount();
+      $('sDark').hidden = !calling;
+      $('sSix').hidden = first || !o.turnSix;
+      $('sSix').setAttribute('aria-pressed', turned >= 0);
+      $('sSix').textContent = turned >= 0 ? 'Doch eine 6' : '6 zur 1 drehen';
+      $('sStay').hidden = first;
+      $('sRoll').textContent = first ? 'Würfeln' : `Nochmal (${me.used + 1}. von ${limit})`;
+      $('sRoll').disabled = !first && outs > 2;
+      const { L } = scene;
+      if (!first) me.dice.forEach((v, i) => {
+        if (v !== 1) return;
+        const b = $(`sDie${i}`);
+        b.hidden = false;
+        b.setAttribute('aria-label', 'Eins liegen lassen');
+        b.setAttribute('aria-pressed', !!out[i]);
+        const s = dieSpot(0, i);
+        place(b, s.x - 1, s.y - 1);
+        b.style.width = `${(BIG_DIE + 2) * L.u}px`;
+        b.style.height = `${(BIG_DIE + 6) * L.u}px`;
+      });
+    }
+    const outCount = () => out.filter(Boolean).length + (turned >= 0 ? 1 : 0);
+
+    // --- Bewegung ---
+    const home = (ms = 220) => { scene.hand.pose = 'rest'; return tween(scene.hand, park(), ms); };
+    // Becher über die Würfel, schütteln, aufsetzen
+    async function shake(seat) {
+      const p = places[seat];
+      const { cup } = p;
+      const { L, hand: h } = scene;
+      p.over = true;
+      if (!seat) {
+        h.pose = 'pinch';
+        await tween(h, { x: cup.x + 17, y: cup.y + 24 }, 150);
+      }
+      const base = cupSpot(seat);
+      const by = (dx, dy, ms) => Promise.all([
+        tween(cup, { x: base.x + dx, y: base.y + dy }, ms),
+        seat ? null : tween(h, { x: base.x + dx + 17, y: base.y + dy + 24 }, ms),
+      ]);
+      await by(0, 0, 130);
+      p.dice.forEach((d, i) => { if (seat ? i >= p.laid : true) d.show = false; });
+      const lift = seat ? 5 : 10;
+      await by(0, -lift, 70);
+      sound.shake();
+      const wide = seat ? 3 : 6;
+      for (let i = 0; i < 6; i++) await by(i & 1 ? wide : -wide, -lift + (i & 1 ? 2 : -2), 48);
+      await by(0, 0, 60);
+      sound.cup();
+      if (!seat && L) h.pose = 'flat';
+    }
+    // Deine Würfel: Der Becher geht zur Seite.
+    async function peek() {
+      const p = places[0];
+      const { hand: h } = scene;
+      p.over = false;
+      table.players[0].dice.forEach((v, i) => Object.assign(p.dice[i], { v, show: true }, dieSpot(0, i)));
+      const to = cupSpot(0);
+      h.pose = 'pinch';
+      await Promise.all([tween(p.cup, to, 190), tween(h, { x: to.x + 17, y: to.y + 24 }, 190)]);
+      sound.tap();
+      show();
+      home();
+    }
+    async function lift(seat) {
+      const p = places[seat];
+      if (!p.over && !seat) return;
+      if (!seat) { await peek(); return; }
+      p.over = false;
+      table.players[seat].dice.forEach((v, i) => Object.assign(p.dice[i], { v, show: true }, dieSpot(seat, i)));
+      sound.cup();
+      await tween(p.cup, { y: p.cup.y - 16 }, 120);
+      p.cup.show = false;
+    }
+    async function moveLids(count, from, to) {
+      const flying = from === 'pile' ? scene.lids.splice(scene.lids.length - count) : Array.from({ length: count }, () => ({ ...chest(from) }));
+      const still = scene.lids;
+      scene.lids = [...still, ...flying];
+      sound.coin();
+      await Promise.all(flying.map((l, i) => wait(i * 45).then(() => tween(l, chest(to), 330))));
+      scene.lids = still;
+    }
+    function talk(seat, kind) {
+      const { L } = scene;
+      const edge = L.wide ? 100 : 80;
+      scene.speaker = seat - 1;
+      $('speech').style.setProperty('--at', max(edge, min(L.W - edge, seatX(seat))));
+      say(kind, game.style().schock);
+    }
+
+    // --- Runde ---
+    async function startRound() {
+      game.setBusy(true);
+      hush();
+      mine = false;
+      out = [];
+      turned = -1;
+      notes = {};
+      shownLids = null;
+      $('sMessage').hidden = $('sAfter').hidden = true;
+      if (!table.field.includes(0)) { await playOut(); return; }
+      table.start();
+      seatGuests();
+      setPlaces();
+      show();
+      Object.assign(scene.hand, { pose: 'rest' });
+      home();
+      await wait(250);
+      proceed();
+    }
+
+    async function proceed() {
+      while (table.phase === 'call' || table.phase === 'roll') {
+        const seat = table.turn;
+        if (seat === 0) {
+          const me = table.players[0];
+          if (me.used && !table.options.roll) { // Mehr Würfe gibt es nicht
+            show();
+            await wait(650);
+            table.stay();
+            continue;
+          }
+          mine = true;
+          // Einsen bleiben von selbst liegen, ein Tipp nimmt sie wieder mit.
+          out = me.dice.map((v) => v === 1);
+          turned = -1;
+          arrange();
+          show();
+          game.setBusy(false);
+          $(me.used && rateDice(me.dice).value > 800 ? 'sStay' : 'sRoll').focus({ preventScroll: true });
+          return;
+        }
+        await rivalTurn(seat);
+      }
+      await finish();
+    }
+
+    async function rivalTurn(seat) {
+      const temper = SCHOCK_TEMPERS[seat - 1];
+      show();
+      if (table.phase === 'call') {
+        await wait(350);
+        const dark = callsDark(table.view(seat), temper);
+        table.call(dark);
+        if (dark) { talk(seat, 'dark'); notes[seat] = 'Dunkel!'; show(); await wait(900); }
+      }
+      while (table.phase === 'roll' && table.turn === seat) {
+        const p = table.players[seat];
+        const m = p.used ? decideSchock(table.view(seat), temper) : { move: 'roll', keep: 0, turnSix: false };
+        if (m.move === 'stay') {
+          notes[seat] = throws(p.used);
+          table.stay();
+        } else {
+          const laid = m.keep + (m.turnSix ? 1 : 0);
+          if (laid !== places[seat].laid) {
+            places[seat].laid = laid;
+            places[seat].dice.forEach((d, i) => Object.assign(d, { v: 1, show: i < laid }, dieSpot(seat, i)));
+          }
+          table.roll(m.keep, m.turnSix);
+          notes[seat] = table.dark ? 'Dunkel' : `${p.used}. Wurf`;
+          show();
+          await shake(seat);
+          await wait(table.dark ? 60 : 260);
+        }
+        show();
+      }
+    }
+
+    async function act(move) {
+      if (!mine || !table) return;
+      const calling = table.phase === 'call';
+      const me = table.players[0];
+      if (move === 'stay' ? !table.options.stay : !calling && me.used && outCount() > 2) return;
+      mine = false;
+      game.setBusy(true);
+      if (calling) table.call(move === 'dark');
+      if (move === 'stay') {
+        // Wer stehen lässt, dreht nichts um.
+        turned = -1;
+        out = [];
+        me.dice.forEach((v, i) => { places[0].dice[i].v = v; });
+        arrange();
+        table.stay();
+        sound.tap();
+        show();
+        await wait(150);
+      } else {
+        const six = turned >= 0;
+        const ones = out.filter(Boolean).length;
+        table.roll(ones, six);
+        out = [];
+        turned = -1;
+        show();
+        const laid = ones + (six ? 1 : 0);
+        places[0].dice.forEach((d) => { d.show = false; });
+        $('sHand').hidden = true;
+        // Was liegen bleibt, wartet vor dem Becher.
+        const wait4 = Array.from({ length: laid }, (_, i) => ({ v: 1, big: true, show: true, x: scene.L.handX + 24 + i * (BIG_DIE + 2), y: scene.L.playerY + 11 }));
+        scene.dice.push(...wait4);
+        await shake(0);
+        scene.dice = scene.dice.filter((d) => !wait4.includes(d));
+        if (!table.dark) await peek();
+        else home();
+      }
+      await proceed();
+    }
+
+    async function finish() {
+      const { dark, order } = table;
+      shownLids = Object.assign([...table.lids], { pile: table.pile });
+      show();
+      await wait(dark ? 500 : 300);
+      const r = table.settle();
+      for (const seat of order) {
+        // Dunkel im Ersten: einer nach dem anderen
+        await lift(seat);
+        if (seat) notes[seat] = r.rated[seat].name;
+        show();
+        await wait(dark ? 520 : 200);
+      }
+      save.rounds++;
+      const over = conclude(r);
+      live('sMessage', () => resultText(r));
+      $('sMessage').hidden = false;
+      places.forEach((p, seat) => p.dice.forEach((d) => { d.dim = order.includes(seat) && seat !== r.best && seat !== r.worst; }));
+      if (r.worst === 0) { sound.lose(); talk(r.best || RIVALS.find((s) => order.includes(s)), 'win'); if (r.all) game.quake(3, 260); }
+      else if (r.best === 0) { sound[r.all ? 'blackjack' : 'win'](); scene.hand.pose = 'fist'; }
+      await wait(500);
+      if (r.all) {
+        // Alle Deckel wandern, vom Stapel und von den anderen.
+        const jobs = shownLids.pile ? [['pile', shownLids.pile]] : [];
+        order.forEach((s) => { if (s !== r.worst && shownLids[s]) jobs.push([s, shownLids[s]]); });
+        for (const [from, n] of jobs) await moveLids(n, from, r.worst);
+      } else await moveLids(r.moved, r.from, r.worst);
+      shownLids = null;
+      show();
+      home();
+      await offer(over);
+    }
+
+    const name = (seat) => (seat ? game.style().rivals[seat - 1].short : 'Du');
+    function resultText(r) {
+      const verb = (seat, you, other) => `${name(seat)} ${seat ? other : you}`;
+      if (r.all) return `Schock aus! ${name(r.best)} ${r.best ? 'deckt' : 'deckst'} drei Einsen auf, ${r.worst ? name(r.worst) : 'du'} ${r.worst ? 'bekommt' : 'bekommst'} alle Deckel. ${halfText(r.loser, r.half)}`;
+      const source = r.from === 'pile' ? 'vom Stapel' : r.from ? `von ${name(r.from)}` : 'von dir';
+      const what = (seat) => r.rated[seat].name.replaceAll('-', '-\u2060'); // Würfe nicht am Bindestrich umbrechen
+      const line = `${verb(r.best, 'gewinnst', 'gewinnt')} mit ${what(r.best)}. ${verb(r.worst, 'hast', 'hat')} ${what(r.worst)} und ${r.worst ? 'bekommt' : 'bekommst'} ${lidsText(r.moved)} ${source}.`;
+      return r.loser === null ? line : `${line} ${halfText(r.loser, r.half)}`;
+    }
+    const halfText = (loser, half) => `${name(loser)} ${loser ? 'verliert' : 'verlierst'} ${half === 3 ? 'das Finale' : `die ${half}. Hälfte`}.`;
+
+    // Hält den Stand fest und sagt, ob Hälfte oder Partie vorbei sind.
+    function conclude(r) {
+      const { loser, match } = r;
+      if (loser === null) { keep(); return null; }
+      const lost = [...table.lost];
+      // Stehst du nicht im Finale, ist die Partie für dich gewonnen.
+      if (match === null && (lost.length < 2 || lost.includes(0))) {
+        Object.assign(save, { lids: null, pile: SCHOCK_LIDS, lost, begin: table.begin });
+        store();
+        return { match: false };
+      }
+      const bad = match === 0;
+      const { streak, best } = save;
+      const now = bad ? 0 : streak + 1;
+      Object.assign(save, fresh(), { streak: now, best: max(best, now) });
+      store();
+      return { match: true, bad, streak, now, record: now > best, final: lost.length === 3, lost };
+    }
+    async function offer(over) {
+      if (over && over.match) {
+        await wait(1300);
+        ended(over);
+        game.setBusy(false);
+        return;
+      }
+      const inIt = table.field.includes(0);
+      if (over) {
+        const fin = table.lost.length === 2;
+        $('sNext').textContent = fin ? 'Ins Finale' : 'Zweite Hälfte';
+        next = () => { table.nextHalf(); startRound(); };
+      } else {
+        $('sNext').textContent = inIt ? 'Nächste Runde' : 'Weiter ohne dich';
+        next = startRound;
+        if (!inIt) live('sMessage', ((old) => () => `${old()} Du hast keine Deckel und bist raus aus dieser Hälfte.`)(messageNow()));
+      }
+      $('sAfter').hidden = false;
+      $('sNext').focus({ preventScroll: true });
+      game.setBusy(false);
+    }
+    const messageNow = () => { const { result } = table; return () => resultText(result); };
+
+    // Bist du raus, spielen die anderen die Hälfte im Zeitraffer zu Ende.
+    async function playOut() {
+      let rounds = 0;
+      let r;
+      do {
+        table.start();
+        rounds++;
+        table.call(callsDark(table.view(table.turn), SCHOCK_TEMPERS[table.turn - 1]));
+        while (table.phase === 'roll') {
+          const seat = table.turn;
+          const m = table.players[seat].used ? decideSchock(table.view(seat), SCHOCK_TEMPERS[seat - 1]) : { move: 'roll', keep: 0, turnSix: false };
+          if (m.move === 'stay') table.stay();
+          else table.roll(m.keep, m.turnSix);
+        }
+        r = table.settle();
+      } while (r.loser === null);
+      table.dark = false;
+      save.rounds += rounds;
+      const over = conclude(r);
+      seatGuests();
+      setPlaces(false);
+      live('sMessage', () => `Nach ${rounds === 1 ? 'einer weiteren Runde' : `${rounds} weiteren Runden`} hat ${name(r.loser)} alle 13 Deckel. ${halfText(r.loser, r.half)}`);
+      $('sMessage').hidden = false;
+      show();
+      home();
+      await offer(over);
+    }
+
+    function ended({ bad, streak, now, record, final, lost }) {
+      hush();
+      sound[bad ? 'lose' : 'victory']();
+      const again = () => { table = new Schock(save); startRound(); };
+      sheet({
+        title: bad ? 'Verloren!' : 'Nicht verloren!',
+        text: () => {
+          const games = (n) => (n === 1 ? 'einer Partie' : `${n} Partien`);
+          if (bad) return `${final ? 'Du hast das Finale verloren' : 'Du hast beide Hälften verloren'} und zahlst die Runde.${streak ? ` Deine Serie endet nach ${games(streak)}.` : ''}`;
+          const why = final ? `${name(lost[2])} verliert das Finale.` : lost[0] === lost[1] ? `${name(lost[0])} hat beide Hälften verloren.` : `${name(lost[0])} und ${name(lost[1])} machen das Finale unter sich aus.`;
+          return `${why} Du bist fein raus. ${now === 1 ? 'Deine erste Partie ohne Niederlage.' : `Das sind ${now} Partien in Folge ohne Niederlage.`}${record && now > 1 ? ' Neuer Rekord!' : ''}`;
+        },
+        primary: 'Neue Partie', onPrimary: again, secondary: 'Zum Anfang', onSecondary: game.leave,
+      });
+    }
+
+    function seatGuests() {
+      const seats = table.final && table.phase !== 'done' ? table.lost.filter(Boolean) : table.phase === 'done' && table.result.half === 3 ? table.order.filter(Boolean) : RIVALS;
+      scene.guests = seats.map((s) => ({ index: s - 1, x: seatX(s) }));
+    }
+
+    function open() {
+      if (paused) {
+        table = paused;
+        paused = null;
+        $('sMessage').hidden = $('sAfter').hidden = true;
+        Object.assign(scene, { cards: [], coins: [], deckCount: 0 });
+        Object.assign(scene.hand, { pose: 'rest', card: null });
+        hand();
+        refresh(true);
+        game.setBusy(false);
+        return;
+      }
+      table = new Schock(save);
+      Object.assign(scene, { cards: [], coins: [], deckCount: 0 });
+      Object.assign(scene.hand, park(), { pose: 'rest', card: null });
+      startRound();
+    }
+
+    // Gibt zurück, ob der Tisch offen war.
+    function close() {
+      if (!table) return false;
+      if (mine) paused = table;
+      table = null;
+      Object.assign(scene, { cups: [], dice: [], lids: [], guests: null, deckCount: 52 });
+      return true;
+    }
+
+    $('sRoll').onclick = () => act('roll');
+    $('sStay').onclick = () => act('stay');
+    $('sDark').onclick = () => act('dark');
+    $('sSix').onclick = () => {
+      if (!mine || !table.options.turnSix) return;
+      turned = turned >= 0 ? -1 : table.players[0].dice.indexOf(6);
+      table.players[0].dice.forEach((v, i) => { places[0].dice[i].v = i === turned ? 1 : v; });
+      arrange();
+      sound.tap();
+      show();
+    };
+    $('sNext').onclick = () => { if (!$('sAfter').hidden) { $('sAfter').hidden = true; next(); } };
+
+    // Nach Stilwechsel oder neuer Fenstergröße
+    function refresh(moved) {
+      if (!table) return;
+      if (moved) {
+        seatGuests();
+        arrange();
+        hand();
+        Object.assign(scene.hand, park());
+      }
+      show();
+    }
+
+    return {
+      open,
+      close,
+      get running() { return !!paused || save.rounds > 0; },
+      // Neue Partie. Eine abgebrochene beendet die Serie, sonst könnte man jeder Niederlage ausweichen.
+      reset() {
+        paused = null;
+        Object.assign(save, fresh(), { streak: 0 });
+        store();
+      },
+      get best() { return save.best; },
+      get active() { return !!table; },
+      refresh,
+    };
+  }
+
+  Object.assign(BJ, { schockTable });
+}

@@ -589,7 +589,11 @@
   function titleCards() {
     sprites = { player: [[]], dealer: [] };
     scene.coins = [];
-    scene.cards = ['herzA', 'schellenK'].map((key, i) => ({ key, ...slot(scene.L, 'player', i, 2), faceUp: true, flip: 1 }));
+    // Im Hochformat rutschen die Karten unter die Knöpfe. Ist dort kein Platz, bleiben sie weg.
+    const { L } = scene;
+    const under = L.wide ? 0 : Math.ceil($('modes').getBoundingClientRect().bottom / L.u) + 6;
+    const y = Math.max(L.playerY, under);
+    scene.cards = !L.wide && y + CARD_H > L.H - 60 ? [] : ['herzA', 'schellenK'].map((key, i) => ({ key, ...slot(L, 'player', i, 2), y, faceUp: true, flip: 1 }));
   }
   function applyStyle(next) {
     style = next;
@@ -599,6 +603,7 @@
     scene.setStyle(style);
     document.body.dataset.style = style.id;
     root.setProperty('--coin', `url(${scene.kit.coins[0].toDataURL()})`);
+    root.setProperty('--lid', `url(${scene.kit.dice.lid.toDataURL()})`);
     $('tagline').textContent = style.text.tagline;
     $('double').innerHTML = style.text.double;
     for (const el of document.querySelectorAll('[data-text]')) el.textContent = style.text[el.dataset.text];
@@ -609,13 +614,14 @@
     if (!$('speech').hidden) hush();
     roulette.refresh();
     poker.refresh();
+    schock.refresh();
   }
   function showTitleTexts() {
     const running = save.rival > 0 || save.rounds > 0;
-    const records = [['Blackjack', save.best], ['Roulette', roulette.best], ['Poker', poker.best]].filter(([, n]) => n);
+    const records = [['Blackjack', save.best], ['Roulette', roulette.best], ['Poker', poker.best], ['Schocken', schock.best]].filter(([, n]) => n);
     $('best').hidden = !records.length;
     $('best').textContent = `Rekord: ${records.map(([name, n]) => `${name} ${n}`).join(' · ')}`;
-    for (const [name, on, play, again] of [['Blackjack', running, 'play', 'restart'], ['Roulette', roulette.running, 'roulette', 'rouletteNew'], ['Poker', poker.running, 'poker', 'pokerNew']]) {
+    for (const [name, on, play, again] of [['Blackjack', running, 'play', 'restart'], ['Roulette', roulette.running, 'roulette', 'rouletteNew'], ['Poker', poker.running, 'poker', 'pokerNew'], ['Schocken', schock.running, 'schock', 'schockNew']]) {
       $(play).textContent = on ? `${name} weiter` : name;
       $(again).hidden = !on;
     }
@@ -630,6 +636,7 @@
   };
   const roulette = BJ.rouletteTable(kit);
   const poker = BJ.pokerTable(kit);
+  const schock = BJ.schockTable(kit);
   function clearTable(view) {
     document.body.dataset.view = view;
     duel = null;
@@ -650,6 +657,13 @@
     poker.open();
   }
 
+  function startSchock() {
+    clearTable('schock');
+    scene.poker = true;
+    resize();
+    schock.open();
+  }
+
   function leave() {
     leaving = false;
     sound.muted = save.muted;
@@ -662,16 +676,16 @@
     duel = null;
     busy = false;
     document.body.dataset.view = 'title';
-    if (poker.close()) { scene.poker = false; resize(); }
+    if (poker.close() || schock.close()) { scene.poker = false; resize(); }
     scene.showRival = false;
     scene.deckCount = 0; // der Stapel läge unter den Knöpfen
     scene.setRival(0);
     hush();
     controls('none');
     showTotals();
+    showTitleTexts();
     titleCards();
     Object.assign(scene.hand, scene.restSpot(2), { pose: 'rest', card: null });
-    showTitleTexts();
     $('play').focus({ preventScroll: true });
   }
 
@@ -679,6 +693,7 @@
   $('play').onclick = startDuel;
   $('roulette').onclick = startRoulette;
   $('poker').onclick = startPoker;
+  $('schock').onclick = startSchock;
   // Das Menü geht immer. Mitten in einer Bewegung spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor.
   $('menu').onclick = () => {
     if (!$('sheet').hidden) { $('sheetSecondary').click(); return; }
@@ -690,6 +705,7 @@
   $('restart').onclick = () => { paused = null; save = newRun(); store(); startDuel(); };
   $('rouletteNew').onclick = () => { roulette.reset(); startRoulette(); };
   $('pokerNew').onclick = () => { poker.reset(); startPoker(); };
+  $('schockNew').onclick = () => { schock.reset(); startSchock(); };
   $('hit').onclick = () => act('hit');
   $('stand').onclick = () => act('stand');
   $('split').onclick = () => act('split');
@@ -744,11 +760,12 @@
     if (old && document.body.dataset.view === 'title') titleCards();
     sprites.player.forEach((list, h) => list.forEach((c, i) => Object.assign(c, spot('player', i, list.length, h))));
     sprites.dealer.forEach((c, i) => Object.assign(c, spot('dealer', i, sprites.dealer.length)));
-    if (!busy && !roulette.active && !poker.active) Object.assign(scene.hand, rest());
+    if (!busy && !roulette.active && !poker.active && !schock.active) Object.assign(scene.hand, rest());
     scene.coins.forEach((c, i) => Object.assign(c, coinSpot(L, i)));
     if (duel) { showTotals(); showGold(); }
     roulette.refresh(true);
     poker.refresh(true);
+    schock.refresh(true);
   }
   let resizeTimer = 0;
   const resizeSoon = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); };

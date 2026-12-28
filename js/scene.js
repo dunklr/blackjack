@@ -107,13 +107,16 @@ globalThis.BJ = globalThis.BJ || {};
       this.showRival = true;
       this.coins = [];
       this.cards = [];
+      this.cups = []; // Schocken: Becher, Würfel und Bierdeckel
+      this.dice = [];
+      this.lids = [];
       this.deckCount = 52;
       this.hand = { x: 0, y: 0, pose: 'rest', card: null };
       this.rivalHand = { x: 0, y: 0, visible: false, pose: 'pinch', card: null };
       this.wheel = null; // Roulette: { rot, ball, win }, ersetzt Stapel und Karten
       this.covered = false; // das Setzfeld verdeckt den Tisch
-      this.poker = false; // Layout mit drei Kartenreihen
-      this.guests = null; // Poker: alle Gegner am Tisch, je { index, x }
+      this.poker = false; // Layout mit drei Reihen, für Poker und Schocken
+      this.guests = null; // Poker und Schocken: alle Gegner am Tisch, je { index, x }
       this.speaker = 0; // Wer von ihnen gerade spricht
       this.shake = 0;
       this.rivalHit = 0;
@@ -132,7 +135,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     setStyle(style) {
       this.style = style;
-      const kit = this.kits[style.id] = this.kits[style.id] || { art: style.cards(), coins: style.coins(), wheel: BJ.makeWheel(style.roulette.wheel), rivals: [], arm: 0 };
+      const kit = this.kits[style.id] = this.kits[style.id] || { art: style.cards(), coins: style.coins(), wheel: BJ.makeWheel(style.roulette.wheel), dice: BJ.makeDice(style.dice), rivals: [], arm: 0 };
       const arm = this.L.H + 40 - this.L.dealerY;
       if (kit.arm < arm) {
         kit.arm = arm;
@@ -232,6 +235,8 @@ globalThis.BJ = globalThis.BJ || {};
       const { coins } = this.kit;
       this.coins.forEach((c, i) => g.drawImage(coins[Math.floor(i / 6) % coins.length], Math.round(c.x), Math.round(c.y)));
 
+      this.drawDice();
+
       const rh = this.rivalHand;
       if (rh.visible) {
         if (rh.card) this.drawCard(rh.card);
@@ -258,6 +263,29 @@ globalThis.BJ = globalThis.BJ || {};
       g.drawImage(img, x - (img.width >> 1), y - (img.height >> 1));
       g.globalAlpha = 1;
       g.globalCompositeOperation = 'source-over';
+    }
+
+    drawDice() {
+      const { ctx: g, kit: { dice: art } } = this;
+      const shade = (x, y, w, h) => { g.fillStyle = 'rgba(12,5,10,.4)'; g.fillRect(x, y, w, h); };
+      for (const l of this.lids) g.drawImage(art.lid, Math.round(l.x), Math.round(l.y));
+      const drawDie = (d) => {
+        const img = art[d.big ? 'big' : 'small'][d.v];
+        const x = Math.round(d.x);
+        const y = Math.round(d.y);
+        shade(x + 2, y + 2, img.width, img.height);
+        g.drawImage(img, x, y);
+        if (d.dim) { g.fillStyle = 'rgba(12,5,10,.45)'; g.fillRect(x, y, img.width, img.height); }
+      };
+      for (const d of this.dice) if (d.show) drawDie(d);
+      for (const c of this.cups) {
+        if (!c.show) continue;
+        const { img, ox, h } = art[c.big ? 'bigCup' : 'cup'];
+        const x = Math.round(c.x) - ox;
+        const y = Math.round(c.y);
+        shade(x + 5, y + h - 5, img.width - 2, 5);
+        g.drawImage(img, x, y);
+      }
     }
 
     drawCard(c) {

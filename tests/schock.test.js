@@ -1,0 +1,143 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../js/schock.js';
+
+const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark } = globalThis.BJ;
+// Würfel in fester Reihenfolge
+const loaded = (...dice) => { const list = dice.flat(); return () => { if (!list.length) throw new Error('keine Würfel mehr'); return (list.shift() - 0.5) / 6; }; };
+const table = (state, ...dice) => { const g = new Schock({ begin: 0, ...state }, loaded(...dice)); g.start(); return g; };
+// Alle würfeln einmal und bleiben stehen
+function once(g, dark = false) { g.call(dark); while (g.phase === 'roll') { g.roll(); if (!dark) g.stay(); } return g.settle(); }
+
+test('Rangfolge und Deckel', () => {
+  const order = [[1, 1, 1], [6, 1, 1], [1, 2, 1], [6, 6, 6], [2, 2, 2], [4, 5, 6], [3, 1, 2], [6, 6, 5], [6, 6, 1], [6, 5, 5], [6, 4, 2], [5, 5, 4], [2, 2, 1]];
+  const rated = order.map(rateDice);
+  for (let i = 1; i < rated.length; i++) assert.ok(rated[i - 1].value > rated[i].value, `${rated[i - 1].name} > ${rated[i].name}`);
+  assert.deepEqual(rated.map((r) => r.lids), [13, 6, 2, 3, 3, 2, 2, 1, 1, 1, 1, 1, 1]);
+  assert.equal(rateDice([1, 4, 1]).name, 'Schock 4');
+});
+
+test('Der Schlechteste bekommt die Deckel des besten Wurfs und beginnt', () => {
+  const g = table({}, [6, 4, 2], [1, 1, 5], [2, 2, 1], [3, 3, 3], [5, 4, 1]);
+  const r = once(g);
+  assert.deepEqual([r.best, r.worst, r.moved, r.from], [1, 2, 5, 'pile']);
+  assert.deepEqual([g.pile, g.lids, g.begin], [8, [0, 0, 5, 0, 0], 2]);
+});
+
+test('Gleicher Wurf: Der Spätere ist schlechter dran', () => {
+  const r = once(table({ begin: 3 }, [4, 2, 1], [1, 1, 3], [4, 2, 1], [6, 5, 1], [1, 1, 3]));
+  assert.deepEqual([r.best, r.worst], [4, 0]);
+});
+
+test('Dunkel im Ersten: ein Wurf für jeden, doppelte Deckel', () => {
+  const g = table({}, [6, 4, 2], [1, 1, 5], [2, 2, 1], [3, 3, 3], [5, 4, 1]);
+  g.call(true);
+  assert.equal(g.options.stay, false);
+  g.roll();
+  assert.equal(g.turn, 1);
+  assert.deepEqual(g.view(0).dice, []); // auch der eigene Wurf bleibt dunkel
+  while (g.phase === 'roll') g.roll();
+  const r = g.settle();
+  assert.deepEqual([r.worth, r.moved, g.lids[2]], [10, 10, 10]);
+});
+
+test('Es gibt nie mehr Deckel, als da sind', () => {
+  const g = table({ lids: [2, 4, 3, 1, 0], pile: 3 }, [6, 4, 2], [1, 1, 5], [2, 2, 1], [3, 3, 3], [5, 4, 1]);
+  assert.equal(once(g).moved, 3);
+  assert.deepEqual(g.field, [0, 1, 2, 3]); // Der Stapel ist leer, ohne Deckel ist man raus
+  const h = table({ lids: [2, 4, 3, 1, 3], pile: 0 }, [6, 4, 2], [1, 1, 5], [2, 2, 1], [1, 1, 6], [5, 4, 1]);
+  const r = once(h);
+  assert.deepEqual([r.from, r.moved, h.lids], [3, 1, [2, 4, 4, 0, 3]]);
+  assert.deepEqual(h.field, [0, 1, 2, 4]);
+});
+
+test('Schock aus beendet die Hälfte sofort', () => {
+  const g = table({ lids: [2, 4, 3, 1, 0], pile: 3 }, [6, 4, 2], [1, 1, 1], [2, 2, 1], [3, 3, 3], [5, 4, 1]);
+  const r = once(g);
+  assert.deepEqual([r.loser, r.match, r.half], [2, null, 1]);
+  assert.deepEqual([g.lids, g.pile, g.lost], [[0, 0, 13, 0, 0], 0, [2]]);
+  g.nextHalf();
+  assert.deepEqual([g.pile, g.field.length, g.begin], [13, 5, 2]);
+});
+
+test('Zwei Verlierer spielen ein Finale, zweimal derselbe verliert gleich', () => {
+  const win = [[1, 1, 1], [2, 2, 1], [3, 3, 3], [4, 3, 1], [5, 4, 1]];
+  const same = table({ lost: [1] }, ...win);
+  assert.equal(once(same).match, 1);
+  const g = new Schock({ begin: 0, lost: [3] }, loaded(...win, [2, 2, 1], [1, 1, 1]));
+  g.start();
+  assert.equal(once(g).match, null);
+  assert.deepEqual(g.lost, [3, 1]);
+  g.nextHalf();
+  g.start();
+  assert.deepEqual(g.order, [1, 3]);
+  assert.equal(once(g).match, 1);
+});
+
+test('Der Erste gibt die Zahl der Würfe vor', () => {
+  const g = table({}, [6, 4, 2], [1, 3, 5], [2, 2], [3, 3, 3], [5, 4, 1], [6, 6, 2]);
+  g.call(false);
+  g.roll();
+  g.roll();
+  g.roll(1);
+  assert.deepEqual([g.players[0].dice, g.players[0].out], [[1, 2, 2], 1]);
+  assert.throws(() => g.roll());
+  g.stay();
+  assert.equal(g.limit, 3);
+  const h = table({}, [6, 4, 2], [1, 3, 5]);
+  h.call(false); h.roll(); h.stay(); h.roll();
+  assert.equal(h.options.roll, false);
+});
+
+test('Nur Einsen bleiben liegen, zwei Sechsen werden zu einer Eins', () => {
+  const g = table({}, [6, 6, 1], [4], [2, 3, 5]);
+  g.call(false);
+  g.roll();
+  assert.throws(() => g.roll(2));
+  g.roll(1, true);
+  assert.deepEqual(g.players[0].dice, [1, 1, 4]);
+  assert.throws(() => g.roll(0, true));
+  assert.throws(() => g.roll(-1));
+});
+
+test('Gegner sehen fremde Würfel nicht', () => {
+  const g = table({}, [6, 4, 2], [1, 3, 5]);
+  g.call(false); g.roll(); g.stay(); g.roll();
+  const before = JSON.stringify(g.view(1));
+  g.players[0].dice = [1, 1, 1];
+  assert.equal(JSON.stringify(g.view(1)), before);
+  assert.deepEqual(g.view(1).dice, [1, 3, 5]);
+});
+
+test('Gegner spielen vernünftig', () => {
+  const at = (dice, used, limit, first = false) => decideSchock({ dice, used, limit, first, pile: 5, lids: 0, others: Array(4).fill({ used: 1, out: 0 }) }, SCHOCK_TEMPERS[3]);
+  assert.equal(at([1, 1, 1], 1, 3).move, 'stay');
+  assert.equal(at([1, 1, 6], 1, 1).move, 'stay');
+  assert.equal(at([2, 2, 1], 1, 3).move, 'roll');
+  const two = at([1, 1, 2], 1, 3);
+  if (two.move === 'roll') assert.equal(two.keep, 2);
+  assert.equal(at([6, 6, 1], 1, 3).turnSix, true);
+});
+
+test('Tausend Partien: 13 Deckel bleiben 13, jede Partie endet mit einem Verlierer', () => {
+  let rounds = 0;
+  for (let n = 0; n < 1000; n++) {
+    const g = new Schock();
+    for (let i = 0; ; i++) {
+      assert.ok(i < 2000);
+      g.start();
+      rounds++;
+      g.call(callsDark(g.view(g.turn), SCHOCK_TEMPERS[2]));
+      while (g.phase === 'roll') {
+        if (g.dark || !g.options.stay) { g.roll(); continue; }
+        const m = Math.random() < 0.5 && g.options.roll ? { move: 'roll', keep: Math.min(2, g.options.keep), turnSix: false } : { move: 'stay' };
+        if (m.move === 'stay') g.stay(); else g.roll(m.keep, m.turnSix);
+      }
+      const r = g.settle();
+      assert.equal(g.pile + g.lids.reduce((a, b) => a + b), SCHOCK_LIDS);
+      if (r.match !== null) { assert.ok(g.lost.filter((s) => s === r.match).length >= 2); break; }
+      if (r.loser !== null) g.nextHalf();
+    }
+  }
+  assert.ok(rounds > 1000);
+});

@@ -24,6 +24,7 @@
         <div class="mode"><button id="play" class="btn gold">Blackjack</button><button id="restart" class="btn" hidden>Blackjack neu</button></div>
         <div class="mode"><button id="roulette" class="btn gold">Roulette</button><button id="rouletteNew" class="btn" hidden>Roulette neu</button></div>
         <div class="mode"><button id="poker" class="btn gold">Poker</button><button id="pokerNew" class="btn" hidden>Poker neu</button></div>
+        <div class="mode"><button id="schock" class="btn gold">Schocken</button><button id="schockNew" class="btn" hidden>Schocken neu</button></div>
         <button class="btn" data-rules>Regeln</button>
       </div>
       <div id="styles" role="group" aria-label="Stil"><span>Stil:</span></div>
@@ -113,6 +114,29 @@
       </footer>
     </section>
 
+    <section id="schockPage" data-page="schock" aria-label="Schocken">
+      <header>
+        <div class="fighter"><b>Du <i class="coin lid"></i><span id="sLids" class="gold" aria-label="Deine Deckel"></span><span id="sMarks"></span></b><span id="sHalf"></span></div>
+        <div class="fighter right"><span id="sStreak"></span><span id="sBest"></span></div>
+      </header>
+      <div id="sSeats"></div>
+      <p id="sPile"></p>
+      <p id="sHand" class="note" hidden></p>
+      <div id="sDice" role="group" aria-label="Deine Einsen"></div>
+      <footer>
+        <p id="sMessage" class="message" role="status" hidden></p>
+        <div id="sTurn" hidden>
+          <button id="sSix" class="btn">6 zur 1 drehen</button>
+          <button id="sDark" class="btn">Dunkel im Ersten</button>
+          <button id="sStay" class="btn">Stehen lassen</button>
+          <button id="sRoll" class="btn gold">Würfeln</button>
+        </div>
+        <div id="sAfter" class="row" hidden>
+          <button id="sNext" class="btn gold">Nächste Runde</button>
+        </div>
+      </footer>
+    </section>
+
     <p id="speech" hidden></p>
     <nav>
       <button class="small" id="menu">Menü</button>
@@ -173,23 +197,45 @@
       <li>Poker hat eine eigene Kasse. Alle starten mit 100. Sind alle vier pleite, geht es mit deinem Gewinn am nächsten Tisch weiter, und die Gegner bringen je halb so viel mit wie du. Bist du pleite, beginnt eine neue Partie. Dein Rekord ist dein höchster Stand.</li>
     </ul>
     </div>
+    <div data-for="schock">
+    <h3>Schocken</h3>
+    <ul>
+      <li>Alle würfeln mit drei Würfeln im Becher. Der schlechteste Wurf bekommt Deckel, und zwar so viele, wie der beste Wurf wert ist. Wer Deckel bekommt, beginnt die nächste Runde.</li>
+      <li><b>Schock aus (1-1-1):</b> alle 13 Deckel, die Hälfte ist sofort verloren.</li>
+      <li><b>Schock (zwei Einsen und eine Zahl):</b> so viele Deckel wie die Zahl.</li>
+      <li><b>General (drei Gleiche):</b> 3 Deckel. <b>Straße:</b> 2 Deckel.</li>
+      <li><b>Alles andere:</b> 1 Deckel. Die höchste Zahl zählt zuerst, dann die zweite, dann die dritte.</li>
+      <li>Bei gleichem Wurf ist schlechter dran, wer später gewürfelt hat.</li>
+      <li><b>Würfe:</b> Der Erste würfelt bis zu dreimal und gibt damit vor, wie oft die anderen höchstens dürfen. Würfel und Becher bleiben bis zum Schluss verdeckt, nur du siehst deine.</li>
+      <li><b>Einsen:</b> bleiben beim nächsten Wurf liegen. Tippe auf eine Eins, wenn du sie doch mitwürfeln willst.</li>
+      <li><b>Zwei Sechsen:</b> Eine davon darfst du zur Eins drehen, wenn du danach noch einmal würfelst.</li>
+      <li><b>Dunkel im Ersten:</b> Das darf ansagen, wer beginnt. Jeder hat genau einen Wurf, niemand schaut nach, dann wird nacheinander aufgedeckt. Die Deckel zählen doppelt.</li>
+      <li><b>Deckel:</b> Sie kommen zuerst vom Stapel. Ist er leer, gibt der Beste seine eigenen an den Schlechtesten ab. Wer dann keine Deckel hat, ist raus. Wer alle 13 hat, verliert die Hälfte.</li>
+      <li><b>Partie:</b> Es gibt zwei Hälften. Verlieren zwei Verschiedene, spielen sie ein Finale. 1/2 am Platz heißt: hat schon eine Hälfte verloren.</li>
+      <li><b>Serie:</b> Gezählt wird, wie viele Partien hintereinander du nicht verlierst. Die längste ist dein Rekord. Brichst du eine Partie mit „neu“ ab, endet die Serie.</li>
+      <li>Die Gegner kennen nur ihre eigenen Würfel und die Einsen, die offen liegen.</li>
+    </ul>
+    </div>
     <form method="dialog"><button class="btn gold">Verstanden</button></form>
   </dialog>
 
   <script src="js/engine.js"></script>
   <script src="js/roulette.js"></script>
   <script src="js/poker.js"></script>
+  <script src="js/schock.js"></script>
   <script src="js/pixel.js"></script>
   <script src="js/hands.js"></script>
   <script src="js/rivals.js"></script>
   <script src="js/cards.js"></script>
   <script src="js/wheel.js"></script>
+  <script src="js/dice.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/styles/mittelalter.js"></script>
   <script src="js/styles/casino.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/table.js"></script>
   <script src="js/pokertable.js"></script>
+  <script src="js/schocktable.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
