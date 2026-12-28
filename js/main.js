@@ -732,7 +732,7 @@
     rules.scrollTop = 0;
   };
   function showMute() {
-    $('mute').textContent = save.muted ? 'Ton an' : 'Ton aus';
+    $('mute').setAttribute('aria-pressed', !save.muted); // Lautsprecher, bei aus durchgestrichen
   }
   $('mute').onclick = () => { save.muted = !save.muted; sound.muted = save.muted; store(); showMute(); if (!save.muted) sound.tap(); };
   showMute();
