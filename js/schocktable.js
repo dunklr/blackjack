@@ -153,7 +153,7 @@ globalThis.BJ = globalThis.BJ || {};
       const first = calling || !me.used;
       const fresh = 3 - heldCount();
       $('sDark').hidden = !calling;
-      $('sSix').hidden = first || !o.turnSix;
+      $('sSix').hidden = first || !o.sixes.length;
       $('sSix').setAttribute('aria-pressed', turned >= 0);
       $('sSix').textContent = turned >= 0 ? 'Doch 6' : '6 zur 1';
       $('sStay').hidden = first;
@@ -303,21 +303,28 @@ globalThis.BJ = globalThis.BJ || {};
         const p = table.players[seat];
         const m = p.used ? decideSchock(table.view(seat), temper) : { move: 'roll' };
         if (m.move === 'stay') {
-          notes[seat] = throws(p.used);
           table.stay();
         } else {
           table.roll(m.hold, m.six);
           // Was liegen bleibt, liegt offen neben dem Becher.
-          places[seat].laid = p.out.length;
-          places[seat].dice.forEach((d, i) => Object.assign(d, { v: p.out[i] || 1, show: i < p.out.length }, dieSpot(seat, i)));
+          const spot = places[seat];
+          Object.assign(spot, { over: true, laid: p.out.length });
+          spot.dice.forEach((d, i) => Object.assign(d, { v: p.out[i] || 1, show: i < p.out.length }, dieSpot(seat, i)));
+          Object.assign(spot.cup, cupSpot(seat), { show: true });
           notes[seat] = table.dark ? 'Dunkel' : `${p.used}. Wurf`;
           show();
           await shake(seat);
-          await wait(table.dark ? 60 : 260);
+          // Nur wer anwürfelt, zeigt den ersten und zweiten Wurf. Alles andere bleibt unter dem Becher.
+          if (table.open(seat)) {
+            await lift(seat);
+            notes[seat] = rateDice(p.dice, table.whole(seat)).name;
+            show();
+            await wait(520);
+          } else await wait(table.dark ? 60 : 260);
         }
         show();
       }
-      if (!table.dark) { notes[seat] = throws(table.players[seat].used); show(); }
+      if (!table.dark && !table.open(seat)) { notes[seat] = throws(table.players[seat].used); show(); }
     }
 
     async function act(move) {
@@ -363,11 +370,12 @@ globalThis.BJ = globalThis.BJ || {};
       await wait(dark ? 500 : 300);
       const r = table.settle();
       for (const seat of order) {
-        // Dunkel im Ersten: einer nach dem anderen
+        // Verdecktes kommt einer nach dem anderen auf den Tisch
+        if (!places[seat].over) continue;
         await lift(seat);
         if (seat) notes[seat] = r.rated[seat].name;
         show();
-        await wait(dark ? 520 : 200);
+        await wait(table.blind(seat) ? 520 : 260);
       }
       save.rounds++;
       const over = conclude(r);
@@ -521,11 +529,10 @@ globalThis.BJ = globalThis.BJ || {};
     $('sStay').onclick = () => act('stay');
     $('sDark').onclick = () => act('dark');
     $('sSix').onclick = () => {
-      if (!mine || !table.options.turnSix) return;
+      if (!mine || !table.options.sixes.length) return;
       // Lieber eine Sechs, die nicht schon liegen bleiben soll
-      const { dice } = table.players[0];
-      turned = turned >= 0 ? -1 : dice.findIndex((v, i) => v === 6 && !held[i]);
-      if (turned < 0 && !places[0].dice.some((d, i) => d.v !== dice[i])) turned = dice.indexOf(6);
+      const { sixes } = table.options;
+      turned = turned >= 0 ? -1 : sixes.find((i) => !held[i]) ?? sixes[0];
       if (turned >= 0) held[turned] = false;
       table.players[0].dice.forEach((v, i) => { places[0].dice[i].v = i === turned ? 1 : v; });
       arrange();
