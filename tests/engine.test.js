@@ -217,6 +217,13 @@ test('Gold: Wer den Gegner besiegt, bekommt seine Beute', () => {
   assert.equal(d.gold, 185);
 });
 
+test('Herzen: Ein früherer Stand wird fortgesetzt', () => {
+  const d = new Duel(2, Math.random, 100, { player: 2, rival: 3 });
+  assert.deepEqual([d.playerHearts, d.rivalHearts], [2, 3]);
+  const next = new Duel(3, Math.random, 100, { player: 2, rival: 0 });
+  assert.deepEqual([next.playerHearts, next.rivalHearts], [2, RIVALS[3].hearts]);
+});
+
 test('Zufällige Duelle laufen immer zu Ende', () => {
   for (let n = 0; n < 2000; n++) {
     const d = new Duel(n % RIVALS.length);

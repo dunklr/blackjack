@@ -27,11 +27,15 @@
 
   // Spielstand
   const KEY = 'siebzehn-und-vier';
-  const fresh = () => ({ rival: 0, rounds: 0, defeats: 0, gold: START_GOLD, lastBet: 10, best: 0, muted: false, style: STYLES[0].id });
+  // hearts nimmst du von Gegner zu Gegner mit. rivalHearts 0 heißt: Der Gegner beginnt mit vollen Herzen.
+  const fresh = () => ({ rival: 0, rounds: 0, defeats: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, rivalHearts: 0, lastBet: 10, best: 0, muted: false, style: STYLES[0].id });
   const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style });
   let save = fresh();
   try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
   if (!RIVALS[save.rival]) save.rival = 0;
+  const within = (n, max) => Number.isInteger(n) && n > 0 && n <= max;
+  if (!within(save.hearts, PLAYER_HEARTS)) save.hearts = PLAYER_HEARTS;
+  if (!within(save.rivalHearts, RIVALS[save.rival].hearts)) save.rivalHearts = 0;
   if (!Number.isInteger(save.gold) || save.gold < 0) save.gold = START_GOLD;
   if (!save.gold) save = newRun(); // Leerer Beutel heißt Spielende, auch bei alten Spielständen
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
@@ -199,6 +203,7 @@
   function showGold() {
     // Ein offener Einsatz gehört noch dir, falls die Seite mitten in der Runde neu lädt.
     save.gold = duel.gold + (duel.playing ? duel.staked : 0);
+    if (!duel.over) Object.assign(save, { hearts: duel.playerHearts, rivalHearts: duel.rivalHearts });
     store();
     $('gold').textContent = duel.gold;
     const open = duel.playing || scene.coins.length > 0;
@@ -355,7 +360,7 @@
   async function startDuel() {
     busy = true;
     document.body.dataset.view = 'game';
-    duel = new Duel(save.rival, Math.random, save.gold);
+    duel = new Duel(save.rival, Math.random, save.gold, { player: save.hearts, rival: save.rivalHearts });
     scene.showRival = true;
     scene.setRival(save.rival);
     scene.deckCount = 52;
@@ -496,6 +501,7 @@
     }
     if (duel.rivalHearts > 0) {
       save.defeats++;
+      Object.assign(save, { hearts: PLAYER_HEARTS, rivalHearts: 0 });
       store();
       sheet({
         title: 'Geschlagen',
@@ -507,10 +513,12 @@
     sound.victory();
     if (save.rival < RIVALS.length - 1) {
       save.rival++;
+      const left = duel.playerHearts;
+      Object.assign(save, { hearts: left, rivalHearts: 0 });
       store();
       sheet({
         title: 'Sieg!',
-        text: () => `${named(beaten)} ${style.text.loot(prize)}. Du hast jetzt ${gold} ${style.text.money} und wieder volle Herzen. Als Nächstes kommt ${named(beaten + 1)}.`,
+        text: () => `${named(beaten)} ${style.text.loot(prize)}. Du hast jetzt ${gold} ${style.text.money} und nimmst ${left === 1 ? 'dein letztes Herz' : `deine ${left} Herzen`} mit. Als Nächstes kommt ${named(beaten + 1)}.`,
         primary: 'Weiterspielen', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
       });
       return;

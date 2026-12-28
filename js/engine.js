@@ -41,11 +41,12 @@ globalThis.BJ = globalThis.BJ || {};
   // Ein Duell gegen einen Gegner. phase: 'idle' | 'player' | 'dealer' | 'settled'
   // hands enthält eine Hand, nach dem Teilen zwei; active ist die Hand, die gerade gespielt wird.
   class Duel {
-    constructor(rivalIndex, rng = Math.random, gold = START_GOLD) {
+    // hearts: { player, rival } setzt einen früheren Stand fort, sonst beginnen beide mit vollen Herzen.
+    constructor(rivalIndex, rng = Math.random, gold = START_GOLD, hearts = {}) {
       this.rng = rng;
       this.rival = RIVALS[rivalIndex];
-      this.playerHearts = PLAYER_HEARTS;
-      this.rivalHearts = this.rival.hearts;
+      this.playerHearts = hearts.player || PLAYER_HEARTS;
+      this.rivalHearts = hearts.rival || this.rival.hearts;
       this.gold = gold;
       this.payout = null; // { net, back, prize } der letzten Runde
       this.deck = newDeck(rng);
