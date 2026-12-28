@@ -482,6 +482,8 @@ globalThis.BJ = globalThis.BJ || {};
     },
     dice: {
       die: { face: '#c01f33', light: '#ee7a70', side: '#7a1020', line: '#1a0509', pip: '#fff8ec', one: '#ffffff' },
+      // Durchsichtiges Rot mit weißen Augen
+      bigDie: { ramp: ['#4a0812', '#7a1020', '#a5162a', '#c9243a', '#e2485a', '#ff9d9a'], line: '#1a0509', pip: ['#d9c3c0', '#fff8ec', '#ffffff'], one: ['#d9c3c0', '#fff8ec', '#ffffff'], glass: true },
       cup: { body: 'black', rim: 'brass' },
       lid: { face: '#f4f2ec', ring: '#c9a24a', line: '#11141f', side: '#8a8d98' },
     },
@@ -497,7 +499,6 @@ globalThis.BJ = globalThis.BJ || {};
       lose: ['Die Bank dankt.', 'Bedauerlich. Noch ein Spiel?'],
     },
     text: {
-      tagline: 'Smoking an, Nerven behalten.',
       money: 'Chips',
       double: 'Ver<u>d</u>oppeln',
       doubleName: 'Verdoppeln',

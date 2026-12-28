@@ -70,8 +70,11 @@ h1 {
   text-shadow: 0 calc(-1 * var(--u)) #fff0b0, 0 calc(2 * var(--u)) #7a4620, 0 calc(4 * var(--u)) var(--ink), var(--u) calc(4 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(4 * var(--u)) var(--ink);
 }
 h1 span { color: #d8403c; }
-#title #best { margin-top: calc(-5 * var(--u)); color: #f7d777; }
-#title p { margin: calc(8 * var(--u)) 0 calc(8 * var(--u)); text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
+#title h1 { margin-bottom: calc(14 * var(--u)); }
+.narrow #title h1 { margin-bottom: calc(11 * var(--u)); }
+body:not(.narrow) #best[hidden] + #modes { margin-top: calc(18 * var(--u)); }
+#title #best { color: #f7d777; }
+#title p { margin: 0 0 calc(8 * var(--u)); text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
 .narrow h1 span { display: block; line-height: 0.6; }
 .narrow h1 { font-size: calc(46 * var(--u)); line-height: 0.8; }
 .narrow #title { padding-top: max(calc(10 * var(--u)), var(--clear-top)); }
@@ -219,9 +222,12 @@ body:not(.narrow) #pHand { transform: translateX(-100%); }
 #sHand { background: var(--ink); color: #fff6dc; }
 #sHalf, #sStreak, #sBest { line-height: 1; }
 .die { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
+.die span { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 70%); padding: 1px 5px 2px; font: 400 16px/0.9 Jersey, monospace; background: var(--ink); color: #d8bf98; }
 .die[aria-pressed='true'] { box-shadow: 0 0 0 max(2px, var(--u)) #fbe59a; }
+.die[aria-pressed='true'] span { background: #fbe59a; color: #2b0f14; }
 #sTurn { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(4 * var(--u)); }
-.narrow #sTurn { max-width: 100vw; }
+.narrow #sTurn { flex-wrap: nowrap; }
+.narrow #sTurn:has(#sSix:not([hidden])) .btn { padding-inline: calc(3.5 * var(--u)); }
 #sSix[aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 
 /* Tafeln */

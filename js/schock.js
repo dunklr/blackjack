@@ -24,7 +24,7 @@ globalThis.BJ = globalThis.BJ || {};
       this.begin = begin ?? Math.floor(rng() * SEATS);
       this.lids = lids ? [...lids] : Array(SEATS).fill(0);
       this.pile = pile ?? LIDS;
-      this.players = Array.from({ length: SEATS }, () => ({ dice: [], out: 0, used: 0 }));
+      this.players = Array.from({ length: SEATS }, () => ({ dice: [], out: [], held: [], used: 0 }));
       this.phase = 'idle'; // idle, call, roll, show, done
       this.turn = -1;
       this.result = null;
@@ -44,7 +44,7 @@ globalThis.BJ = globalThis.BJ || {};
       while (!field.includes(this.begin)) this.begin = (this.begin + 1) % SEATS;
       const at = field.indexOf(this.begin);
       this.order = [...field.slice(at), ...field.slice(0, at)];
-      this.players = this.players.map(() => ({ dice: [], out: 0, used: 0 }));
+      this.players = this.players.map(() => ({ dice: [], out: [], held: [], used: 0 }));
       this.dark = false;
       this.limit = THROWS;
       this.result = null;
@@ -59,34 +59,38 @@ globalThis.BJ = globalThis.BJ || {};
       this.phase = 'roll';
     }
 
+    // Der dunkle und jeder dritte Wurf bleiben auch für den Werfer verdeckt, bis alle aufdecken.
+    blind(seat) { return this.dark || this.players[seat].used === THROWS; }
+
     die() { return 1 + Math.floor(this.rng() * 6); }
 
-    // Was darf turn? keep: so viele Einsen dürfen draußen bleiben, turnSix: zwei Sechsen dürfen zu einer Eins werden.
     get options() {
       const p = this.players[this.turn];
       const more = this.phase === 'roll' && p.used < this.limit;
       return {
         roll: more, stay: this.phase === 'roll' && p.used > 0 && !this.dark,
-        keep: p.dice.filter((d) => d === 1).length,
         turnSix: more && p.dice.filter((d) => d === 6).length >= 2,
       };
     }
 
-    // Würfeln. Einsen darf man liegen lassen, zwei Sechsen gegen eine Eins tauschen, der Rest kommt in den Becher.
-    roll(keep = 0, turnSix = false) {
+    // Würfeln. hold: Plätze der Würfel, die offen liegen bleiben. six: Platz einer Sechs, die zur Eins wird
+    // und auch liegen bleibt (nur bei zwei Sechsen). Mindestens ein Würfel kommt in den Becher.
+    roll(hold = [], six = -1) {
       const o = this.options;
       const p = this.players[this.turn];
-      const out = keep + (turnSix ? 1 : 0);
-      if (!o.roll || !Number.isInteger(keep) || keep < 0 || keep > o.keep || (turnSix && !o.turnSix) || out > 2) throw new Error('Wurf nicht erlaubt');
-      p.out = out;
-      p.dice = Array.from({ length: 3 }, (_, i) => (i < out ? 1 : this.die()));
+      const stay = new Set(six < 0 ? hold : [...hold, six]);
+      const fits = stay.size === hold.length + (six < 0 ? 0 : 1) && stay.size < 3 && [...stay].every((i) => p.dice[i]);
+      if (!o.roll || !fits || (six >= 0 && (!o.turnSix || p.dice[six] !== 6))) throw new Error('Wurf nicht erlaubt');
+      p.dice = [0, 1, 2].map((i) => (i === six ? 1 : stay.has(i) ? p.dice[i] : this.die()));
+      p.out = [...stay].sort().map((i) => p.dice[i]);
+      p.held = [0, 1, 2].map((i) => stay.has(i));
       p.used++;
-      if (this.dark) this.pass();
+      if (this.blind(this.turn)) this.pass(); // Es gibt nichts mehr zu entscheiden
     }
 
+    // Der Erste gibt damit vor, wie oft die anderen höchstens würfeln.
     stay() {
       if (!this.options.stay) throw new Error('Stehen lassen nicht möglich');
-      // Der Erste gibt vor, wie oft die anderen höchstens würfeln.
       if (this.turn === this.begin) this.limit = this.players[this.turn].used;
       this.pass();
     }
@@ -144,13 +148,13 @@ globalThis.BJ = globalThis.BJ || {};
       this.phase = 'idle';
     }
 
-    // Was ein Platz sehen kann: die eigenen Würfel (nicht beim dunklen Wurf), Würfe, liegende Einsen und Deckel.
+    // Was ein Platz sehen kann: die eigenen Würfel (nicht, wenn der Wurf verdeckt ist), Würfe, offen liegende Würfel und Deckel.
     view(seat) {
       const me = this.players[seat];
       return {
-        dice: this.dark ? [] : [...me.dice], used: me.used, limit: this.limit, first: seat === this.begin,
+        dice: this.blind(seat) ? [] : [...me.dice], used: me.used, limit: this.limit, first: seat === this.begin,
         pile: this.pile, lids: this.lids[seat], most: Math.max(...this.order.filter((s) => s !== seat).map((s) => this.lids[s])),
-        others: this.order.filter((s) => s !== seat).map((s) => ({ used: this.players[s].used, out: this.players[s].out })),
+        others: this.order.filter((s) => s !== seat).map((s) => ({ used: this.players[s].used, out: [...this.players[s].out] })),
       };
     }
   }
@@ -166,23 +170,40 @@ globalThis.BJ = globalThis.BJ || {};
     return [...seen.values()].map(([d, c]) => [d, c / 6 ** n]);
   });
 
+  // Was von drei Würfeln (absteigend) liegen bleiben kann: höchstens zwei, gleiche Auswahl nur einmal.
+  const picks = new Map();
+  function choices(dice) {
+    const key = dice.join('');
+    if (picks.has(key)) return picks.get(key);
+    const list = new Map();
+    const sixes = dice[1] === 6;
+    for (const six of sixes ? [-1, 0] : [-1]) {
+      for (let bits = 0; bits < 8; bits++) {
+        const hold = [0, 1, 2].filter((i) => bits >> i & 1);
+        if (hold.includes(six) || hold.length + (six < 0 ? 0 : 1) > 2) continue;
+        const kept = hold.map((i) => dice[i]);
+        if (six >= 0) kept.push(1);
+        list.set(`${six}:${[...kept].sort().join('')}`, { hold, six, kept });
+      }
+    }
+    picks.set(key, [...list.values()]);
+    return picks.get(key);
+  }
+  const falling = (dice) => dice.sort((a, b) => b - a);
+
   // Bester Zug aus einer Lage. stop(value, used) bewertet das Stehenlassen, danach wird zurückgerechnet.
   function solver(limit, stop) {
     const memo = new Map();
-    function best(dice, used) {
-      const key = [...dice].sort().join('') + used;
+    function best(sorted, used) {
+      const key = (sorted[0] * 100 + sorted[1] * 10 + sorted[2]) * 10 + used;
       if (memo.has(key)) return memo.get(key);
-      let top = { move: 'stay', worth: stop(rate(dice).value, used) };
+      let top = { move: 'stay', worth: stop(rate(sorted).value, used) };
       if (used < limit) {
-        const ones = dice.filter((d) => d === 1).length;
-        const sixes = dice.filter((d) => d === 6).length;
-        for (const turnSix of sixes >= 2 ? [false, true] : [false]) {
-          for (let keep = 0; keep <= ones && keep + turnSix < 3; keep++) {
-            const out = keep + turnSix;
-            let worth = 0;
-            for (const [d, chance] of ROLLS[2 - out]) worth += chance * best([...Array(out).fill(1), ...d], used + 1).worth;
-            if (worth > top.worth + 1e-9) top = { move: 'roll', keep, turnSix, worth };
-          }
+        const seen = new Map(); // gleiche Auswahl, gleicher Wert
+        for (const c of choices(sorted)) {
+          const id = [...c.kept].sort().join('');
+          if (!seen.has(id)) seen.set(id, ROLLS[2 - c.kept.length].reduce((sum, [d, chance]) => sum + chance * best(falling([...c.kept, ...d]), used + 1).worth, 0));
+          if (seen.get(id) > top.worth + 1e-9) top = { move: 'roll', ...c, worth: seen.get(id) };
         }
       }
       memo.set(key, top);
@@ -201,8 +222,7 @@ globalThis.BJ = globalThis.BJ || {};
       const go = (dice, used, chance) => {
         const m = best ? best(dice, used) : { move: 'stay' };
         if (m.move === 'stay') { const { value } = rate(dice); sum.set(value, (sum.get(value) || 0) + chance); return; }
-        const out = m.keep + m.turnSix;
-        for (const [d, c] of ROLLS[2 - out]) go([...Array(out).fill(1), ...d], used + 1, chance * c);
+        for (const [d, c] of ROLLS[2 - m.kept.length]) go(falling([...m.kept, ...d]), used + 1, chance * c);
       };
       for (const [d, c] of ROLLS[2]) go(d, 1, c);
       return [...sum];
@@ -233,10 +253,9 @@ globalThis.BJ = globalThis.BJ || {};
     const gain = temper.greed * (pile ? 0.4 : 1.6);
     const memo = new Map();
     const chance = (value, t) => others.map((o) => {
-      const all = spreadOf(t);
-      // Zwei Einsen auf dem Tisch heißen mindestens Schock.
-      const sure = o.out === 2 ? all.filter(([v]) => v > 900) : all;
-      return below(sure, value) / sure.reduce((s, [, c]) => s + c, 0);
+      // Liegen bei jemandem Würfel offen, ist nur noch der Rest unter seinem Becher ungewiss.
+      const spread = o.out.length ? ROLLS[2 - o.out.length].map(([d, c]) => [rate([...o.out, ...d]).value, c]) : spreadOf(t);
+      return below(spread, value);
     });
     const stop = (value, n) => {
       const t = first ? n : limit; // Der Erste begrenzt mit dem Stehenlassen auch die anderen
@@ -247,7 +266,10 @@ globalThis.BJ = globalThis.BJ || {};
       }
       return memo.get(key);
     };
-    return solver(limit, stop)(dice, used);
+    // Gerechnet wird mit sortierten Würfeln, gehalten werden Plätze.
+    const at = [0, 1, 2].sort((a, b) => dice[b] - dice[a]);
+    const m = solver(limit, stop)(at.map((i) => dice[i]), used);
+    return m.move === 'stay' ? m : { move: 'roll', hold: m.hold.map((i) => at[i]), six: m.six < 0 ? -1 : at[m.six], worth: m.worth };
   }
   // Wer wenig Deckel hat, traut sich eher.
   const callsDark = (view, temper, rng = Math.random) => rng() < temper.dark * (view.lids < view.most ? 1.5 : 0.6);

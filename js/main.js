@@ -604,7 +604,6 @@
     document.body.dataset.style = style.id;
     root.setProperty('--coin', `url(${scene.kit.coins[0].toDataURL()})`);
     root.setProperty('--lid', `url(${scene.kit.dice.lid.toDataURL()})`);
-    $('tagline').textContent = style.text.tagline;
     $('double').innerHTML = style.text.double;
     for (const el of document.querySelectorAll('[data-text]')) el.textContent = style.text[el.dataset.text];
     for (const b of $('styles').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === style.id);

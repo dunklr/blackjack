@@ -17,7 +17,7 @@ globalThis.BJ = globalThis.BJ || {};
     let mine = false; // Du bist am Zug
     let places = []; // je Platz: Becher, drei Würfel und ob der Becher darübersteht
     let notes = {};
-    let out = []; // welche deiner Einsen liegen bleiben
+    let held = []; // welche deiner Würfel liegen bleiben
     let turned = -1; // diese Sechs wird zur Eins
     let shownLids = null; // Die Deckel zählen erst, wenn sie angekommen sind
     let next = null; // Was der Knopf nach der Runde tut
@@ -40,15 +40,18 @@ globalThis.BJ = globalThis.BJ || {};
     // --- Plätze auf dem Tisch ---
     const { round, min, max } = Math;
     const seatX = (seat) => round(scene.L.cx + (seat - 2.5) * scene.L.seatStep);
+    // Deine Reihe. Im Querformat rückt sie hoch, damit die Knöpfe die Würfel nicht verdecken.
+    const rowY = () => { const { L } = scene; return L.wide ? min(L.playerY, L.H - L.foot - 38) : L.playerY; };
     // Der Becher steht über den Würfeln oder, bei dir nach dem Wurf, daneben.
     function cupSpot(seat) {
       const { L } = scene;
       if (seat) return { x: seatX(seat) - (places[seat].laid ? 7 : 0), y: L.dealerY - 1 };
-      return places[0].over ? { x: L.handX, y: L.playerY - 14 } : { x: L.handX - 56, y: L.playerY - 14 };
+      return places[0].over ? { x: L.handX, y: rowY() - 14 } : { x: L.handX - 61, y: rowY() - 14 };
     }
     function dieSpot(seat, i) {
       const { L } = scene;
-      if (!seat) return { x: L.handX - round(BIG_DIE * 1.5) - 3 + i * (BIG_DIE + 3), y: L.playerY + 11 - (out[i] || i === turned ? 11 : 0) };
+      if (!seat && places[0].over) return { x: L.handX - 23 - (places[0].waiting.length - max(0, places[0].waiting.indexOf(i))) * (BIG_DIE + 2), y: rowY() + 5 };
+      if (!seat) return { x: L.handX - round(BIG_DIE * 1.5) - 3 + i * (BIG_DIE + 3), y: rowY() + 5 - (held[i] || i === turned ? 9 : 0) };
       const p = places[seat];
       if (p.over && i < p.laid) return { x: seatX(seat) + 8, y: L.dealerY + 3 + i * (SMALL_DIE + 3) };
       return { x: seatX(seat) - round(SMALL_DIE * 1.5) - 1 + i * (SMALL_DIE + 1), y: L.dealerY + (L.boardY - L.dealerY > 40 ? 12 : 4) };
@@ -57,11 +60,11 @@ globalThis.BJ = globalThis.BJ || {};
     const pileX = () => scene.L.cx + (scene.L.wide ? 96 : 0);
     const lidSpot = (i) => ({ x: pileX() - 19 + (i % 2) * 19, y: scene.L.boardY + 18 - (i >> 1) * 3 });
     const chest = (seat) => (seat === 0 ? purse() : { x: seatX(seat) - 8, y: scene.L.horizon - 14 });
-    const park = () => ({ x: scene.L.handX + (scene.L.wide ? 72 : 56), y: scene.L.playerY + 24 });
+    const park = () => ({ x: scene.L.handX + (scene.L.wide ? 72 : 56), y: rowY() + 24 });
 
     function setPlaces(shown = true) {
       places = SEATS.map((seat) => ({
-        over: true, laid: 0,
+        over: true, laid: 0, waiting: [], // Plätze deiner Würfel, die neben dem Becher liegen
         cup: { x: 0, y: 0, big: !seat, show: shown && table.field.includes(seat) },
         dice: [0, 1, 2].map(() => ({ x: 0, y: 0, v: 1, big: !seat, show: false })),
       }));
@@ -89,9 +92,10 @@ globalThis.BJ = globalThis.BJ || {};
     }
     for (let i = 0; i < 3; i++) {
       const b = Object.assign(document.createElement('button'), { className: 'die', id: `sDie${i}` });
+      b.append(document.createElement('span'));
       b.onclick = () => {
-        if (!mine || table.players[0].dice[i] !== 1) return;
-        out[i] = !out[i];
+        if (!mine || !table.options.roll || i === turned) return;
+        held[i] = !held[i];
         sound.tap();
         Object.assign(places[0].dice[i], dieSpot(0, i));
         show();
@@ -116,7 +120,8 @@ globalThis.BJ = globalThis.BJ || {};
       const pile = shownPile();
       const dark = table.dark && phase !== 'idle' && phase !== 'call';
       const setLimit = phase === 'roll' && !dark && table.turn !== table.begin;
-      $('sPile').textContent = dark ? 'Dunkel im Ersten, doppelt' : setLimit ? `Höchstens ${throws(table.limit)}` : pile ? `Stapel ${pile}` : 'Stapel leer';
+      const count = mine && phase === 'roll' && table.players[0].used;
+      $('sPile').textContent = dark ? 'Dunkel im Ersten, doppelt' : count === 2 ? 'Der 3. Wurf bleibt verdeckt' : count ? `Wurf ${count} von höchstens ${table.limit}` : setLimit ? `Höchstens ${throws(table.limit)}` : pile ? `Stapel ${pile}` : 'Stapel leer';
       place($('sPile'), pileX(), L.boardY + 33);
       for (const seat of RIVALS) {
         const plate = $(`sSeat${seat}`);
@@ -131,42 +136,45 @@ globalThis.BJ = globalThis.BJ || {};
         note.textContent = notes[seat] || '';
         place(note, seatX(seat), min(L.boardY - 12, L.dealerY + CARD_H - 9));
       }
-      const seen = places[0].dice[0].show;
-      $('sHand').hidden = !seen;
-      if (seen) $('sHand').textContent = rateDice(places[0].dice.map((d) => d.v)).name;
-      place($('sHand'), L.handX, L.playerY - (L.wide ? 13 : 16));
+      const seen = !places[0].over;
+      const covered = !seen && phase !== 'call' && phase !== 'idle' && table.players[0].used > 0 && table.blind(0);
+      $('sHand').hidden = !seen && !covered;
+      $('sHand').textContent = covered ? 'Verdeckt' : seen ? rateDice(places[0].dice.map((d) => d.v)).name : '';
+      place($('sHand'), L.handX, rowY() - (L.u < 1.6 ? 24 : L.wide ? 13 : 16));
       showControls();
     }
     function showControls() {
       $('sTurn').hidden = !mine;
       for (const b of $('sDice').children) b.hidden = true;
       if (!mine) return;
-      const { phase, players: [me], limit } = table;
+      const { phase, players: [me] } = table;
       const o = table.options;
       const calling = phase === 'call';
       const first = calling || !me.used;
-      const outs = outCount();
+      const fresh = 3 - heldCount();
       $('sDark').hidden = !calling;
       $('sSix').hidden = first || !o.turnSix;
       $('sSix').setAttribute('aria-pressed', turned >= 0);
-      $('sSix').textContent = turned >= 0 ? 'Doch eine 6' : '6 zur 1 drehen';
+      $('sSix').textContent = turned >= 0 ? 'Doch 6' : '6 zur 1';
       $('sStay').hidden = first;
-      $('sRoll').textContent = first ? 'Würfeln' : `Nochmal (${me.used + 1}. von ${limit})`;
-      $('sRoll').disabled = !first && outs > 2;
+      $('sRoll').textContent = first ? 'Würfeln' : fresh === 3 ? 'Alle neu' : fresh ? `${fresh} neu würfeln` : 'Alle liegen';
+      $('sRoll').disabled = !first && !fresh;
       const { L } = scene;
       if (!first) me.dice.forEach((v, i) => {
-        if (v !== 1) return;
+        const stays = !!held[i] || i === turned;
         const b = $(`sDie${i}`);
         b.hidden = false;
-        b.setAttribute('aria-label', 'Eins liegen lassen');
-        b.setAttribute('aria-pressed', !!out[i]);
+        b.setAttribute('aria-label', `${i === turned ? 1 : v} liegen lassen`);
+        b.setAttribute('aria-pressed', stays);
+        b.firstChild.hidden = L.u < 1.6; // sonst verdeckt das Schild die Augen
+        b.firstChild.textContent = stays ? 'bleibt' : 'neu';
         const s = dieSpot(0, i);
         place(b, s.x - 1, s.y - 1);
         b.style.width = `${(BIG_DIE + 2) * L.u}px`;
-        b.style.height = `${(BIG_DIE + 6) * L.u}px`;
+        b.style.height = `${(BIG_DIE + 7) * L.u}px`;
       });
     }
-    const outCount = () => out.filter(Boolean).length + (turned >= 0 ? 1 : 0);
+    const heldCount = () => held.filter(Boolean).length + (turned >= 0 ? 1 : 0);
 
     // --- Bewegung ---
     const home = (ms = 220) => { scene.hand.pose = 'rest'; return tween(scene.hand, park(), ms); };
@@ -186,7 +194,7 @@ globalThis.BJ = globalThis.BJ || {};
         seat ? null : tween(h, { x: base.x + dx + 17, y: base.y + dy + 24 }, ms),
       ]);
       await by(0, 0, 130);
-      p.dice.forEach((d, i) => { if (seat ? i >= p.laid : true) d.show = false; });
+      if (seat) p.dice.forEach((d, i) => { if (i >= p.laid) d.show = false; });
       const lift = seat ? 5 : 10;
       await by(0, -lift, 70);
       sound.shake();
@@ -240,7 +248,7 @@ globalThis.BJ = globalThis.BJ || {};
       game.setBusy(true);
       hush();
       mine = false;
-      out = [];
+      held = [];
       turned = -1;
       notes = {};
       shownLids = null;
@@ -268,8 +276,8 @@ globalThis.BJ = globalThis.BJ || {};
             continue;
           }
           mine = true;
-          // Einsen bleiben von selbst liegen, ein Tipp nimmt sie wieder mit.
-          out = me.dice.map((v) => v === 1);
+          // Einsen und zuvor Gehaltenes bleiben von selbst liegen, ein Tipp ändert das.
+          held = me.dice.map((v, i) => v === 1 || !!me.held[i]);
           turned = -1;
           arrange();
           show();
@@ -293,17 +301,15 @@ globalThis.BJ = globalThis.BJ || {};
       }
       while (table.phase === 'roll' && table.turn === seat) {
         const p = table.players[seat];
-        const m = p.used ? decideSchock(table.view(seat), temper) : { move: 'roll', keep: 0, turnSix: false };
+        const m = p.used ? decideSchock(table.view(seat), temper) : { move: 'roll' };
         if (m.move === 'stay') {
           notes[seat] = throws(p.used);
           table.stay();
         } else {
-          const laid = m.keep + (m.turnSix ? 1 : 0);
-          if (laid !== places[seat].laid) {
-            places[seat].laid = laid;
-            places[seat].dice.forEach((d, i) => Object.assign(d, { v: 1, show: i < laid }, dieSpot(seat, i)));
-          }
-          table.roll(m.keep, m.turnSix);
+          table.roll(m.hold, m.six);
+          // Was liegen bleibt, liegt offen neben dem Becher.
+          places[seat].laid = p.out.length;
+          places[seat].dice.forEach((d, i) => Object.assign(d, { v: p.out[i] || 1, show: i < p.out.length }, dieSpot(seat, i)));
           notes[seat] = table.dark ? 'Dunkel' : `${p.used}. Wurf`;
           show();
           await shake(seat);
@@ -311,20 +317,21 @@ globalThis.BJ = globalThis.BJ || {};
         }
         show();
       }
+      if (!table.dark) { notes[seat] = throws(table.players[seat].used); show(); }
     }
 
     async function act(move) {
       if (!mine || !table) return;
       const calling = table.phase === 'call';
       const me = table.players[0];
-      if (move === 'stay' ? !table.options.stay : !calling && me.used && outCount() > 2) return;
+      if (move === 'stay' ? !table.options.stay : !calling && me.used && heldCount() > 2) return;
       mine = false;
       game.setBusy(true);
       if (calling) table.call(move === 'dark');
       if (move === 'stay') {
         // Wer stehen lässt, dreht nichts um.
         turned = -1;
-        out = [];
+        held = [];
         me.dice.forEach((v, i) => { places[0].dice[i].v = v; });
         arrange();
         table.stay();
@@ -332,22 +339,19 @@ globalThis.BJ = globalThis.BJ || {};
         show();
         await wait(150);
       } else {
-        const six = turned >= 0;
-        const ones = out.filter(Boolean).length;
-        table.roll(ones, six);
-        out = [];
+        table.roll([0, 1, 2].filter((i) => held[i]), turned);
+        held = [];
         turned = -1;
+        // Was liegen bleibt, wartet offen neben dem Becher.
+        const p = places[0];
+        p.over = true;
+        p.waiting = [0, 1, 2].filter((i) => me.held[i]);
+        p.dice.forEach((d, i) => Object.assign(d, { v: me.dice[i], show: me.held[i] }, dieSpot(0, i)));
         show();
-        const laid = ones + (six ? 1 : 0);
-        places[0].dice.forEach((d) => { d.show = false; });
         $('sHand').hidden = true;
-        // Was liegen bleibt, wartet vor dem Becher.
-        const wait4 = Array.from({ length: laid }, (_, i) => ({ v: 1, big: true, show: true, x: scene.L.handX + 24 + i * (BIG_DIE + 2), y: scene.L.playerY + 11 }));
-        scene.dice.push(...wait4);
         await shake(0);
-        scene.dice = scene.dice.filter((d) => !wait4.includes(d));
-        if (!table.dark) await peek();
-        else home();
+        if (!table.blind(0)) await peek();
+        else { home(); show(); await wait(250); }
       }
       await proceed();
     }
@@ -447,9 +451,9 @@ globalThis.BJ = globalThis.BJ || {};
         table.call(callsDark(table.view(table.turn), SCHOCK_TEMPERS[table.turn - 1]));
         while (table.phase === 'roll') {
           const seat = table.turn;
-          const m = table.players[seat].used ? decideSchock(table.view(seat), SCHOCK_TEMPERS[seat - 1]) : { move: 'roll', keep: 0, turnSix: false };
+          const m = table.players[seat].used ? decideSchock(table.view(seat), SCHOCK_TEMPERS[seat - 1]) : { move: 'roll' };
           if (m.move === 'stay') table.stay();
-          else table.roll(m.keep, m.turnSix);
+          else table.roll(m.hold, m.six);
         }
         r = table.settle();
       } while (r.loser === null);
@@ -518,7 +522,11 @@ globalThis.BJ = globalThis.BJ || {};
     $('sDark').onclick = () => act('dark');
     $('sSix').onclick = () => {
       if (!mine || !table.options.turnSix) return;
-      turned = turned >= 0 ? -1 : table.players[0].dice.indexOf(6);
+      // Lieber eine Sechs, die nicht schon liegen bleiben soll
+      const { dice } = table.players[0];
+      turned = turned >= 0 ? -1 : dice.findIndex((v, i) => v === 6 && !held[i]);
+      if (turned < 0 && !places[0].dice.some((d, i) => d.v !== dice[i])) turned = dice.indexOf(6);
+      if (turned >= 0) held[turned] = false;
       table.players[0].dice.forEach((v, i) => { places[0].dice[i].v = i === turned ? 1 : v; });
       arrange();
       sound.tap();

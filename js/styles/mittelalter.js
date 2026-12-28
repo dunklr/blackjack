@@ -408,6 +408,8 @@ globalThis.BJ = globalThis.BJ || {};
     }),
     dice: {
       die: { face: '#eadfbd', light: '#fbf6dc', side: '#a08f6c', line: '#2a1a22', pip: '#2a1a22', one: '#a5242f' },
+      // Knochen: warm, an den Kanten abgegriffen, die Augen eingebrannt
+      bigDie: { ramp: ['#6d543f', '#98795a', '#bf9f74', '#dcc497', '#efe0b9', '#fdf6da'], line: '#2a1a22', pip: ['#1a0a12', '#38222a', '#7a5a48'], one: ['#5c0f1a', '#a5242f', '#d8604a'] },
       cup: { body: 'leather', rim: 'brass' },
       lid: { face: '#f3e4bb', ring: '#a5242f', line: '#3a1d1a', side: '#8b7568' },
     },
@@ -423,7 +425,6 @@ globalThis.BJ = globalThis.BJ || {};
       lose: ['Das wandert in meine Truhe.', 'Der Kessel hat immer Durst.'],
     },
     text: {
-      tagline: 'Blackjack um Herzen und Spielgold.',
       money: 'Gold',
       double: '<u>D</u>oppelschlag',
       doubleName: 'Doppelschlag',

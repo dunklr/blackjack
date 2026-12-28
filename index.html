@@ -18,7 +18,6 @@
   <main>
     <section id="title" aria-label="Start">
       <h1>Siebzehn <span>&amp;</span> Vier</h1>
-      <p id="tagline"></p>
       <p id="best" hidden></p>
       <div id="modes">
         <div class="mode"><button id="play" class="btn gold">Blackjack</button><button id="restart" class="btn" hidden>Blackjack neu</button></div>
@@ -122,11 +121,11 @@
       <div id="sSeats"></div>
       <p id="sPile"></p>
       <p id="sHand" class="note" hidden></p>
-      <div id="sDice" role="group" aria-label="Deine Einsen"></div>
+      <div id="sDice" role="group" aria-label="Deine Würfel"></div>
       <footer>
         <p id="sMessage" class="message" role="status" hidden></p>
         <div id="sTurn" hidden>
-          <button id="sSix" class="btn">6 zur 1 drehen</button>
+          <button id="sSix" class="btn">6 zur 1</button>
           <button id="sDark" class="btn">Dunkel im Ersten</button>
           <button id="sStay" class="btn">Stehen lassen</button>
           <button id="sRoll" class="btn gold">Würfeln</button>
@@ -207,13 +206,14 @@
       <li><b>Alles andere:</b> 1 Deckel. Die höchste Zahl zählt zuerst, dann die zweite, dann die dritte.</li>
       <li>Bei gleichem Wurf ist schlechter dran, wer später gewürfelt hat.</li>
       <li><b>Würfe:</b> Der Erste würfelt bis zu dreimal und gibt damit vor, wie oft die anderen höchstens dürfen. Würfel und Becher bleiben bis zum Schluss verdeckt, nur du siehst deine.</li>
-      <li><b>Einsen:</b> bleiben beim nächsten Wurf liegen. Tippe auf eine Eins, wenn du sie doch mitwürfeln willst.</li>
-      <li><b>Zwei Sechsen:</b> Eine davon darfst du zur Eins drehen, wenn du danach noch einmal würfelst.</li>
+      <li><b>Nochmal würfeln:</b> Du musst nicht alle neu werfen. Tippe auf einen Würfel, um zwischen „bleibt“ und „neu“ zu wechseln. Einsen und schon gehaltene Würfel stehen von selbst auf „bleibt“. Was liegen bleibt, sehen alle.</li>
+      <li><b>Dritter Wurf:</b> Er bleibt für alle verdeckt, auch für dich, bis zum Schluss aufgedeckt wird. Nur was du vorher liegen lässt, ist zu sehen.</li>
+      <li><b>Zwei Sechsen:</b> Eine davon darfst du mit „6 zur 1“ zur Eins drehen, wenn du danach noch einmal würfelst.</li>
       <li><b>Dunkel im Ersten:</b> Das darf ansagen, wer beginnt. Jeder hat genau einen Wurf, niemand schaut nach, dann wird nacheinander aufgedeckt. Die Deckel zählen doppelt.</li>
       <li><b>Deckel:</b> Sie kommen zuerst vom Stapel. Ist er leer, gibt der Beste seine eigenen an den Schlechtesten ab. Wer dann keine Deckel hat, ist raus. Wer alle 13 hat, verliert die Hälfte.</li>
       <li><b>Partie:</b> Es gibt zwei Hälften. Verlieren zwei Verschiedene, spielen sie ein Finale. 1/2 am Platz heißt: hat schon eine Hälfte verloren.</li>
       <li><b>Serie:</b> Gezählt wird, wie viele Partien hintereinander du nicht verlierst. Die längste ist dein Rekord. Brichst du eine Partie mit „neu“ ab, endet die Serie.</li>
-      <li>Die Gegner kennen nur ihre eigenen Würfel und die Einsen, die offen liegen.</li>
+      <li>Die Gegner kennen nur ihre eigenen Würfel und die, die offen liegen.</li>
     </ul>
     </div>
     <form method="dialog"><button class="btn gold">Verstanden</button></form>

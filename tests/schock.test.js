@@ -79,25 +79,47 @@ test('Der Erste gibt die Zahl der Würfe vor', () => {
   g.call(false);
   g.roll();
   g.roll();
-  g.roll(1);
-  assert.deepEqual([g.players[0].dice, g.players[0].out], [[1, 2, 2], 1]);
-  assert.throws(() => g.roll());
-  g.stay();
-  assert.equal(g.limit, 3);
+  g.roll([0]);
+  assert.deepEqual([g.players[0].dice, g.players[0].out], [[1, 2, 2], [1]]);
+  assert.deepEqual([g.turn, g.limit], [1, 3]); // Nach dem dritten Wurf geht es von selbst weiter
   const h = table({}, [6, 4, 2], [1, 3, 5]);
   h.call(false); h.roll(); h.stay(); h.roll();
   assert.equal(h.options.roll, false);
 });
 
-test('Nur Einsen bleiben liegen, zwei Sechsen werden zu einer Eins', () => {
-  const g = table({}, [6, 6, 1], [4], [2, 3, 5]);
+test('Jeder Würfel darf liegen bleiben, mindestens einer kommt in den Becher', () => {
+  const g = table({}, [5, 2, 5], [4], [3, 1]);
   g.call(false);
   g.roll();
-  assert.throws(() => g.roll(2));
-  g.roll(1, true);
-  assert.deepEqual(g.players[0].dice, [1, 1, 4]);
-  assert.throws(() => g.roll(0, true));
-  assert.throws(() => g.roll(-1));
+  assert.throws(() => g.roll([0, 1, 2]));
+  assert.throws(() => g.roll([0, 0]));
+  assert.throws(() => g.roll([3]));
+  g.roll([0, 2]);
+  assert.deepEqual([g.players[0].dice, g.players[0].out], [[5, 4, 5], [5, 5]]);
+  g.roll([1]); // auch zuvor gehaltene dürfen wieder mit
+  assert.deepEqual([g.players[0].dice, g.view(1).others[0].out], [[3, 4, 1], [4]]);
+});
+
+test('Von zwei Sechsen darf eine zur Eins werden, wenn noch ein Wurf folgt', () => {
+  const g = table({}, [6, 1, 6], [4], [2, 3, 5]);
+  g.call(false);
+  g.roll();
+  assert.throws(() => g.roll([], 1));
+  g.roll([1], 2);
+  assert.deepEqual(g.players[0].dice, [4, 1, 1]);
+  assert.throws(() => g.roll([], 0));
+});
+
+test('Der dritte Wurf bleibt auch für den Werfer verdeckt', () => {
+  const g = table({}, [6, 4, 1], [3, 2], [5, 5]);
+  g.call(false);
+  g.roll();
+  g.roll([2]);
+  assert.deepEqual(g.view(0).dice, [3, 2, 1]);
+  g.roll([2]);
+  assert.deepEqual(g.view(0).dice, []);
+  assert.deepEqual(g.view(1).others[0], { used: 3, out: [1] });
+  assert.deepEqual(g.players[0].dice, [5, 5, 1]);
 });
 
 test('Gegner sehen fremde Würfel nicht', () => {
@@ -110,13 +132,15 @@ test('Gegner sehen fremde Würfel nicht', () => {
 });
 
 test('Gegner spielen vernünftig', () => {
-  const at = (dice, used, limit, first = false) => decideSchock({ dice, used, limit, first, pile: 5, lids: 0, others: Array(4).fill({ used: 1, out: 0 }) }, SCHOCK_TEMPERS[3]);
+  const at = (dice, used, limit, first = false) => decideSchock({ dice, used, limit, first, pile: 5, lids: 0, others: Array(4).fill({ used: 1, out: [] }) }, SCHOCK_TEMPERS[3]);
   assert.equal(at([1, 1, 1], 1, 3).move, 'stay');
   assert.equal(at([1, 1, 6], 1, 1).move, 'stay');
   assert.equal(at([2, 2, 1], 1, 3).move, 'roll');
-  const two = at([1, 1, 2], 1, 3);
-  if (two.move === 'roll') assert.equal(two.keep, 2);
-  assert.equal(at([6, 6, 1], 1, 3).turnSix, true);
+  const two = at([1, 2, 1], 1, 3);
+  if (two.move === 'roll') assert.deepEqual(two.hold, [0, 2]);
+  const six = at([6, 1, 6], 1, 3);
+  assert.ok(six.six === 0 || six.six === 2);
+  assert.deepEqual(six.hold, [1]);
 });
 
 test('Tausend Partien: 13 Deckel bleiben 13, jede Partie endet mit einem Verlierer', () => {
@@ -130,8 +154,8 @@ test('Tausend Partien: 13 Deckel bleiben 13, jede Partie endet mit einem Verlier
       g.call(callsDark(g.view(g.turn), SCHOCK_TEMPERS[2]));
       while (g.phase === 'roll') {
         if (g.dark || !g.options.stay) { g.roll(); continue; }
-        const m = Math.random() < 0.5 && g.options.roll ? { move: 'roll', keep: Math.min(2, g.options.keep), turnSix: false } : { move: 'stay' };
-        if (m.move === 'stay') g.stay(); else g.roll(m.keep, m.turnSix);
+        const m = Math.random() < 0.5 && g.options.roll ? { move: 'roll', hold: [0, 1, 2].filter(() => Math.random() < 0.4).slice(0, 2) } : { move: 'stay' };
+        if (m.move === 'stay') g.stay(); else g.roll(m.hold);
       }
       const r = g.settle();
       assert.equal(g.pile + g.lids.reduce((a, b) => a + b), SCHOCK_LIDS);
