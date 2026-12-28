@@ -40,6 +40,7 @@
   if (!Number.isInteger(save.gold) || save.gold < 0) save.gold = START_GOLD;
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
   sound.muted = save.muted;
+  sound.power(!save.muted);
 
   // Der Stil liefert Bilder, Namen und Texte, die Regeln bleiben gleich.
   let style = STYLES.find((s) => s.id === save.style) || STYLES[0];
@@ -735,7 +736,7 @@
   function showMute() {
     for (const b of mutes) b.setAttribute('aria-pressed', !save.muted); // Lautsprecher, bei aus durchgestrichen
   }
-  for (const b of mutes) b.onclick = () => { save.muted = !save.muted; sound.muted = save.muted; store(); showMute(); if (!save.muted) sound.tap(); };
+  for (const b of mutes) b.onclick = () => { save.muted = !save.muted; sound.muted = save.muted; sound.power(!save.muted); store(); showMute(); if (!save.muted) sound.tap(); };
   showMute();
   // Fokusrahmen nur zeigen, wenn jemand mit der Tastatur spielt.
   listen('pointerdown', () => document.body.classList.remove('keys'));
@@ -768,9 +769,32 @@
     poker.refresh(true);
     schock.refresh(true);
   }
-  let resizeTimer = 0;
-  const resizeSoon = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); };
+  // Nach dem Drehen lässt das iPhone die Seite manchmal um die Statusleiste verschoben stehen. Man sieht es nicht,
+  // aber Tipps treffen dann den Knopf daneben. Deshalb zurück an den Anfang.
+  function unshift() {
+    const view = window.visualViewport;
+    if (scrollX || scrollY || (view && (view.offsetTop || view.offsetLeft) && view.scale <= 1.01)) window.scrollTo(0, 0);
+  }
+  // Direkt nach dem Drehen nennt das iPhone noch alte Maße, die richtigen kommen bis zu einer Sekunde später.
+  let measured = '';
+  const measure = () => [innerWidth, innerHeight, devicePixelRatio, $('clearTop').offsetHeight].join();
+  function settle() {
+    unshift();
+    if (measured === measure()) return;
+    measured = measure();
+    resize();
+  }
+  let settling = [];
+  const resizeSoon = () => { settling.forEach(clearTimeout); settling = [120, 350, 700, 1200].map((ms) => setTimeout(settle, ms)); };
   listen('resize', resizeSoon);
+  listen('orientationchange', resizeSoon);
+  listen('scroll', unshift);
+  listen('pageshow', resizeSoon);
+  document.addEventListener('touchstart', unshift, { capture: true, passive: true, signal: life.signal });
+  if (window.visualViewport) for (const type of ['resize', 'scroll']) visualViewport.addEventListener(type, resizeSoon, { signal: life.signal });
+  // Safari auf dem iPhone übergeht das Zoomverbot der Seite, deshalb hier noch einmal.
+  const block = (e) => { if (e.cancelable && (!e.touches || e.touches.length > 1)) e.preventDefault(); };
+  for (const type of ['gesturestart', 'gesturechange', 'touchstart', 'touchmove']) document.addEventListener(type, block, { passive: false, signal: life.signal });
   // Der Abstand zur Statusleiste kann erst nach dem Laden feststehen.
   let clearTop = $('clearTop').offsetHeight;
   const clearWatch = new ResizeObserver(() => {
@@ -781,6 +805,7 @@
   clearWatch.observe($('clearTop'));
   life.signal.addEventListener('abort', () => clearWatch.disconnect());
 
+  measured = measure();
   resize();
   applyStyle(style);
   showTitle();

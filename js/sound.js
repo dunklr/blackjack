@@ -1,17 +1,33 @@
 // Alle Klänge entstehen im Browser, es gibt keine Audiodateien.
 globalThis.BJ = globalThis.BJ || {};
 {
+  if (BJ.sound) BJ.sound.close(); // Das Skript läuft ein zweites Mal, siehe restart in main.js
   let ac = null;
+  let on = true; // der Ton-Knopf. muted schaltet nur die Geräusche stumm, etwa beim Vorspulen ins Menü.
+  const life = new AbortController();
   const sound = { muted: false, tunes: {} }; // tunes: eigene Melodien des Stils
 
-  function start() {
-    if (sound.muted) return null;
+  // „playback“: Auf dem iPhone spielt der Ton auch bei stummgeschaltetem Handy, hält dafür Musik aus anderen Apps an.
+  // Deshalb nur, solange der Ton im Spiel an ist.
+  function session() {
+    try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch { /* älteres Gerät */ }
+  }
+  function wake() {
+    if (!on || document.hidden) return null;
     try {
-      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-      if (ac.state === 'suspended') ac.resume();
+      if (!ac) { session(); ac = new (window.AudioContext || window.webkitAudioContext)(); }
+      if (ac.state !== 'running') ac.resume().catch(() => {}); // auch „interrupted“ nach einem Anruf
       return ac;
     } catch { return null; }
   }
+  const rest = () => { if (ac && ac.state === 'running') ac.suspend().catch(() => {}); };
+  const start = () => (sound.muted ? null : wake());
+  sound.power = (value) => { on = value; session(); if (!on) rest(); else if (ac) wake(); };
+  sound.close = () => { life.abort(); if (ac) ac.close().catch(() => {}); ac = null; };
+  // Der Browser gibt den Ton erst nach einem Tipp frei. Im Hintergrund ist Ruhe.
+  for (const type of ['touchend', 'click', 'keydown']) document.addEventListener(type, wake, { capture: true, passive: true, signal: life.signal });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) rest(); else if (ac) wake(); }, { signal: life.signal });
+
   function tone(freq, at, len, type = 'square', vol = 0.05, to = freq) {
     if (!start()) return;
     const t = ac.currentTime + at;
