@@ -406,7 +406,7 @@ globalThis.BJ = globalThis.BJ || {};
     hand: { main: 'steel', trim: 'brass', armor: true, r: 5.1 },
     rivals: [
     {
-      name: 'Wirt Kunibert', short: 'Wirt', draw: wirt, hand: { main: 'skin', sleeve: 'linen', r: 4.8 },
+      name: 'Wirt Kunibert', short: 'Wirt', der: true, draw: wirt, hand: { main: 'skin', sleeve: 'linen', r: 4.8 },
       lines: {
         start: ['Setz dich. Und zeig mir dein Gold.', 'Hände auf den Tisch, Blechmann!'],
         win: ['Ha! Das Haus gewinnt.', 'Noch einen Krug auf den Schreck?', 'Mit Handschuhen spielt sichs schlecht, was?'],
@@ -424,7 +424,7 @@ globalThis.BJ = globalThis.BJ || {};
       },
     },
     {
-      name: 'Der Schwarze Ritter', short: 'Ritter', draw: ritter, hand: { main: 'black', trim: 'red', armor: true, r: 4.7 },
+      name: 'Der Schwarze Ritter', short: 'Ritter', der: true, draw: ritter, hand: { main: 'black', trim: 'red', armor: true, r: 4.7 },
       lines: {
         start: ['Dein Banner fällt heute.', 'Zieh. Die Karten, meine ich.'],
         win: ['Schwach.', 'Dein Harnisch klappert vor Angst.', 'Das war erst der Anfang.'],
@@ -433,7 +433,7 @@ globalThis.BJ = globalThis.BJ || {};
       },
     },
     {
-      name: 'Gevatter Tod', short: 'Tod', draw: tod, hand: { main: 'bone', sleeve: 'shroud', bone: true, r: 2.7 },
+      name: 'Gevatter Tod', short: 'Tod', der: true, draw: tod, hand: { main: 'bone', sleeve: 'shroud', bone: true, r: 2.7 },
       lines: {
         start: ['Ich habe Zeit. Du auch?', 'Alle spielen einmal gegen mich.'],
         win: ['Der Sand rinnt.', 'Du bist blass geworden.', 'Tick. Tack.'],

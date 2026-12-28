@@ -1,7 +1,7 @@
 // Schocken: Ablauf, Bewegung und Bedienung. Gezählt wird, wie viele Partien in Folge du nicht verlierst.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, sound } = BJ;
+  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, sound, upper, called } = BJ;
   const KEY = 'siebzehn-und-vier-schocken';
   const RIVALS = [1, 2, 3, 4];
   const SEATS = [0, ...RIVALS];
@@ -391,17 +391,17 @@ globalThis.BJ = globalThis.BJ || {};
       await offer(over);
     }
 
-    const name = (seat) => (seat ? game.style().rivals[seat - 1].short : 'Du');
+    const name = (seat) => (seat ? called(game.style().rivals[seat - 1]) : 'du');
     function resultText(r) {
-      const before = r.shit === null ? '' : ` wie vorher ${r.shit ? name(r.shit) : 'du'}`; // „Mit ist Shit“ hat die Runde entschieden
-      const verb = (seat, you, other) => `${name(seat)} ${seat ? other : you}`;
-      if (r.all) return `Schock aus! ${name(r.best)} ${r.best ? 'deckt' : 'deckst'} drei Einsen auf, ${r.worst ? name(r.worst) : 'du'} ${r.worst ? 'bekommt' : 'bekommst'} alle Deckel.${before && ` Mit ist Shit: gleicher Wurf${before}.`} ${halfText(r.loser, r.half)}`;
-      const source = r.from === 'pile' ? 'vom Stapel' : r.from ? `von ${name(r.from)}` : 'von dir';
+      const before = r.shit === null ? '' : ` wie vorher ${name(r.shit)}`; // „Mit ist Shit“ hat die Runde entschieden
+      const verb = (seat, you, other) => `${upper(name(seat))} ${seat ? other : you}`;
+      if (r.all) return `Schock aus! ${upper(name(r.best))} ${r.best ? 'deckt' : 'deckst'} drei Einsen auf, ${name(r.worst)} ${r.worst ? 'bekommt' : 'bekommst'} alle Deckel.${before && ` Mit ist Shit: gleicher Wurf${before}.`} ${halfText(r.loser, r.half)}`;
+      const source = r.from === 'pile' ? 'vom Stapel' : r.from ? `von ${name(r.from)}`.replace('von der ', 'vom ') : 'von dir';
       const what = (seat) => r.rated[seat].name.replaceAll('-', '-\u2060'); // Würfe nicht am Bindestrich umbrechen
       const line = `${before ? 'Mit ist Shit!' : `${verb(r.best, 'gewinnst', 'gewinnt')} mit ${what(r.best)}.`} ${verb(r.worst, 'hast', 'hat')} ${what(r.worst)}${before} und ${r.worst ? 'bekommt' : 'bekommst'} ${lidsText(r.moved)} ${source}.`;
       return r.loser === null ? line : `${line} ${halfText(r.loser, r.half)}`;
     }
-    const halfText = (loser, half) => `${name(loser)} ${loser ? 'verliert' : 'verlierst'} ${half === 3 ? 'das Finale' : `die ${half}. Hälfte`}.`;
+    const halfText = (loser, half) => `${upper(name(loser))} ${loser ? 'verliert' : 'verlierst'} ${half === 3 ? 'das Finale' : `die ${half}. Hälfte`}.`;
 
     // Hält den Stand fest und sagt, ob Hälfte oder Partie vorbei sind.
     function conclude(r) {
@@ -481,7 +481,7 @@ globalThis.BJ = globalThis.BJ || {};
         text: () => {
           const games = (n) => (n === 1 ? 'einer Partie' : `${n} Partien`);
           if (bad) return `${final ? 'Du hast das Finale verloren' : 'Du hast beide Hälften verloren'} und zahlst die Runde.${streak ? ` Deine Serie endet nach ${games(streak)}.` : ''}`;
-          const why = final ? `${name(lost[2])} verliert das Finale.` : lost[0] === lost[1] ? `${name(lost[0])} hat beide Hälften verloren.` : `${name(lost[0])} und ${name(lost[1])} machen das Finale unter sich aus.`;
+          const why = final ? `${upper(name(lost[2]))} verliert das Finale.` : lost[0] === lost[1] ? `${upper(name(lost[0]))} hat beide Hälften verloren.` : `${upper(name(lost[0]))} und ${name(lost[1])} machen das Finale unter sich aus.`;
           return `${why} Du bist fein raus. ${now === 1 ? 'Deine erste Partie ohne Niederlage.' : `Das sind ${now} Partien in Folge ohne Niederlage.`}${record && now > 1 ? ' Neuer Rekord!' : ''}`;
         },
         primary: 'Neue Partie', onPrimary: again, secondary: 'Zum Anfang', onSecondary: game.leave,

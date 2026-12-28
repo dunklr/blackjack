@@ -1,6 +1,6 @@
 // Ablauf: verbindet Regeln, Bühne, Klang und Bedienung.
 {
-  const { Duel, RIVALS, STYLES, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, CARD_W, CARD_H } = BJ;
+  const { Duel, RIVALS, STYLES, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, called, CARD_W, CARD_H } = BJ;
   // Läuft das Skript ein zweites Mal, beendet es zuerst seinen Vorgänger.
   if (BJ.stop) BJ.stop();
   const life = new AbortController();
@@ -470,7 +470,7 @@
     const { hand } = scene;
     const { payout } = duel;
     const rival = scene.rival;
-    const text = () => resultText(r, style.rivals[rival].short) + goldText(payout);
+    const text = () => resultText(r, called(style.rivals[rival], true)) + goldText(payout);
     controls('none', text);
     showHearts();
     if (r.winner === 'player') {
@@ -528,7 +528,7 @@
       store();
       sheet({
         title: 'Sieg!',
-        text: () => `${named(beaten)} ${style.text.loot(prize)}. Du hast jetzt ${gold} ${style.text.money} und nimmst ${left === 1 ? 'dein letztes Herz' : `deine ${left} Herzen`} mit. Als Nächstes kommt ${named(beaten + 1)}.`,
+        text: () => `${named(beaten)} ${style.text.loot(prize)}. Du hast jetzt ${gold} ${style.text.money} und nimmst ${left === 1 ? 'dein letztes Herz' : `deine ${left} Herzen`} mit. Als Nächstes kommt ${named(beaten + 1).replace(/^Der /, 'der ')}.`,
         primary: 'Weiterspielen', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
       });
       return;

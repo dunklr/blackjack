@@ -152,7 +152,7 @@ nav { position: fixed; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); dis
 .narrow nav { left: auto; right: calc(6 * var(--u)); bottom: auto; top: calc((var(--horizon) - 70) * var(--u)); align-items: flex-end; }
 .small:hover { color: #fff6dc; }
 #mute { display: flex; align-items: center; gap: calc(3 * var(--u)); }
-#mute svg { width: calc(13 * var(--u)); height: calc(10 * var(--u)); overflow: visible; fill: currentColor; shape-rendering: crispEdges; filter: drop-shadow(0 var(--u) 0 var(--ink)) drop-shadow(var(--u) 0 0 var(--ink)) drop-shadow(calc(-1 * var(--u)) 0 0 var(--ink)); }
+#mute svg { width: calc(14 * var(--u)); height: calc(10 * var(--u)); overflow: visible; fill: currentColor; shape-rendering: crispEdges; filter: drop-shadow(0 var(--u) 0 var(--ink)) drop-shadow(var(--u) 0 0 var(--ink)) drop-shadow(calc(-1 * var(--u)) 0 0 var(--ink)); }
 #mute .slash { fill: #ff5340; }
 #mute[aria-pressed='true'] .slash, #mute[aria-pressed='false'] .waves { display: none; }
 .narrow footer { bottom: 0; flex-direction: column; padding-bottom: max(calc(10 * var(--u)), env(safe-area-inset-bottom)); }

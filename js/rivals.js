@@ -111,5 +111,9 @@ globalThis.BJ = globalThis.BJ || {};
     return { open: make(false, false), blink: make(true, false), talk: make(false, true), ox: X, oy: H };
   }
 
-  Object.assign(BJ, { makeRival, head, torso, wear, both });
+  // Wie ein Gegner in Meldungen heißt: „der Ritter“, aber „Anselm“. big: am Satzanfang.
+  const upper = (s) => s[0].toUpperCase() + s.slice(1);
+  const called = (rival, big) => (rival.der ? `${big ? 'Der' : 'der'} ${rival.short}` : rival.short);
+
+  Object.assign(BJ, { upper, called, makeRival, head, torso, wear, both });
 }

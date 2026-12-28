@@ -1,7 +1,7 @@
 // Pokertisch: Ablauf, Bewegung und Bedienung. Hat eine eigene Kasse und einen eigenen Rekord.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Poker, POKER_START, TEMPERS, bestHand, decide, CARD_W, CARD_H, MAX_COINS, sound } = BJ;
+  const { Poker, POKER_START, TEMPERS, bestHand, decide, CARD_W, CARD_H, MAX_COINS, sound, upper, called } = BJ;
   const KEY = 'siebzehn-und-vier-poker';
   const RIVALS = [1, 2, 3, 4];
   // Blätter im Satz: "gewinnt mit …"
@@ -349,7 +349,7 @@ globalThis.BJ = globalThis.BJ || {};
       store();
       live('pMessage', () => {
         const { text: { money }, rivals } = game.style();
-        const name = (i) => (i ? rivals[i - 1].short : 'Du');
+        const name = (i) => (i ? called(rivals[i - 1]) : 'du');
         const hand = shown ? ` mit ${WITH[best[top].name]}` : '';
         let line;
         const list = (seats) => seats.map(name).join(' und ');
@@ -358,8 +358,8 @@ globalThis.BJ = globalThis.BJ || {};
           line = pots.map((p, i) => `${i ? 'Nebentopf' : 'Haupttopf'} ${p.amount}: ${list(p.winners)} mit ${WITH[best[p.winners[0]].name]}.`).join(' ');
         } else if (winners.length > 1) line = `Geteilter Topf ${pots[0].amount}: ${list(winners)}${hand}.`;
         else if (top === 0) line = shown ? `Du gewinnst ${won[0]} ${money}${hand}.` : `Alle passen. Der Topf mit ${won[0]} ${money} gehört dir.`;
-        else line = `${name(top)} gewinnt ${won[top]} ${money}${hand}.`;
-        if (busted.length) line += ` ${busted.map(name).join(' und ')} ${busted.length > 1 ? 'sind' : 'ist'} pleite.`;
+        else line = `${upper(name(top))} gewinnt ${won[top]} ${money}${hand}.`;
+        if (busted.length) line += ` ${upper(busted.map(name).join(' und '))} ${busted.length > 1 ? 'sind' : 'ist'} pleite.`;
         if (shown && back.seat === 0 && back.amount) line += ` ${back.amount} ${money} waren nicht gedeckt und kommen zu dir zurück.`;
         return line + (record ? ' Neuer Rekord!' : '');
       });
