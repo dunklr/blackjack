@@ -265,6 +265,9 @@ globalThis.BJ = globalThis.BJ || {};
       open,
       close,
       tick,
+      get running() { return save.gold !== PURSE || save.history.length > 0; },
+      // Neue Partie, der Rekord bleibt
+      reset() { Object.assign(save, { gold: PURSE, last: [], history: [] }); },
       get best() { return save.best > PURSE ? save.best : 0; },
       get active() { return !!round; },
       // Nach Stilwechsel oder neuer Fenstergröße

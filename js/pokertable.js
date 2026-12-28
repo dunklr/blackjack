@@ -458,6 +458,14 @@ globalThis.BJ = globalThis.BJ || {};
     return {
       open,
       close,
+      get running() { return !!paused || save.hands > 0 || save.table > 1; },
+      // Neue Partie, der Rekord bleibt
+      reset() {
+        paused = null;
+        cards = [];
+        Object.assign(save, fresh());
+        store();
+      },
       get best() { return save.best > POKER_START ? save.best : 0; },
       get active() { return !!table; },
       refresh,

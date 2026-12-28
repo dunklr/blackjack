@@ -614,8 +614,10 @@
     const records = [['Blackjack', save.best], ['Roulette', roulette.best], ['Poker', poker.best]].filter(([, n]) => n);
     $('best').hidden = !records.length;
     $('best').textContent = `Rekord: ${records.map(([name, n]) => `${name} ${n}`).join(' · ')}`;
-    $('play').textContent = running ? 'Blackjack weiter' : 'Blackjack';
-    $('restart').hidden = !running;
+    for (const [name, on, play, again] of [['Blackjack', running, 'play', 'restart'], ['Roulette', roulette.running, 'roulette', 'rouletteNew'], ['Poker', poker.running, 'poker', 'pokerNew']]) {
+      $(play).textContent = on ? `${name} weiter` : name;
+      $(again).hidden = !on;
+    }
   }
 
   // Was die anderen Spiele von hier brauchen
@@ -655,7 +657,7 @@
     document.body.dataset.view = 'title';
     if (poker.close()) { scene.poker = false; resize(); }
     scene.showRival = false;
-    scene.deckCount = 52;
+    scene.deckCount = 0; // der Stapel läge unter den Knöpfen
     scene.setRival(0);
     hush();
     controls('none');
@@ -672,6 +674,8 @@
   $('poker').onclick = startPoker;
   $('menu').onclick = () => { if (!busy && $('sheet').hidden) showTitle(); };
   $('restart').onclick = () => { paused = null; save = newRun(); store(); startDuel(); };
+  $('rouletteNew').onclick = () => { roulette.reset(); startRoulette(); };
+  $('pokerNew').onclick = () => { poker.reset(); startPoker(); };
   $('hit').onclick = () => act('hit');
   $('stand').onclick = () => act('stand');
   $('split').onclick = () => act('split');

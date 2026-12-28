@@ -76,6 +76,14 @@ h1 span { color: #d8403c; }
 .narrow h1 { font-size: calc(46 * var(--u)); line-height: 0.8; }
 .narrow #title { padding-top: max(calc(10 * var(--u)), var(--clear-top)); }
 
+/* Startbild: im Querformat steht „neu“ unter dem Spiel, im Hochformat daneben. */
+#modes { display: flex; justify-content: center; align-items: flex-start; gap: calc(6 * var(--u)); }
+.mode { display: flex; flex-direction: column; align-items: stretch; gap: calc(5 * var(--u)); }
+.narrow #modes { flex-direction: column; align-items: center; gap: calc(5 * var(--u)); }
+.narrow .mode { flex-direction: row; }
+.narrow .mode .btn { min-width: calc(66 * var(--u)); }
+.narrow .mode .gold { min-width: calc(76 * var(--u)); }
+
 /* Kopfzeile */
 header { display: flex; justify-content: space-between; gap: calc(6 * var(--u)); padding: max(calc(5 * var(--u)), var(--clear-top)) calc(6 * var(--u)) 0; }
 .fighter { display: flex; flex-direction: column; gap: calc(2 * var(--u)); align-items: flex-start; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }

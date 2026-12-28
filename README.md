@@ -46,6 +46,8 @@ Die Gegner entscheiden nur nach ihren eigenen und den offenen Karten. Mehr reich
 
 Mit **Menü** kommst du jederzeit zurück zum Startbild, sobald du am Zug bist. Eine offene Runde beim Blackjack oder Poker wartet dort, bis du das Spiel wieder öffnest.
 
+Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**. Der Knopf verwirft nur diese Partie und beginnt sofort eine neue mit 100. Die anderen Spiele und alle Rekorde bleiben.
+
 ## Aufbau
 
 | Datei | Inhalt |
