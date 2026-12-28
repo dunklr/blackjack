@@ -23,13 +23,14 @@
       <div class="row">
         <button id="play" class="btn gold">Blackjack</button>
         <button id="roulette" class="btn gold">Roulette</button>
-        <button id="restart" class="btn" hidden>Von vorn</button>
+        <button id="poker" class="btn gold">Poker</button>
+        <button id="restart" class="btn" hidden>Blackjack neu</button>
         <button class="btn" data-rules>Regeln</button>
       </div>
       <div id="styles" role="group" aria-label="Stil"><span>Stil:</span></div>
     </section>
 
-    <section id="game" aria-label="Spieltisch">
+    <section id="game" data-page="game" aria-label="Spieltisch">
       <header>
         <div class="fighter"><b>Du <i class="coin"></i><span id="gold" aria-label="Dein Gold"></span></b><span id="playerHearts" class="hearts" role="img"></span></div>
         <div class="fighter right"><b id="rivalName"></b><span id="rivalHearts" class="hearts" role="img"></span></div>
@@ -56,7 +57,7 @@
       </footer>
     </section>
 
-    <section id="roulettePage" aria-label="Roulettetisch">
+    <section id="roulettePage" data-page="roulette" aria-label="Roulettetisch">
       <header>
         <div class="fighter"><b>Du <i class="coin"></i><span id="rGold" class="gold" aria-label="Dein Stand"></span></b><span id="rStake"></span></div>
         <div class="fighter right"><span id="rHistory" aria-label="Letzte Zahlen"></span><span id="rBest"></span></div>
@@ -82,6 +83,37 @@
       </footer>
     </section>
 
+    <section id="pokerPage" data-page="poker" aria-label="Pokertisch">
+      <header>
+        <div class="fighter"><b>Du <i class="coin"></i><span id="pGold" class="gold" aria-label="Dein Stand"></span><i id="pDealer" class="dealerMark" title="Du gibst" hidden>D</i></b><span id="pBet"></span></div>
+        <div class="fighter right"><span id="pBlinds"></span><span id="pBest"></span></div>
+      </header>
+      <div id="seats"></div>
+      <p id="pPot" hidden></p>
+      <p id="pHand" class="note" hidden></p>
+      <footer>
+        <p id="pMessage" class="message" role="status" hidden></p>
+        <div id="pTurn" hidden>
+          <div id="pRaises" class="row" role="group" aria-label="Höhe beim Erhöhen">
+            <button id="pLess" class="btn" aria-label="Weniger">−</button>
+            <button class="btn" data-aim="min">Min</button>
+            <button class="btn" data-aim="half">½ Topf</button>
+            <button class="btn" data-aim="pot">Topf</button>
+            <button class="btn" data-aim="all">Alles</button>
+            <button id="pMore" class="btn" aria-label="Mehr">+</button>
+          </div>
+          <div class="row">
+            <button id="pFold" class="btn">Passen</button>
+            <button id="pCall" class="btn gold"></button>
+            <button id="pRaise" class="btn"></button>
+          </div>
+        </div>
+        <div id="pAfter" class="row" hidden>
+          <button id="pNext" class="btn gold">Nächste Runde</button>
+        </div>
+      </footer>
+    </section>
+
     <p id="speech" hidden></p>
     <nav>
       <button class="small" id="menu">Menü</button>
@@ -102,7 +134,7 @@
 
   <dialog id="rules" class="panel" aria-labelledby="rulesTitle">
     <h2 id="rulesTitle">Regeln</h2>
-    <div id="blackjackRules">
+    <div data-for="game">
     <h3>Blackjack</h3>
     <ul>
       <li>Komm näher an 21 als dein Gegner, aber nicht darüber.</li>
@@ -116,7 +148,7 @@
       <li><b><span data-text="money"></span>:</b> Du startest mit 100. Ein Sieg zahlt deinen Einsatz noch einmal obendrauf, besiegte Gegner lassen etwas da. Ist alles weg, ist das Spiel auch vorbei. Dann fängst du ganz von vorn an. Dein Stand am Ende ist dein Ergebnis.</li>
     </ul>
     </div>
-    <div id="rouletteRules">
+    <div data-for="roulette">
     <h3>Roulette</h3>
     <ul>
       <li>Wähle unten die Höhe des Einsatzes und tippe auf ein Feld. Du kannst auf beliebig viele Felder setzen und mehrmals auf dasselbe.</li>
@@ -128,11 +160,25 @@
       <li>Roulette hat eine eigene Kasse. Du startest mit 100. Ist alles weg, beginnt eine neue Partie. Dein Rekord ist der höchste Stand, den du erreichst.</li>
     </ul>
     </div>
+    <div data-for="poker">
+    <h3>Poker</h3>
+    <ul>
+      <li>Texas Hold’em: Du bekommst zwei Karten, die nur du siehst. In die Mitte kommen nach und nach fünf offene für alle. Das beste Blatt aus fünf Karten gewinnt den Topf.</li>
+      <li>Gesetzt wird viermal: mit deinen zwei Karten, dann nach drei, vier und fünf offenen Karten.</li>
+      <li><b>Checken:</b> weiter ohne Einsatz. <b>Mitgehen:</b> den höchsten Einsatz ausgleichen. <b>Passen:</b> aussteigen, dein Einsatz bleibt im Topf.</li>
+      <li><b>Erhöhen:</b> Die obere Reihe stellt die Höhe ein, der Knopf darunter setzt sie. Die Zahl ist dein ganzer Einsatz in dieser Setzrunde.</li>
+      <li><b>Blinds:</b> Zwei Plätze links vom Geber (D) müssen vorab setzen. Alle sechs Runden steigt der Betrag.</li>
+      <li><b>Rangfolge:</b> Paar, Zwei Paare, Drilling, Straße (fünf in Folge), Flush (fünf einer Farbe), Full House (Drilling und Paar), Vierling, Straight Flush, Royal Flush.</li>
+      <li>Die Gegner kennen nur ihre eigenen und die offenen Karten. Deine sehen sie nicht.</li>
+      <li>Poker hat eine eigene Kasse. Alle starten mit 100. Sind alle vier pleite, geht es mit deinem Gewinn am nächsten Tisch weiter, und die Gegner bringen je halb so viel mit wie du. Bist du pleite, beginnt eine neue Partie. Dein Rekord ist dein höchster Stand.</li>
+    </ul>
+    </div>
     <form method="dialog"><button class="btn gold">Verstanden</button></form>
   </dialog>
 
   <script src="js/engine.js"></script>
   <script src="js/roulette.js"></script>
+  <script src="js/poker.js"></script>
   <script src="js/pixel.js"></script>
   <script src="js/hands.js"></script>
   <script src="js/rivals.js"></script>
@@ -143,6 +189,7 @@
   <script src="js/styles/casino.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/table.js"></script>
+  <script src="js/pokertable.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

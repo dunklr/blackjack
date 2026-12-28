@@ -38,6 +38,12 @@ Der Kessel ist europäisch mit einer Null, alle 37 Zahlen sind gleich wahrschein
 
 Bei der Null verlieren alle Felder außer der Null selbst. Der Vorteil der Bank beträgt auf jedem Feld 1/37, also 2,7 Prozent.
 
+### Poker
+
+Texas Hold'em ohne Limit gegen alle vier Gegner zugleich, wieder mit eigener Kasse und eigenem Rekord. Alle starten mit 100. Die Blinds beginnen bei 1/2 und steigen alle sechs Runden. Sind alle vier pleite, geht es mit deinem Gewinn am nächsten Tisch weiter, dort bringt jeder Gegner halb so viel mit wie du. Bist du pleite, beginnt eine neue Partie. Lädt die Seite mitten in einer Runde neu, wird diese Runde gestrichen.
+
+Die Gegner entscheiden nur nach ihren eigenen und den offenen Karten. Mehr reicht ihnen `view()` in `js/poker.js` nicht heraus, ein Test prüft das. Sie schätzen ihre Gewinnchance durch Auslosen und spielen verschieden: Der erste geht gern mit, der zweite wartet auf gute Karten, der dritte greift an und blufft, der vierte rechnet.
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -46,6 +52,8 @@ Bei der Null verlieren alle Felder außer der Null selbst. Der Vorteil der Bank 
 | `js/roulette.js` | Roulette: Felder, Auszahlungen und Zufall, ohne Grafik |
 | `js/wheel.js` | Roulettekessel mit Kugel |
 | `js/table.js` | Roulette: Setzfeld, Wurf, Kasse und Rekord |
+| `js/poker.js` | Poker: Blattwert, Setzrunden, Nebentöpfe und Gegner, ohne Grafik |
+| `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
 | `js/pixel.js` | Pixel-Zeichner und Farbreihen |
 | `js/hands.js` | Spieler- und Gegnerhände als Gelenkmodell |
 | `js/rivals.js` | Setzt die Brustbilder der Gegner zusammen |

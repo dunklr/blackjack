@@ -182,7 +182,7 @@
   const coinsFor = (gold) => (gold > 0 ? Math.min(MAX_COINS, Math.max(2, Math.ceil(gold / 5))) : 0);
   // Der Beutel ist das Münzsymbol oben links. Seine Höhe hängt vom Gerät ab.
   const purse = () => {
-    const box = document.querySelector(`#${document.body.dataset.view === 'roulette' ? 'roulettePage' : 'game'} .coin`).getBoundingClientRect();
+    const box = document.querySelector(`[data-page='${document.body.dataset.view}'] .coin`).getBoundingClientRect();
     return { x: Math.round(box.left / scene.L.u), y: Math.round(box.top / scene.L.u) };
   };
   const rivalChest = () => ({ x: scene.L.cx - 5, y: scene.L.horizon - 14 });
@@ -594,31 +594,44 @@
     if (duel) showHearts();
     if (!$('speech').hidden) hush();
     roulette.refresh();
+    poker.refresh();
   }
   function showTitleTexts() {
     const running = save.rival > 0 || save.rounds > 0;
-    const records = [['Blackjack', save.best], ['Roulette', roulette.best]].filter(([, n]) => n);
+    const records = [['Blackjack', save.best], ['Roulette', roulette.best], ['Poker', poker.best]].filter(([, n]) => n);
     $('best').hidden = !records.length;
     $('best').textContent = `Rekord: ${records.map(([name, n]) => `${name} ${n}`).join(' · ')}`;
-    $('play').textContent = running ? `Weiter gegen ${rivalNow().short}` : 'Blackjack';
+    $('play').textContent = running ? 'Blackjack weiter' : 'Blackjack';
     $('restart').hidden = !running;
   }
 
-  const roulette = BJ.rouletteTable({
-    scene, tween, wait, say, hush, live, sheet, calm, purse, chest: rivalChest,
+  // Was die anderen Spiele von hier brauchen
+  const kit = {
+    scene, tween, wait, say, hush, live, sheet, calm, purse, place, quake, chest: rivalChest,
     style: () => style,
     setBusy: (on) => { busy = on; },
     leave: showTitle,
-  });
-  function startRoulette() {
-    document.body.dataset.view = 'roulette';
+  };
+  const roulette = BJ.rouletteTable(kit);
+  const poker = BJ.pokerTable(kit);
+  function clearTable(view) {
+    document.body.dataset.view = view;
     duel = null;
     sprites = { player: [[]], dealer: [] };
     scene.cards = [];
     scene.showRival = true;
     scene.setRival(0);
     controls('none');
+  }
+  function startRoulette() {
+    clearTable('roulette');
     roulette.open();
+  }
+  function startPoker() {
+    clearTable('poker');
+    scene.poker = true;
+    resize();
+    poker.open();
   }
 
   function showTitle() {
@@ -626,6 +639,7 @@
     duel = null;
     busy = false;
     document.body.dataset.view = 'title';
+    if (poker.close()) { scene.poker = false; resize(); }
     scene.showRival = false;
     scene.setRival(0);
     hush();
@@ -640,6 +654,7 @@
   // --- Bedienung ---
   $('play').onclick = startDuel;
   $('roulette').onclick = startRoulette;
+  $('poker').onclick = startPoker;
   $('menu').onclick = () => { if (!busy) showTitle(); };
   $('restart').onclick = () => { save = newRun(); store(); startDuel(); };
   $('hit').onclick = () => act('hit');
@@ -664,9 +679,10 @@
   const rules = $('rules');
   for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => {
     const { view } = document.body.dataset;
-    $('blackjackRules').hidden = view === 'roulette';
-    $('rouletteRules').hidden = view === 'game';
-    rules.showModal(); rules.scrollTop = 0; };
+    for (const part of rules.querySelectorAll('[data-for]')) part.hidden = view !== 'title' && view !== part.dataset.for;
+    rules.showModal();
+    rules.scrollTop = 0;
+  };
   function showMute() {
     $('mute').textContent = save.muted ? 'Ton an' : 'Ton aus';
   }
@@ -695,10 +711,11 @@
     if (old && document.body.dataset.view === 'title') titleCards();
     sprites.player.forEach((list, h) => list.forEach((c, i) => Object.assign(c, spot('player', i, list.length, h))));
     sprites.dealer.forEach((c, i) => Object.assign(c, spot('dealer', i, sprites.dealer.length)));
-    if (!busy && !roulette.active) Object.assign(scene.hand, rest());
+    if (!busy && !roulette.active && !poker.active) Object.assign(scene.hand, rest());
     scene.coins.forEach((c, i) => Object.assign(c, coinSpot(L, i)));
     if (duel) { showTotals(); showGold(); }
     roulette.refresh(true);
+    poker.refresh(true);
   }
   let resizeTimer = 0;
   const resizeSoon = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); };

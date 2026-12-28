@@ -4,7 +4,7 @@ globalThis.BJ = globalThis.BJ || {};
   const { CARD_W, CARD_H } = BJ;
 
   // clear: Streifen am oberen Rand in CSS-Pixeln, der frei bleiben muss (Statusleiste, siehe --clear-top)
-  function layout(vw, vh, dpr, clear) {
+  function layout(vw, vh, dpr, clear, poker) {
     const dw = vw * dpr;
     const dh = vh * dpr;
     const scale = Math.max(1, Math.floor(dw >= dh ? Math.min(dw / 280, dh / 216) : Math.min(dw / 180, dh / 300)));
@@ -15,15 +15,37 @@ globalThis.BJ = globalThis.BJ || {};
     let horizon = Math.max(84, Math.min(170, Math.round(H * 0.39)));
     // Hochformat: Zwischen Herzleiste und Gegner muss die Sprechblase passen, der Tisch behält mindestens 185.
     if (!wide) horizon = Math.max(horizon, Math.min(Math.max(5, Math.ceil((clear * dpr) / scale)) + 149, H - 185));
+    const u = scale / dpr;
+    if (poker) return pokerLayout({ W, H, cx, wide, u, horizon, head: Math.max(5, Math.ceil(clear / u)) });
     const slack = Math.max(0, H - horizon - 132);
     const dealerY = horizon + 5 + Math.min(14, Math.round(slack * 0.12));
     const playerY = dealerY + CARD_H + 5 + Math.min(46, Math.round(slack * 0.3));
     const handX = wide ? cx : cx - 20;
     return {
-      W, H, cx, wide, horizon, dealerY, playerY, handX, u: scale / dpr,
+      W, H, cx, wide, horizon, dealerY, playerY, handX, u,
       deckX: Math.min(W - CARD_W - 6, cx + (wide ? 108 : 58)),
       deckY: wide ? dealerY + 2 : dealerY + 10,
       runner: wide ? 100 : 92,
+    };
+  }
+
+  // Poker braucht drei Reihen Karten: Gegner (dealerY), Tischmitte (boardY) und deine.
+  // Wird es eng, schieben sich die unteren Reihen über die oberen. Zahl und Farbe stehen oben und bleiben lesbar.
+  function pokerLayout({ W, H, cx, wide, u, horizon: usual, head }) {
+    const foot = Math.ceil((wide ? 62 : 146) / u);
+    const rows = 4 + CARD_H * 3 + (wide ? 12 : 24);
+    const low = Math.min(head + 106, H - 175);
+    const horizon = wide ? usual : low + Math.max(0, Math.min(12, Math.floor((H - foot - low - rows) / 4)));
+    const spare = H - foot - horizon - rows;
+    const gap = Math.max(0, Math.min(14, Math.floor(spare / 3)));
+    const seen = Math.max(27, Math.min(CARD_H, CARD_H + spare));
+    const dealerY = horizon + 4;
+    const boardY = dealerY + seen + 6 + gap;
+    const playerY = Math.min(boardY + CARD_H + (wide ? 6 : 18) + gap, H - foot - 18);
+    return {
+      W, H, cx, wide, horizon, dealerY, boardY, playerY, handX: wide ? cx : cx - 12, u,
+      seatStep: wide ? Math.min(92, Math.floor((W - 60) / 4)) : Math.min(52, Math.floor((W - 44) / 3)),
+      foot, lampY: boardY + 32, deckX: cx, deckY: boardY, runner: wide ? 100 : 92,
     };
   }
 
@@ -55,7 +77,7 @@ globalThis.BJ = globalThis.BJ || {};
   const wallXs = (L) => (L.wide ? [L.cx - Math.min(150, L.cx - 24), L.cx + Math.min(150, L.W - L.cx - 24)] : [L.cx - 70, L.cx + 70]);
   const wallY = (L) => (L.wide ? L.horizon - 40 : L.horizon - 78);
   const lampX = (L) => L.cx - 118;
-  const lampY = (L) => L.dealerY + 10;
+  const lampY = (L) => L.lampY || L.dealerY + 10;
 
   function buildGlow(color, r) {
     const c = document.createElement('canvas');
@@ -89,13 +111,16 @@ globalThis.BJ = globalThis.BJ || {};
       this.rivalHand = { x: 0, y: 0, visible: false, pose: 'pinch', card: null };
       this.wheel = null; // Roulette: { rot, ball, win }, ersetzt Stapel und Karten
       this.covered = false; // das Setzfeld verdeckt den Tisch
+      this.poker = false; // Layout mit drei Kartenreihen
+      this.guests = null; // Poker: alle Gegner am Tisch, je { index, x }
+      this.speaker = 0; // Wer von ihnen gerade spricht
       this.shake = 0;
       this.rivalHit = 0;
       this.talkUntil = 0;
     }
 
     resize(vw, vh, dpr, clear = 0) {
-      const L = layout(vw, vh, dpr, clear);
+      const L = layout(vw, vh, dpr, clear, this.poker);
       this.L = L;
       this.canvas.width = L.W;
       this.canvas.height = L.H;
@@ -122,13 +147,20 @@ globalThis.BJ = globalThis.BJ || {};
       this.rival = index;
       this.backdrop = style.backdrop(L, index);
       this.table = style.table(L, index);
+      this.rivalArt(index);
+      const lights = style.lights(index);
+      this.lights = { ...lights, wallGlow: buildGlow(lights.wallGlow, 58), tableGlow: buildGlow(lights.tableGlow, 44) };
+    }
+
+    // Bilder eines Gegners, beim ersten Mal gezeichnet
+    rivalArt(index) {
+      const { style, kit } = this;
       if (!kit.rivals[index]) {
         const { draw, hand } = style.rivals[index];
         const reach = (pose) => BJ.makeHand(hand, pose, { angle: Math.PI + 0.12, scale: 0.8, arm: 40 });
         kit.rivals[index] = { bust: BJ.makeRival(draw()), hand: { pinch: reach('pinch'), flat: reach('flat') } };
       }
-      const lights = style.lights(index);
-      this.lights = { ...lights, wallGlow: buildGlow(lights.wallGlow, 58), tableGlow: buildGlow(lights.tableGlow, 44) };
+      return kit.rivals[index];
     }
 
     restSpot(count = 2, split = false) {
@@ -154,10 +186,17 @@ globalThis.BJ = globalThis.BJ || {};
       wallXs(L).forEach((x, i) => {
         const img = this.lights.wall[(f + i * 3) % this.lights.wall.length];
         this.drawGlow(this.lights.wallGlow, x, wallY(L) - 8, f + i * 2);
-        g.drawImage(img, x - (img.width >> 1), wallY(L) - img.height + 1);
+        if (!this.guests) g.drawImage(img, x - (img.width >> 1), wallY(L) - img.height + 1); // sonst brennt es hinter den Köpfen
       });
 
-      if (this.showRival) {
+      for (const { index, x } of this.guests || []) {
+        const { bust } = this.rivalArt(index);
+        const at = now + index * 1370; // damit nicht alle im Gleichtakt atmen und blinzeln
+        const breath = Math.round(Math.sin(at / 900) * 0.5 + 0.5);
+        const img = index === this.speaker && now < this.talkUntil && f & 1 ? bust.talk : at % 4300 < 130 ? bust.blink : bust.open;
+        g.drawImage(img, x - bust.ox, L.horizon - bust.oy + breath + 1);
+      }
+      if (this.showRival && !this.guests) {
         const r = this.kit.rivals[this.rival].bust;
         const breath = Math.round(Math.sin(now / 900) * 0.5 + 0.5);
         const jolt = this.rivalHit > now ? (f & 1 ? 3 : -3) : 0;
@@ -179,7 +218,7 @@ globalThis.BJ = globalThis.BJ || {};
 
       if (this.covered) return;
       if (this.wheel) this.kit.wheel(g, L.cx, L.horizon + BJ.WHEEL_R + 6, this.wheel);
-      else {
+      else if (this.deckCount) {
         const layers = Math.min(5, Math.ceil(this.deckCount / 11));
         g.fillStyle = 'rgba(12,5,10,.45)';
         g.fillRect(L.deckX + 2, L.deckY + 3, CARD_W + 1, CARD_H);

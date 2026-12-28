@@ -1,0 +1,449 @@
+// Pokertisch: Ablauf, Bewegung und Bedienung. Hat eine eigene Kasse und einen eigenen Rekord.
+globalThis.BJ = globalThis.BJ || {};
+{
+  const { Poker, POKER_START, TEMPERS, bestHand, decide, CARD_W, CARD_H, MAX_COINS, sound } = BJ;
+  const KEY = 'siebzehn-und-vier-poker';
+  const RIVALS = [1, 2, 3, 4];
+  // Blätter im Satz: "gewinnt mit …"
+  const WITH = { 'Höchste Karte': 'der höchsten Karte', Paar: 'einem Paar', 'Zwei Paare': 'zwei Paaren', Drilling: 'einem Drilling', Straße: 'einer Straße', Flush: 'einem Flush', 'Full House': 'einem Full House', Vierling: 'einem Vierling', 'Straight Flush': 'einem Straight Flush', 'Royal Flush': 'einem Royal Flush' };
+  const $ = (id) => document.getElementById(id);
+
+  // game liefert Bühne, Bewegung und Anzeigen aus main.js.
+  function pokerTable(game) {
+    const { scene, tween, wait, say, hush, live, sheet, purse, place } = game;
+    let table = null; // laufender Tisch, null außerhalb
+    let cards = []; // Karten auf dem Tisch: { seat: 0 bis 4 oder 'board', i, ... }
+    let notes = {}; // letzte Ansage je Gegner
+    let paid = true; // Der Gewinn erscheint erst, wenn die Münzen gewandert sind
+    let mine = false; // Du bist am Zug
+    let aim = 0;
+    let folded = false; // Nach dem Passen läuft der Rest schneller
+
+    // --- Kasse ---
+    const fresh = () => ({ stacks: Array(5).fill(POKER_START), button: -1, hands: 0, unit: 1, table: 1 });
+    let save = { ...fresh(), best: POKER_START };
+    try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
+    const whole = (n, min) => Number.isInteger(n) && n >= min;
+    const valid = Array.isArray(save.stacks) && save.stacks.length === 5 && save.stacks.every((n) => whole(n, 0));
+    if (!valid || !save.stacks[0] || !save.stacks.slice(1).some(Boolean) || !whole(save.button, -1) || save.button > 4 || !whole(save.hands, 0) || !whole(save.unit, 1) || !whole(save.table, 1)) Object.assign(save, fresh());
+    if (!whole(save.best, POKER_START)) save.best = POKER_START;
+    const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
+
+    // --- Plätze ---
+    const { max, min, round } = Math;
+    const seatX = (seat) => round(scene.L.cx + (seat - 2.5) * scene.L.seatStep);
+    function spot(seat, i) {
+      const { L } = scene;
+      if (seat === 'board') return { x: L.cx - round((CARD_W * 5 + 12) / 2) + i * (CARD_W + 3), y: L.boardY };
+      if (seat === 0) return { x: L.handX - CARD_W - 1 + i * (CARD_W + 3), y: L.playerY };
+      return { x: seatX(seat) - round((CARD_W + 11) / 2) + i * 11, y: L.dealerY };
+    }
+    const deck = () => ({ x: scene.L.cx - 15, y: scene.L.boardY });
+    const potSpot = (i) => {
+      const [dx, dy] = [[0, 0], [11, 1], [5, 5], [16, 6]][Math.floor(i / 6) % 4];
+      return { x: (scene.L.wide ? scene.L.cx - 130 : 7) + dx, y: scene.L.playerY + 17 + dy - (i % 6) * 2 };
+    };
+    const chest = (seat) => (seat === 0 ? purse() : { x: seatX(seat) - 5, y: scene.L.horizon - 12 });
+    const park = () => ({ x: scene.L.handX + CARD_W + (scene.L.wide ? 40 : 24), y: scene.L.playerY + 24 });
+    const pause = (ms) => wait(folded ? ms * 0.35 : ms);
+
+    // --- Anzeige ---
+    for (const seat of RIVALS) {
+      const plate = Object.assign(document.createElement('div'), { className: 'seat', id: `seat${seat}` });
+      plate.append(document.createElement('b'), document.createElement('span'));
+      const note = Object.assign(document.createElement('div'), { className: 'note', id: `note${seat}` });
+      $('seats').append(plate, note);
+    }
+
+    const stackOf = (seat) => table.players[seat].stack - (paid || !table.result ? 0 : table.result.won[seat]);
+    function show() {
+      const { L } = scene;
+      const { players, phase } = table;
+      const inHand = phase !== 'idle';
+      $('pGold').textContent = stackOf(0);
+      const bet = inHand && phase !== 'done' ? players[0].bet : 0;
+      $('pBet').textContent = bet ? `Einsatz ${bet}` : `Tisch ${save.table}`;
+      $('pBlinds').textContent = `Blinds ${(inHand ? table.bigBlind : table.blind) / 2}/${inHand ? table.bigBlind : table.blind}`;
+      $('pBest').textContent = `Rekord ${save.best}`;
+      const pot = phase === 'done' ? (paid ? 0 : table.finalPot) : table.pot;
+      $('pPot').hidden = !pot;
+      $('pPot').textContent = `Topf ${pot}`;
+      if (L.wide) place($('pPot'), L.cx + 92, L.boardY + 16);
+      else place($('pPot'), 4, min(L.playerY + 27, L.H - L.foot - 12));
+      for (const seat of RIVALS) {
+        const p = players[seat];
+        const plate = $(`seat${seat}`);
+        const gone = !p.stack && !p.cards.length;
+        plate.hidden = gone;
+        plate.firstChild.textContent = game.style().rivals[seat - 1].short;
+        plate.lastChild.textContent = stackOf(seat);
+        plate.classList.toggle('dealer', inHand && table.button === seat);
+        plate.classList.toggle('active', phase === 'bet' && table.turn === seat);
+        plate.classList.toggle('folded', inHand && p.folded);
+        place(plate, seatX(seat), L.horizon);
+        const note = $(`note${seat}`);
+        note.hidden = gone || !notes[seat];
+        note.textContent = notes[seat] || '';
+        place(note, seatX(seat), min(L.boardY - 15, L.dealerY + CARD_H - 9));
+      }
+      $('pDealer').hidden = !(inHand && table.button === 0);
+      // Dein Blatt in Worten, sobald du deine Karten kennst
+      const known = cards.filter((c) => c.faceUp && (c.seat === 0 || c.seat === 'board'));
+      const own = known.filter((c) => c.seat === 0).length === 2 && !players[0].folded;
+      const name = own ? bestHand(known.map((c) => c.data)).name : '';
+      $('pHand').hidden = !own || (known.length === 2 && name !== 'Paar');
+      $('pHand').textContent = name;
+      if (L.wide) place($('pHand'), L.handX - 66, L.playerY + 5);
+      else place($('pHand'), L.handX, L.playerY - 16);
+      showControls();
+    }
+
+    // Einsatzhöhen beim Erhöhen: Anteile vom Topf, nachdem du mitgegangen wärst
+    function aims() {
+      const o = table.options;
+      const part = (f) => max(o.min, min(o.max, round(table.current + (table.pot + o.toCall) * f)));
+      return { min: o.min, half: part(0.5), pot: part(1), all: o.max };
+    }
+    function showControls() {
+      $('pTurn').hidden = !mine;
+      if (!mine) return;
+      const o = table.options;
+      const all = aims();
+      aim = max(o.min, min(o.max, aim));
+      $('pRaises').hidden = $('pRaise').hidden = !o.canRaise;
+      for (const b of $('pRaises').children) {
+        if (b.dataset.aim) b.setAttribute('aria-pressed', aim === all[b.dataset.aim]);
+      }
+      $('pLess').disabled = aim <= o.min;
+      $('pMore').disabled = aim >= o.max;
+      $('pFold').hidden = !o.toCall;
+      $('pCall').textContent = !o.toCall ? 'Checken' : o.toCall === table.players[0].stack ? `All-in ${o.toCall}` : `Mitgehen ${o.toCall}`;
+      $('pRaise').textContent = `${aim === o.max ? 'All-in' : table.current ? 'Erhöhen' : 'Setzen'} ${aim}`;
+    }
+
+    // --- Bewegung ---
+    const cardsOf = (seat) => cards.filter((c) => c.seat === seat);
+    function lay(seat, i, data) {
+      const c = { seat, i, data, key: data.suit + data.rank, ...deck(), faceUp: false, flip: 1, lift: 0 };
+      cards.push(c);
+      scene.cards.push(c);
+      sound.card();
+      return tween(c, spot(seat, i), 200);
+    }
+    async function turnUp(list) {
+      await Promise.all(list.map((c) => tween(c, { flip: 0.05 }, 80)));
+      for (const c of list) c.faceUp = true;
+      if (list.length) sound.flip();
+      await Promise.all(list.map((c) => tween(c, { flip: 1 }, 80)));
+    }
+    async function drop(list) {
+      sound.card();
+      await Promise.all(list.map((c) => tween(c, { x: scene.L.cx - 15, y: scene.L.horizon - CARD_H - 4, flip: 0.4 }, 220)));
+      cards = cards.filter((c) => !list.includes(c));
+      scene.cards = scene.cards.filter((c) => !list.includes(c));
+    }
+    // Der Topf wächst um die Münzen des Platzes.
+    async function toPot(seat) {
+      const target = min(MAX_COINS, max(2, Math.ceil((table.phase === 'done' ? table.finalPot : table.pot) / (5 * table.unit))));
+      const start = scene.coins.length;
+      const add = Array.from({ length: max(1, target - start) }, () => ({ ...chest(seat) }));
+      if (start >= MAX_COINS) add.length = 0;
+      sound.coin();
+      scene.coins.push(...add);
+      await Promise.all(add.map((c, i) => tween(c, potSpot(start + i), 260)));
+    }
+    async function handOver(winners) {
+      const { coins } = scene;
+      sound.coin();
+      await Promise.all(coins.map((c, i) => wait(i * 18).then(() => tween(c, chest(winners[i % winners.length]), 320))));
+      scene.coins = [];
+    }
+    const home = (ms = 240) => { scene.hand.pose = 'rest'; return tween(scene.hand, park(), ms); };
+
+    // Die Sprechblase hängt über dem, der redet.
+    function talk(seat, kind) {
+      const { L } = scene;
+      const edge = L.wide ? 100 : 80;
+      scene.speaker = seat - 1;
+      $('speech').style.setProperty('--at', max(edge, min(L.W - edge, seatX(seat))));
+      say(kind, game.style().rivals[seat - 1].lines);
+    }
+
+    // --- Runde ---
+    async function startHand() {
+      game.setBusy(true);
+      hush();
+      mine = false;
+      folded = false;
+      notes = {};
+      live('pMessage', '');
+      $('pMessage').hidden = $('pAfter').hidden = $('menu').hidden = true;
+      if (cards.length) {
+        sound.card();
+        await Promise.all(cards.map((c) => tween(c, { x: -60 }, 260)));
+      }
+      cards = [];
+      scene.cards = [];
+      scene.coins = [];
+      table.start();
+      seatGuests();
+      paid = false;
+      const { players, small, big } = table;
+      notes[small] = `Blind ${players[small].bet}`;
+      notes[big] = `Blind ${players[big].bet}`;
+      show();
+      toPot(small);
+      await toPot(big);
+      for (let i = 0; i < 2; i++) {
+        for (let n = 1; n <= 5; n++) {
+          const seat = (table.button + n) % 5;
+          if (!players[seat].cards.length) continue;
+          lay(seat, i, players[seat].cards[i]);
+          await wait(70);
+        }
+      }
+      await wait(160);
+      // Deine Hand nimmt die Karten auf.
+      const { hand, L } = scene;
+      hand.pose = 'pinch';
+      await tween(hand, { x: L.handX + 24, y: L.playerY + CARD_H - 12 }, 200);
+      await turnUp(cardsOf(0));
+      home();
+      show();
+      proceed();
+    }
+
+    async function proceed() {
+      while (table.phase !== 'done') {
+        if (table.phase === 'deal') {
+          await pause(350);
+          // Kann niemand mehr setzen, liegen die Karten offen.
+          if (table.players.filter((p) => !p.folded && p.stack > 0).length <= 1) await reveal();
+          const start = table.board.length;
+          const dealt = table.deal();
+          notes = {};
+          show();
+          for (let i = 0; i < dealt.length; i++) await lay('board', start + i, dealt[i]);
+          await turnUp(cardsOf('board').filter((c) => !c.faceUp));
+          show();
+          await pause(450);
+        } else if (table.turn === 0) {
+          mine = true;
+          aim = 0;
+          show();
+          game.setBusy(false);
+          $('pCall').focus({ preventScroll: true });
+          return;
+        } else await rivalTurn(table.turn);
+      }
+      await finish();
+    }
+
+    async function rivalTurn(seat) {
+      show();
+      await pause(380 + Math.random() * 320);
+      const view = table.view(seat);
+      const { move, to } = decide(view, TEMPERS[seat - 1]);
+      const paidNow = move === 'raise' || view.toCall > 0;
+      table.act(move, to);
+      scene.speaker = seat - 1;
+      scene.talkUntil = performance.now() + 420;
+      if (move === 'fold') {
+        notes[seat] = 'Passt';
+        show();
+        await drop(cardsOf(seat));
+      } else {
+        const bet = move === 'raise' ? to : view.bet + view.toCall;
+        const allIn = bet === view.max;
+        notes[seat] = allIn ? `All-in ${bet}` : move === 'raise' ? `${view.current ? 'Auf' : 'Setzt'} ${bet}` : view.toCall ? 'Geht mit' : 'Checkt';
+        show();
+        if (paidNow) await toPot(seat);
+        else sound.tap();
+        if (allIn) sound.slam();
+      }
+      await pause(180);
+    }
+
+    async function act(move) {
+      if (!mine || !table) return;
+      const o = table.options;
+      if ((move === 'raise' && !o.canRaise) || (move === 'fold' && !o.toCall)) return;
+      const all = move === 'raise' ? aim === o.max : move === 'call' && o.toCall === table.players[0].stack;
+      mine = false;
+      game.setBusy(true);
+      const { hand, L } = scene;
+      const paying = move === 'raise' || o.toCall > 0;
+      table.act(move, aim);
+      show();
+      if (move === 'fold') {
+        folded = true;
+        hand.pose = 'flat';
+        await tween(hand, { x: L.handX + 26, y: L.playerY + 30 }, 150);
+        tween(hand, { y: L.playerY + 6 }, 200);
+        await drop(cardsOf(0));
+      } else if (paying) {
+        hand.pose = all ? 'fist' : 'flat';
+        if (all) {
+          await tween(hand, { y: hand.y - 24 }, 170);
+          await tween(hand, { y: hand.y + 30 }, 70);
+          sound.slam();
+          game.quake(3, 260);
+        } else await tween(hand, { x: L.handX - 14, y: L.playerY + 34 }, 200);
+        await toPot(0);
+      } else {
+        // Zweimal klopfen heißt: Ich schiebe.
+        hand.pose = 'fist';
+        for (let i = 0; i < 2; i++) { await tween(hand, { y: hand.y - 7 }, 70); await tween(hand, { y: hand.y + 7 }, 60); sound.tap(); }
+      }
+      home();
+      await proceed();
+    }
+
+    async function reveal() {
+      const hidden = cards.filter((c) => c.seat !== 'board' && !c.faceUp && !table.players[c.seat].folded);
+      if (!hidden.length) return;
+      await turnUp(hidden);
+      await wait(350);
+    }
+
+    async function finish() {
+      const { result, players } = table;
+      const { won, net, shown, best } = result;
+      const winners = won.map((n, i) => (n ? i : -1)).filter((i) => i >= 0);
+      const top = winners.reduce((a, b) => (won[b] > won[a] ? b : a));
+      notes = {};
+      show();
+      if (shown) {
+        await reveal();
+        for (const seat of RIVALS) if (best[seat]) notes[seat] = best[seat].name;
+        const used = new Set(best[top].five);
+        for (const c of cards) if (used.has(c.data) && (c.seat === top || c.seat === 'board')) tween(c, { lift: 5 }, 160);
+      } else if (top) notes[top] = 'Gewinnt';
+      const inPlay = !folded;
+      // Stand und Rekord sichern, bevor die Münzen wandern.
+      const you = players[0].stack;
+      const record = you > save.best;
+      const oldBest = save.best;
+      const lastOne = players.filter((p) => p.stack > 0).length === 1;
+      const busted = RIVALS.filter((s) => !players[s].stack && players[s].cards.length);
+      const at = save.table;
+      Object.assign(save, { stacks: players.map((p) => p.stack), button: table.button, hands: table.hands });
+      if (you && lastOne) {
+        // Am nächsten Tisch bringen die Gegner halb so viel mit wie du.
+        const bring = max(POKER_START, round(you / 2));
+        Object.assign(save, { stacks: [you, ...RIVALS.map(() => bring)], button: -1, hands: 0, unit: max(1, round(bring / 100)), table: at + 1 });
+      }
+      if (!you) Object.assign(save, fresh());
+      show();
+      save.best = max(save.best, you);
+      store();
+      live('pMessage', () => {
+        const { text: { money }, rivals } = game.style();
+        const name = (i) => (i ? rivals[i - 1].short : 'Du');
+        const hand = shown ? ` mit ${WITH[best[top].name]}` : '';
+        let line;
+        if (winners.length > 1 && shown && winners.every((i) => best[i].value === best[top].value)) line = `Geteilter Topf: ${winners.map(name).join(' und ')}${hand}.`;
+        else if (top === 0) line = shown ? `Du gewinnst ${won[0]} ${money}${hand}.` : `Alle passen. Der Topf mit ${won[0]} ${money} gehört dir.`;
+        else line = `${name(top)} gewinnt ${won[top]} ${money}${hand}.`;
+        if (busted.length) line += ` ${busted.map(name).join(' und ')} ${busted.length > 1 ? 'sind' : 'ist'} pleite.`;
+        return line + (record ? ' Neuer Rekord!' : '');
+      });
+      $('pMessage').hidden = false;
+      if (won[0] && net[0] > 0) {
+        sound[shown && best[0].value >= 4 * 16 ** 5 ? 'blackjack' : 'win']();
+        scene.hand.pose = 'fist';
+      } else if (inPlay && net[0] < 0) {
+        sound.lose();
+        if (top) talk(top, 'win');
+      }
+      await wait(shown ? 700 : 300);
+      await handOver(winners);
+      paid = true;
+      show();
+      home();
+      if (!you) { await wait(1200); broke(oldBest); }
+      else if (lastOne) { await wait(1000); cleared(you, at); }
+      else {
+        $('pAfter').hidden = $('menu').hidden = false;
+        $('pNext').focus({ preventScroll: true });
+      }
+      game.setBusy(false);
+    }
+
+    function broke(best) {
+      hush();
+      sheet({
+        title: () => game.style().text.broke,
+        text: () => `Der Tisch hat ${game.style().text.last}. Damit ist diese Poker-Partie vorbei.${best > POKER_START ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue ${POKER_START} ${game.style().text.money} für alle.`,
+        primary: 'Neues Spiel', onPrimary: open, secondary: 'Zum Anfang', onSecondary: game.leave,
+      });
+    }
+    function cleared(you, at) {
+      hush();
+      sound.victory();
+      const bring = save.stacks[1];
+      sheet({
+        title: 'Tisch leer gespielt!',
+        text: () => `Alle vier sind pleite, und du hast ${you} ${game.style().text.money}. Am ${at + 1}. Tisch bringen sie je ${bring} mit. Dein Gewinn bleibt im Spiel.`,
+        primary: 'Weiterspielen', onPrimary: open, secondary: 'Zum Anfang', onSecondary: game.leave,
+      });
+    }
+
+    function open() {
+      table = new Poker(save);
+      cards = [];
+      notes = {};
+      mine = false;
+      paid = true;
+      Object.assign(scene, { cards: [], coins: [], deckCount: 0 });
+      seatGuests();
+      Object.assign(scene.hand, park(), { pose: 'rest', card: null });
+      startHand();
+    }
+    function seatGuests() {
+      scene.guests = RIVALS.filter((s) => table.players[s].stack || table.players[s].cards.length).map((s) => ({ index: s - 1, x: seatX(s) }));
+    }
+
+    // Gibt zurück, ob der Tisch offen war.
+    function close() {
+      if (!table) return false;
+      table = null;
+      cards = [];
+      Object.assign(scene, { cards: [], coins: [], guests: null, deckCount: 52 });
+      return true;
+    }
+
+    $('pFold').onclick = () => act('fold');
+    $('pCall').onclick = () => act('call');
+    $('pRaise').onclick = () => act('raise');
+    $('pNext').onclick = () => { if (!$('pAfter').hidden) { $('pAfter').hidden = true; startHand(); } };
+    for (const b of $('pRaises').children) {
+      b.onclick = () => {
+        const step = table.bigBlind;
+        aim = b.dataset.aim ? aims()[b.dataset.aim] : aim + (b.id === 'pMore' ? step : -step);
+        sound.tap();
+        showControls();
+      };
+    }
+
+    return {
+      open,
+      close,
+      get best() { return save.best > POKER_START ? save.best : 0; },
+      get active() { return !!table; },
+      // Nach Stilwechsel oder neuer Fenstergröße
+      refresh(moved) {
+        if (!table) return;
+        if (moved) {
+          for (const c of cards) Object.assign(c, spot(c.seat, c.i));
+          scene.coins.forEach((c, i) => Object.assign(c, potSpot(i)));
+          Object.assign(scene.hand, park());
+          seatGuests();
+        }
+        show();
+      },
+    };
+  }
+
+  Object.assign(BJ, { pokerTable });
+}
