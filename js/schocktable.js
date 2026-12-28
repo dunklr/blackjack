@@ -484,7 +484,7 @@ globalThis.BJ = globalThis.BJ || {};
           const why = final ? `${upper(name(lost[2]))} verliert das Finale.` : lost[0] === lost[1] ? `${upper(name(lost[0]))} hat beide Hälften verloren.` : `${upper(name(lost[0]))} und ${name(lost[1])} machen das Finale unter sich aus.`;
           return `${why} Du bist fein raus. ${now === 1 ? 'Deine erste Partie ohne Niederlage.' : `Das sind ${now} Partien in Folge ohne Niederlage.`}${record && now > 1 ? ' Neuer Rekord!' : ''}`;
         },
-        primary: 'Neue Partie', onPrimary: again, secondary: 'Zum Anfang', onSecondary: game.leave,
+        primary: 'Neue Partie', onPrimary: again, secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
 

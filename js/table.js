@@ -221,7 +221,7 @@ globalThis.BJ = globalThis.BJ || {};
       sheet({
         title: () => game.style().text.broke,
         text: () => `Die Kugel hat ${game.style().text.last} geholt. Damit ist diese Roulette-Partie vorbei.${best > PURSE ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue ${PURSE} ${game.style().text.money}.`,
-        primary: 'Neues Spiel', onPrimary: open, secondary: 'Zum Anfang', onSecondary: game.leave,
+        primary: 'Neues Spiel', onPrimary: open, secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
 

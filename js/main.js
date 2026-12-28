@@ -520,7 +520,7 @@
       sheet({
         title: () => (broke ? style.text.broke : 'Geschlagen!'),
         text: () => `${named(beaten)} hat ${broke ? style.text.last : 'dir das letzte Herz genommen'}. Damit ist das Spiel nach ${rounds === 1 ? 'einer Runde' : `${rounds} Runden`} vorbei.${best ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue Herzen und ${START_GOLD} ${style.text.money}.`,
-        primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
+        primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Hauptmenü', onSecondary: showTitle,
       });
       return;
     }
@@ -533,7 +533,7 @@
       sheet({
         title: 'Sieg!',
         text: () => `${named(beaten)} ${style.text.loot(prize)}. Du hast jetzt ${gold} ${style.text.money}. Für den Sieg gibt es ein goldenes Herz dazu, damit gehst du mit ${left} Herzen weiter. Als Nächstes kommt ${named(beaten + 1).replace(/^Der /, 'der ')}.`,
-        primary: 'Weiterspielen', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
+        primary: 'Weiterspielen', onPrimary: startDuel, secondary: 'Hauptmenü', onSecondary: showTitle,
       });
       return;
     }
@@ -544,7 +544,7 @@
     sheet({
       title: () => style.text.victory,
       text: () => `${style.text.home(gold)} ${gold > best ? 'Das ist dein neuer Rekord!' : `Dein Rekord bleibt bei ${best}.`} Gebraucht hast du ${rounds} Runden.`,
-      primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
+      primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Hauptmenü', onSecondary: showTitle,
     });
   }
 

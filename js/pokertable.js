@@ -390,7 +390,7 @@ globalThis.BJ = globalThis.BJ || {};
       sheet({
         title: () => game.style().text.broke,
         text: () => `Der Tisch hat ${game.style().text.last}. Damit ist diese Poker-Partie vorbei.${best > POKER_START ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue ${POKER_START} ${game.style().text.money} für alle.`,
-        primary: 'Neues Spiel', onPrimary: open, secondary: 'Zum Anfang', onSecondary: game.leave,
+        primary: 'Neues Spiel', onPrimary: open, secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
     function cleared(you, at) {
@@ -400,7 +400,7 @@ globalThis.BJ = globalThis.BJ || {};
       sheet({
         title: 'Tisch leer gespielt!',
         text: () => `Alle vier sind pleite, und du hast ${you} ${game.style().text.money}. Am ${at + 1}. Tisch bringen sie je ${bring} mit. Dein Gewinn bleibt im Spiel.`,
-        primary: 'Weiterspielen', onPrimary: open, secondary: 'Zum Anfang', onSecondary: game.leave,
+        primary: 'Weiterspielen', onPrimary: open, secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
 
