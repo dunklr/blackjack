@@ -1,5 +1,6 @@
 /* --u ist die Größe eines Kunstpixels in CSS-Pixeln und kommt aus js/main.js. */
-@font-face { font-family: Jacquard; src: url(../fonts/jacquard-12-latin-400-normal.woff2) format('woff2'); }
+/* Jacquard 24 mit vereinfachten Buchstaben, siehe README. Scharf bei Vielfachen von 43 Pixeln. */
+@font-face { font-family: 'Siebzehn Fraktur'; src: url(../fonts/siebzehn-fraktur.woff2) format('woff2'); }
 @font-face { font-family: Jersey; src: url(../fonts/jersey-10-latin-400-normal.woff2) format('woff2'); }
 
 :root {
@@ -66,9 +67,9 @@ main > section { position: fixed; inset: 0; }
   padding: calc(12 * var(--u)) calc(8 * var(--u));
   text-align: center;
 }
-h1, h2 { font-family: Jacquard, serif; font-weight: 400; color: var(--gold); }
+h1, h2 { font-family: 'Siebzehn Fraktur', serif; font-weight: 400; color: var(--gold); }
 h1 {
-  font-size: calc(48 * var(--u)); line-height: 0.95;
+  font-size: calc(57.333 * var(--u)); line-height: 0.8;
   text-shadow: 0 calc(-1 * var(--u)) #fff0b0, 0 calc(2 * var(--u)) #7a4620, 0 calc(4 * var(--u)) var(--ink), var(--u) calc(4 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(4 * var(--u)) var(--ink);
 }
 h1 span { color: #d8403c; }
@@ -78,7 +79,7 @@ body:not(.narrow) #best[hidden] + #modes { margin-top: calc(18 * var(--u)); }
 #title #best { color: #f7d777; }
 #title p { margin: 0 0 calc(8 * var(--u)); text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
 .narrow h1 span { display: block; line-height: 0.6; }
-.narrow h1 { font-size: calc(46 * var(--u)); line-height: 0.8; }
+.narrow h1 { font-size: calc(50.167 * var(--u)); line-height: 0.75; }
 .narrow #title { padding-top: max(calc(10 * var(--u)), var(--clear-top)); }
 
 /* Startbild: im Querformat steht „neu“ unter dem Spiel, im Hochformat daneben. */
@@ -94,8 +95,10 @@ header { display: flex; justify-content: space-between; gap: calc(6 * var(--u));
 .fighter { display: flex; flex-direction: column; gap: calc(2 * var(--u)); align-items: flex-start; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
 .fighter.right { align-items: flex-end; text-align: right; }
 .fighter b { font-weight: 400; line-height: 1; }
-.hearts { display: flex; gap: var(--u); }
-.heart { width: calc(9 * var(--u)); height: calc(8 * var(--u)); background: var(--heart) 0 0 / 100% 100%; image-rendering: pixelated; }
+.hearts { display: flex; }
+.heart + .heart { margin-left: calc(-1 * var(--u)); }
+.narrow .hearts { margin-top: calc(3 * var(--u)); } /* unter den Balken */
+.heart { width: calc(11 * var(--u)); height: calc(10 * var(--u)); background: var(--heart) 0 0 / 100% 100%; image-rendering: pixelated; }
 .heart.empty { background-image: var(--heart-empty); }
 .heart.lost { animation: lost 0.9s steps(6); }
 .heart.golden { background-image: var(--heart-golden); }
@@ -126,7 +129,7 @@ header { display: flex; justify-content: space-between; gap: calc(6 * var(--u));
 .narrow #speech { left: 50%; top: auto; bottom: calc(100% - (var(--horizon) - 97) * var(--u)); transform: translateX(-50%); width: max-content; max-width: calc(150 * var(--u)); text-align: center; }
 .narrow #speech::after { left: calc(50% - 2 * var(--u)); bottom: calc(-4 * var(--u)); height: calc(4 * var(--u)); width: calc(4 * var(--u)); box-shadow: calc(-1 * var(--u)) 0 var(--ink), var(--u) 0 var(--ink), 0 var(--u) var(--ink); }
 /* Kleine Handys: Die Blase rutscht vor die Stirn, damit die Herzen frei bleiben. */
-.narrow.low #speech { bottom: auto; top: calc(var(--clear-top) + 21 * var(--u)); }
+.narrow.low #speech { bottom: auto; top: calc(var(--clear-top) + 26 * var(--u)); }
 .narrow.low #speech::after { display: none; }
 
 /* Kartenwerte */
@@ -256,7 +259,7 @@ body:not(.narrow) #pHand { transform: translateX(-100%); }
   box-shadow: inset 0 0 0 calc(2 * var(--u)) #cfae7c, 0 0 0 var(--u) var(--ink), 0 calc(3 * var(--u)) 0 var(--u) rgb(12 5 10 / 0.6);
 }
 main > #sheet { inset: 50% auto auto 50%; transform: translate(-50%, -50%); text-align: center; }
-.panel h2 { font-size: calc(24 * var(--u)); line-height: 1; color: #84202c; }
+.panel h2 { font-size: calc(28.667 * var(--u)); line-height: 0.9; color: #84202c; }
 .panel p { margin: calc(4 * var(--u)) 0 calc(8 * var(--u)); text-wrap: pretty; }
 dialog.panel { inset: var(--clear-top) 0 env(safe-area-inset-bottom, 0px); margin: auto; max-height: calc(100dvh - 24px - var(--clear-top) - env(safe-area-inset-bottom, 0px)); overflow: auto; font-size: max(18px, calc(8 * var(--u))); user-select: text; }
 dialog::backdrop { background: rgb(12 5 10 / 0.6); }
@@ -279,6 +282,9 @@ dialog form { text-align: center; }
 @font-face { font-family: 'Jersey Titel'; src: url(../fonts/jersey-25-latin-400-normal.woff2) format('woff2'); }
 [data-style='casino'] { --ink: #07080d; --parchment: #f4f2ec; --gold: #e0b450; background: #07080d; }
 [data-style='casino'] :is(h1, h2) { font-family: 'Jersey Titel', sans-serif; }
+[data-style='casino'] h1 { font-size: calc(48 * var(--u)); line-height: 0.95; }
+[data-style='casino'].narrow h1 { font-size: calc(46 * var(--u)); line-height: 0.8; }
+[data-style='casino'] .panel h2 { font-size: calc(24 * var(--u)); line-height: 1; }
 [data-style='casino'] h1 { text-shadow: 0 calc(-1 * var(--u)) #fff0b0, 0 calc(2 * var(--u)) #6b4a1c, 0 calc(4 * var(--u)) var(--ink), var(--u) calc(4 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(4 * var(--u)) var(--ink); }
 [data-style='casino'] .btn { --face: #1b2030; --hi: #4a5470; --lo: #0a0c14; color: #f4f2ec; }
 [data-style='casino'] .btn.gold { --face: #b3202f; --hi: #ee7a70; --lo: #5c0f1a; color: #fff8ec; }

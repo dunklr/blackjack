@@ -243,7 +243,7 @@
     p.bitmap(0, 0, rows, pal);
     return `url(${p.canvas().toDataURL()})`;
   }
-  const HEART = ['.kk...kk.', 'khrk.krrk', 'khrrkrrrk', 'krrrrrrdk', '.krrrrdk.', '..krrdk..', '...kdk...', '....k....'];
+  const HEART = ['..kk...kk..', '.khhk.krrk.', 'khrrrkrrrrk', 'khrrrrrrrdk', 'krrrrrrrrdk', '.krrrrrrdk.', '..krrrrdk..', '...krrdk...', '....kdk....', '.....k.....'];
   const root = document.documentElement.style;
   root.setProperty('--heart', iconUrl(HEART, { k: '#1a0a12', r: '#d8403c', h: '#ffc9a8', d: '#8a1c2c' }));
   root.setProperty('--heart-golden', iconUrl(HEART, { k: '#1a0a12', r: '#f0b429', h: '#fff6c8', d: '#a8641a' }));
@@ -762,7 +762,7 @@
     root.setProperty('--horizon', L.horizon);
     root.setProperty('--player-y', L.playerY);
     document.body.classList.toggle('narrow', !L.wide);
-    document.body.classList.toggle('low', L.horizon < 130);
+    document.body.classList.toggle('low', L.wide ? L.horizon < 130 : L.horizon - 97 < $('clearTop').offsetHeight / L.u + 46); // zu wenig Platz über dem Kopf
     if (old && document.body.dataset.view === 'title') titleCards();
     sprites.player.forEach((list, h) => list.forEach((c, i) => Object.assign(c, spot('player', i, list.length, h))));
     sprites.dealer.forEach((c, i) => Object.assign(c, spot('dealer', i, sprites.dealer.length)));

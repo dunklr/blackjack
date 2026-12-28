@@ -105,4 +105,4 @@ Das Spiel ist eine statische Seite und läuft dort ohne Umbau: **Settings → Pa
 
 ## Schriften
 
-Jacquard 12, Jersey 10 und Jersey 25, alle unter der SIL Open Font License. Die Lizenztexte liegen in `fonts/`.
+Jacquard 24, Jersey 10 und Jersey 25, alle unter der SIL Open Font License. Für die Überschriften sind in Jacquard 24 die Buchstaben B, D, G, N, P, R, S, T, V, e und h vereinfacht, damit man sie besser lesen kann (`fonts/siebzehn-fraktur.woff2`). Die Lizenztexte liegen in `fonts/`.
