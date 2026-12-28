@@ -126,12 +126,12 @@ globalThis.BJ = globalThis.BJ || {};
 
     // Der Ausgang steht vor dem Wurf fest, die Kugel läuft in ihr Fach.
     function tick(now) {
-      if (!flight || !scene.wheel || phase === 'bet') return;
+      if (!flight || !scene.wheel || phase === 'bet' || now < flight.t0) return;
       const t = (now - flight.t0) / 1000;
       const { wheel } = scene;
       wheel.rot = rotAt(t);
       const home = slotAngle(flight.number);
-      const x = Math.min(1, t / flight.time);
+      const x = flight.time ? Math.min(1, t / flight.time) : 1;
       if (x < 1) {
         const p = Math.max(0, (x - 0.62) / 0.38);
         wheel.ball = {
@@ -265,6 +265,8 @@ globalThis.BJ = globalThis.BJ || {};
       open,
       close,
       tick,
+      // Die Kugel liegt sofort in ihrem Fach. Gefallen ist die Zahl schon beim Wurf.
+      hurry() { if (flight && phase === 'spin') flight.time = 0; },
       get running() { return save.gold !== PURSE || save.history.length > 0; },
       // Neue Partie, der Rekord bleibt
       reset() { Object.assign(save, { gold: PURSE, last: [], history: [] }); },

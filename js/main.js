@@ -56,6 +56,7 @@
   const scene = new Scene($('stage'), style);
   let duel = null;
   let busy = false;
+  let leaving = false; // Menü gedrückt: Was noch läuft, wird im Zeitraffer zu Ende gebracht
   // Karten auf dem Tisch; player hat eine Liste je Hand
   let sprites = { player: [[]], dealer: [] };
 
@@ -71,7 +72,7 @@
   const wait = (ms) => tween({ x: 0 }, { x: 1 }, ms);
   function step(now) {
     for (const tw of tweens) {
-      const t = Math.max(0, Math.min(1, (now - tw.t0) / tw.ms));
+      const t = leaving ? 1 : Math.max(0, Math.min(1, (now - tw.t0) / tw.ms));
       for (const k in tw.to) tw.obj[k] = tw.from[k] + (tw.to[k] - tw.from[k]) * ease(t);
       if (t === 1) { tweens.delete(tw); tw.done(); }
     }
@@ -87,7 +88,7 @@
     if (swappedOut()) { restart(); return; }
     step(now);
     roulette.tick(now);
-    $('menu').disabled = busy || !$('sheet').hidden; // Erst wenn die Karten oder die Kugel liegen
+    if (leaving && !busy) leave();
     if (now - lastDraw > 15) {
       // Beim Warten trommelt die Ritterhand gelegentlich mit dem Zeigefinger.
       const { hand } = scene;
@@ -649,6 +650,12 @@
     poker.open();
   }
 
+  function leave() {
+    leaving = false;
+    sound.muted = save.muted;
+    if ($('sheet').hidden) showTitle(); // Eine Tafel wie „Pleite!“ sollst du noch sehen
+  }
+
   function showTitle() {
     if (duel && duel.phase === 'player') paused = { duel, sprites, cards: scene.cards, coins: scene.coins, deckCount: scene.deckCount };
     roulette.close();
@@ -672,7 +679,14 @@
   $('play').onclick = startDuel;
   $('roulette').onclick = startRoulette;
   $('poker').onclick = startPoker;
-  $('menu').onclick = () => { if (!busy && $('sheet').hidden) showTitle(); };
+  // Das Menü geht immer. Mitten in einer Bewegung spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor.
+  $('menu').onclick = () => {
+    if (!$('sheet').hidden) { $('sheetSecondary').click(); return; }
+    leaving = true;
+    sound.muted = true;
+    roulette.hurry();
+    if (!busy) leave();
+  };
   $('restart').onclick = () => { paused = null; save = newRun(); store(); startDuel(); };
   $('rouletteNew').onclick = () => { roulette.reset(); startRoulette(); };
   $('pokerNew').onclick = () => { poker.reset(); startPoker(); };
