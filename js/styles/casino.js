@@ -500,7 +500,7 @@ globalThis.BJ = globalThis.BJ || {};
     },
     text: {
       money: 'Chips',
-      double: 'Ver<u>d</u>oppeln',
+      double: 'Verdoppeln',
       doubleName: 'Verdoppeln',
       broke: 'Pleite!',
       last: 'deine letzten Chips',

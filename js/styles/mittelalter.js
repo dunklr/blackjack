@@ -426,7 +426,7 @@ globalThis.BJ = globalThis.BJ || {};
     },
     text: {
       money: 'Gold',
-      double: '<u>D</u>oppelschlag',
+      double: 'Doppelschlag',
       doubleName: 'Doppelschlag',
       broke: 'Beutel leer!',
       last: 'dein letztes Gold',
