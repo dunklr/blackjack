@@ -79,7 +79,7 @@ Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**
 | `js/schock.js` | Schocken: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
 | `js/schocktable.js` | Schocken: Ablauf, Bedienung, Serie und Rekord |
 | `js/dice.js` | Zeichnet Würfel, Becher und Deckel |
-| `js/pixel.js` | Pixel-Zeichner und Farbreihen |
+| `js/shapes.js` | Pixel-Zeichner und Farbreihen |
 | `js/hands.js` | Spieler- und Gegnerhände als Gelenkmodell |
 | `js/rivals.js` | Setzt die Brustbilder der Gegner zusammen |
 | `js/cards.js` | Kartenaufbau, Ziffern und Figuren |
