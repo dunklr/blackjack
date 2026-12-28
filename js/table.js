@@ -94,7 +94,6 @@ globalThis.BJ = globalThis.BJ || {};
       $('betting').hidden = !betting;
       $('rAfter').hidden = phase !== 'result';
       $('rMessage').hidden = phase !== 'result';
-      $('menu').hidden = phase === 'spin';
       for (const { b, tall, flat } of corners) b.style.gridArea = scene.L.wide ? flat : tall;
       // Im Hochformat füllt das Setzfeld die Seite, darunter soll nichts hervorschauen.
       scene.covered = betting && !scene.L.wide;

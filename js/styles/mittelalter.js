@@ -153,7 +153,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
     if (L.wide) {
       // Bierkrug und Kerze
-      const mx = cx - Math.min(172, cx - 26);
+      const mx = cx - Math.min(L.propX || 172, cx - 26);
       raster(p, [
         ell(6, 13, 22, 7, 'wood', { soft: true, bias: -3 }),
         cap(12, -9, 20, -6, 2.6, 2.6, 'wood'), cap(20, -6, 19, 5, 2.6, 2.6, 'wood'), cap(19, 5, 11, 7, 2.6, 2.6, 'wood'),

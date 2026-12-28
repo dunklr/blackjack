@@ -44,6 +44,8 @@ Texas Hold'em ohne Limit gegen alle vier Gegner zugleich, wieder mit eigener Kas
 
 Die Gegner entscheiden nur nach ihren eigenen und den offenen Karten. Mehr reicht ihnen `view()` in `js/poker.js` nicht heraus, ein Test prüft das. Sie schätzen ihre Gewinnchance durch Auslosen und spielen verschieden: Der erste geht gern mit, der zweite wartet auf gute Karten, der dritte greift an und blufft, der vierte rechnet.
 
+Mit **Menü** kommst du jederzeit zurück zum Startbild, sobald du am Zug bist. Eine offene Runde beim Blackjack oder Poker wartet dort, bis du das Spiel wieder öffnest.
+
 ## Aufbau
 
 | Datei | Inhalt |

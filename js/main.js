@@ -87,6 +87,7 @@
     if (swappedOut()) { restart(); return; }
     step(now);
     roulette.tick(now);
+    $('menu').disabled = busy || !$('sheet').hidden; // Erst wenn die Karten oder die Kugel liegen
     if (now - lastDraw > 15) {
       // Beim Warten trommelt die Ritterhand gelegentlich mit dem Zeigefinger.
       const { hand } = scene;
@@ -307,7 +308,6 @@
     $('split').hidden = !(duel && duel.canSplit);
     live('message', message);
     $('message').hidden = !message;
-    $('menu').hidden = mode !== 'bet'; // Mitten in der Runde gibt es kein Zurück
     if (mode === 'bet') showBets();
   }
 
@@ -363,7 +363,20 @@
   }
 
   // --- Spielablauf ---
+  let paused = null; // offene Runde, während du im Menü bist
+  function resumeDuel() {
+    ({ duel, sprites } = paused);
+    document.body.dataset.view = 'game';
+    Object.assign(scene, { cards: paused.cards, coins: paused.coins, deckCount: paused.deckCount, showRival: true });
+    scene.setRival(save.rival);
+    paused = null;
+    showHearts();
+    controls('player');
+    resize();
+  }
+
   async function startDuel() {
+    if (paused) { resumeDuel(); return; }
     busy = true;
     document.body.dataset.view = 'game';
     duel = new Duel(save.rival, Math.random, save.gold, { player: save.hearts, rival: save.rivalHearts });
@@ -635,12 +648,14 @@
   }
 
   function showTitle() {
+    if (duel && duel.phase === 'player') paused = { duel, sprites, cards: scene.cards, coins: scene.coins, deckCount: scene.deckCount };
     roulette.close();
     duel = null;
     busy = false;
     document.body.dataset.view = 'title';
     if (poker.close()) { scene.poker = false; resize(); }
     scene.showRival = false;
+    scene.deckCount = 52;
     scene.setRival(0);
     hush();
     controls('none');
@@ -655,8 +670,8 @@
   $('play').onclick = startDuel;
   $('roulette').onclick = startRoulette;
   $('poker').onclick = startPoker;
-  $('menu').onclick = () => { if (!busy) showTitle(); };
-  $('restart').onclick = () => { save = newRun(); store(); startDuel(); };
+  $('menu').onclick = () => { if (!busy && $('sheet').hidden) showTitle(); };
+  $('restart').onclick = () => { paused = null; save = newRun(); store(); startDuel(); };
   $('hit').onclick = () => act('hit');
   $('stand').onclick = () => act('stand');
   $('split').onclick = () => act('split');

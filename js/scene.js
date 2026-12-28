@@ -44,8 +44,9 @@ globalThis.BJ = globalThis.BJ || {};
     const playerY = Math.min(boardY + CARD_H + (wide ? 6 : 18) + gap, H - foot - 18);
     return {
       W, H, cx, wide, horizon, dealerY, boardY, playerY, handX: wide ? cx : cx - 12, u,
-      seatStep: wide ? Math.min(92, Math.floor((W - 60) / 4)) : Math.min(52, Math.floor((W - 44) / 3)),
-      foot, lampY: boardY + 32, deckX: cx, deckY: boardY, runner: wide ? 100 : 92,
+      seatStep: wide ? 78 : Math.min(52, Math.floor((W - 44) / 3)),
+      foot, lampY: boardY + 32, propX: 205, deckX: cx, deckY: boardY,
+      runner: wide ? 146 : 92, // breit genug für die Karten der äußeren Gegner
     };
   }
 

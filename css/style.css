@@ -142,6 +142,7 @@ nav { position: fixed; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); dis
 .small { min-height: 32px; padding: calc(1 * var(--u)) 0; background: none; color: #d8bf98; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink); }
 .narrow nav { left: auto; right: calc(6 * var(--u)); bottom: auto; top: calc((var(--horizon) - 70) * var(--u)); align-items: flex-end; }
 .small:hover { color: #fff6dc; }
+.small:disabled { opacity: 0.45; cursor: default; }
 .narrow footer { bottom: 0; flex-direction: column; padding-bottom: max(calc(10 * var(--u)), env(safe-area-inset-bottom)); }
 .narrow footer .row { gap: calc(4 * var(--u)); flex-wrap: nowrap; }
 /* Vier Züge passen im Hochformat nicht nebeneinander. */
@@ -190,6 +191,7 @@ body[data-view='poker'] #speech { left: calc(var(--at, 100) * var(--u)); right: 
 .note { padding: 2px 5px 3px; background: var(--parchment); color: #2a1a22; box-shadow: 0 0 0 1px var(--ink); font-size: max(16px, calc(8 * var(--u))); }
 #pPot { transform: none; color: #f7d777; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
 #pHand { background: var(--ink); color: #fff6dc; }
+body:not(.narrow) #pHand { transform: translateX(-100%); }
 #pBlinds, #pBest, #pBet { line-height: 1; }
 #pTurn { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(4 * var(--u)) calc(8 * var(--u)); }
 #pTurn .row { flex-wrap: nowrap; gap: calc(3 * var(--u)); }

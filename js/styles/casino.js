@@ -221,7 +221,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
     }
     if (L.wide) {
-      const mx = cx - Math.min(172, cx - 26);
+      const mx = cx - Math.min(L.propX || 172, cx - 26);
       raster(p, [
         ell(5, 18, 15, 4, 'leather2', { soft: true, bias: -3 }),
         ell(0, 16, 10, 3.5, 'glass', { bias: -0.6 }),

@@ -16,6 +16,8 @@ globalThis.BJ = globalThis.BJ || {};
     let notes = {}; // letzte Ansage je Gegner
     let paid = true; // Der Gewinn erscheint erst, wenn die Münzen gewandert sind
     let mine = false; // Du bist am Zug
+    let paused = null; // Tisch mit offener Runde, während du im Menü bist
+    let coins = [];
     let aim = 0;
     let folded = false; // Nach dem Passen läuft der Rest schneller
 
@@ -41,7 +43,8 @@ globalThis.BJ = globalThis.BJ || {};
     const deck = () => ({ x: scene.L.cx - 15, y: scene.L.boardY });
     const potSpot = (i) => {
       const [dx, dy] = [[0, 0], [11, 1], [5, 5], [16, 6]][Math.floor(i / 6) % 4];
-      return { x: (scene.L.wide ? scene.L.cx - 130 : 7) + dx, y: scene.L.playerY + 17 + dy - (i % 6) * 2 };
+      const { L } = scene;
+      return { x: (L.wide ? L.cx + 97 : 7) + dx, y: (L.wide ? L.boardY + 30 : L.playerY + 17) + dy - (i % 6) * 2 };
     };
     const chest = (seat) => (seat === 0 ? purse() : { x: seatX(seat) - 5, y: scene.L.horizon - 12 });
     const park = () => ({ x: scene.L.handX + CARD_W + (scene.L.wide ? 40 : 24), y: scene.L.playerY + 24 });
@@ -68,7 +71,7 @@ globalThis.BJ = globalThis.BJ || {};
       const pot = phase === 'done' ? (paid ? 0 : table.finalPot) : table.pot;
       $('pPot').hidden = !pot;
       $('pPot').textContent = `Topf ${pot}`;
-      if (L.wide) place($('pPot'), L.cx + 92, L.boardY + 16);
+      if (L.wide) place($('pPot'), L.cx + 94, L.boardY + 3);
       else place($('pPot'), 4, min(L.playerY + 27, L.H - L.foot - 12));
       for (const seat of RIVALS) {
         const p = players[seat];
@@ -93,7 +96,7 @@ globalThis.BJ = globalThis.BJ || {};
       const name = own ? bestHand(known.map((c) => c.data)).name : '';
       $('pHand').hidden = !own || (known.length === 2 && name !== 'Paar');
       $('pHand').textContent = name;
-      if (L.wide) place($('pHand'), L.handX - 66, L.playerY + 5);
+      if (L.wide) place($('pHand'), L.handX - 38, L.playerY + 5);
       else place($('pHand'), L.handX, L.playerY - 16);
       showControls();
     }
@@ -177,7 +180,7 @@ globalThis.BJ = globalThis.BJ || {};
       folded = false;
       notes = {};
       live('pMessage', '');
-      $('pMessage').hidden = $('pAfter').hidden = $('menu').hidden = true;
+      $('pMessage').hidden = $('pAfter').hidden = true;
       if (cards.length) {
         sound.card();
         await Promise.all(cards.map((c) => tween(c, { x: -60 }, 260)));
@@ -364,7 +367,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (!you) { await wait(1200); broke(oldBest); }
       else if (lastOne) { await wait(1000); cleared(you, at); }
       else {
-        $('pAfter').hidden = $('menu').hidden = false;
+        $('pAfter').hidden = false;
         $('pNext').focus({ preventScroll: true });
       }
       game.setBusy(false);
@@ -390,6 +393,17 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     function open() {
+      if (paused) {
+        // Weiter mit der Runde, die beim Gang ins Menü offen blieb
+        table = paused;
+        paused = null;
+        Object.assign(scene, { cards, coins, deckCount: 0 });
+        $('pMessage').hidden = $('pAfter').hidden = true;
+        Object.assign(scene.hand, { pose: 'rest', card: null });
+        refresh(true);
+        game.setBusy(false);
+        return;
+      }
       table = new Poker(save);
       cards = [];
       notes = {};
@@ -407,8 +421,11 @@ globalThis.BJ = globalThis.BJ || {};
     // Gibt zurück, ob der Tisch offen war.
     function close() {
       if (!table) return false;
+      if (mine) {
+        paused = table;
+        coins = scene.coins;
+      } else cards = [];
       table = null;
-      cards = [];
       Object.assign(scene, { cards: [], coins: [], guests: null, deckCount: 52 });
       return true;
     }
@@ -426,22 +443,24 @@ globalThis.BJ = globalThis.BJ || {};
       };
     }
 
+    // Nach Stilwechsel oder neuer Fenstergröße
+    function refresh(moved) {
+      if (!table) return;
+      if (moved) {
+        for (const c of cards) Object.assign(c, spot(c.seat, c.i));
+        scene.coins.forEach((c, i) => Object.assign(c, potSpot(i)));
+        Object.assign(scene.hand, park());
+        seatGuests();
+      }
+      show();
+    }
+
     return {
       open,
       close,
       get best() { return save.best > POKER_START ? save.best : 0; },
       get active() { return !!table; },
-      // Nach Stilwechsel oder neuer Fenstergröße
-      refresh(moved) {
-        if (!table) return;
-        if (moved) {
-          for (const c of cards) Object.assign(c, spot(c.seat, c.i));
-          scene.coins.forEach((c, i) => Object.assign(c, potSpot(i)));
-          Object.assign(scene.hand, park());
-          seatGuests();
-        }
-        show();
-      },
+      refresh,
     };
   }
 
