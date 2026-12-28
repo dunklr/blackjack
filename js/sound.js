@@ -1,0 +1,59 @@
+// Alle Klänge entstehen im Browser, es gibt keine Audiodateien.
+globalThis.BJ = globalThis.BJ || {};
+{
+  let ac = null;
+  const sound = { muted: false };
+
+  function start() {
+    if (sound.muted) return null;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      return ac;
+    } catch { return null; }
+  }
+  function tone(freq, at, len, type = 'square', vol = 0.05, to = freq) {
+    if (!start()) return;
+    const t = ac.currentTime + at;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(ac.destination);
+    o.start(t);
+    o.stop(t + len);
+  }
+  function noise(at, len, freq, vol) {
+    if (!start()) return;
+    const n = Math.floor(ac.sampleRate * len);
+    const buf = ac.createBuffer(1, n, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+    const s = ac.createBufferSource();
+    const f = ac.createBiquadFilter();
+    const g = ac.createGain();
+    s.buffer = buf;
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    g.gain.value = vol;
+    s.connect(f).connect(g).connect(ac.destination);
+    s.start(ac.currentTime + at);
+  }
+  const tune = (notes, type, vol) => notes.forEach(([f, at, len]) => tone(f, at, len, type, vol));
+
+  Object.assign(sound, {
+    card: () => noise(0, 0.07, 2600, 0.35),
+    flip: () => noise(0, 0.05, 4200, 0.3),
+    tap: () => { noise(0, 0.05, 700, 0.5); tone(1900, 0, 0.05, 'triangle', 0.03); },
+    slam: () => { noise(0, 0.22, 160, 1.4); tone(110, 0, 0.25, 'triangle', 0.25, 45); tone(1400, 0, 0.12, 'square', 0.015); },
+    win: () => tune([[392, 0, 0.14], [523, 0.12, 0.14], [659, 0.24, 0.3]], 'square', 0.045),
+    blackjack: () => tune([[392, 0, 0.12], [523, 0.1, 0.12], [659, 0.2, 0.12], [784, 0.3, 0.12], [1047, 0.4, 0.4]], 'square', 0.045),
+    lose: () => tune([[311, 0, 0.18], [277, 0.16, 0.18], [208, 0.32, 0.4]], 'sawtooth', 0.035),
+    push: () => tune([[330, 0, 0.12], [330, 0.16, 0.2]], 'triangle', 0.08),
+    victory: () => tune([[392, 0, 0.16], [392, 0.18, 0.08], [392, 0.27, 0.08], [523, 0.36, 0.3], [659, 0.68, 0.16], [784, 0.86, 0.6]], 'square', 0.05),
+  });
+  BJ.sound = sound;
+}

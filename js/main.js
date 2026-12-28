@@ -1,0 +1,476 @@
+// Ablauf: verbindet Regeln, Bühne, Klang und Bedienung.
+{
+  const { Duel, RIVALS, PLAYER_HEARTS, handValue, Scene, slot, Pix, sound, CARD_W, CARD_H } = BJ;
+  const $ = (id) => document.getElementById(id);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const LINES = {
+    wirt: {
+      start: ['Setz dich. Um Geld spiel ich nicht mehr.', 'Hände auf den Tisch, Blechmann!'],
+      win: ['Ha! Das Haus gewinnt.', 'Noch einen Krug auf den Schreck?', 'Mit Handschuhen spielt sichs schlecht, was?'],
+      lose: ['Beim Barte meiner Frau!', 'Das kostet mich Nerven.', 'Hast du Karten im Ärmel?'],
+      push: ['Unentschieden. Wie langweilig.'],
+    },
+    moench: {
+      start: ['Der Herr lenkt meine Karten.', 'Ich spiele nur zur inneren Einkehr.'],
+      win: ['Demut, mein Sohn.', 'Mein Gebet wurde erhört.', 'Hochmut kommt vor dem Fall.'],
+      lose: ['Verflixt! Äh … gesegnet seist du.', 'Eine Prüfung, gewiss.', 'Das beichte ich lieber nicht.'],
+      push: ['Geteiltes Leid, geteilte Freude.'],
+    },
+    ritter: {
+      start: ['Dein Banner fällt heute.', 'Zieh. Die Karten, meine ich.'],
+      win: ['Schwach.', 'Dein Harnisch klappert vor Angst.', 'Das war erst der Anfang.'],
+      lose: ['Nur ein Kratzer.', 'Das wirst du bereuen!', 'Grrr.'],
+      push: ['Ein ebenbürtiger Hieb.'],
+    },
+    tod: {
+      start: ['Ich habe Zeit. Du auch?', 'Alle spielen einmal gegen mich.'],
+      win: ['Der Sand rinnt.', 'Du bist blass geworden.', 'Tick. Tack.'],
+      lose: ['Wie … lebendig von dir.', 'Aufgeschoben ist nicht aufgehoben.', 'Das ist mir lange nicht passiert.'],
+      push: ['Weder hier noch drüben.'],
+    },
+  };
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+  // Spielstand
+  const KEY = 'siebzehn-und-vier';
+  const fresh = () => ({ rival: 0, rounds: 0, defeats: 0, muted: false });
+  let save = fresh();
+  try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
+  if (!RIVALS[save.rival]) save.rival = 0;
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
+  sound.muted = save.muted;
+
+  const scene = new Scene($('stage'));
+  let duel = null;
+  let busy = false;
+  let sprites = { player: [], dealer: [] };
+
+  // --- Bewegung ---
+  const tweens = new Set();
+  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+  function tween(obj, to, ms) {
+    return new Promise((done) => {
+      const from = Object.fromEntries(Object.keys(to).map((k) => [k, obj[k]]));
+      tweens.add({ obj, from, to, t0: performance.now(), ms: calm ? 1 : ms, done });
+    });
+  }
+  const wait = (ms) => tween({ x: 0 }, { x: 1 }, ms);
+  function step(now) {
+    for (const tw of tweens) {
+      const t = Math.max(0, Math.min(1, (now - tw.t0) / tw.ms));
+      for (const k in tw.to) tw.obj[k] = tw.from[k] + (tw.to[k] - tw.from[k]) * ease(t);
+      if (t === 1) { tweens.delete(tw); tw.done(); }
+    }
+    // Gehaltene Karten folgen der Hand
+    const { hand, rivalHand } = scene;
+    if (hand.card) { hand.card.x = hand.x - CARD_W + 6; hand.card.y = hand.y - CARD_H + 16; }
+    if (rivalHand.card) { rivalHand.card.x = rivalHand.x - CARD_W / 2; rivalHand.card.y = rivalHand.y - 10; }
+  }
+  let lastDraw = 0;
+  let drumAt = 6000;
+  function frame(now) {
+    step(now);
+    if (now - lastDraw > 15) {
+      // Beim Warten trommelt die Ritterhand gelegentlich mit dem Zeigefinger.
+      const { hand } = scene;
+      if (!busy && !calm && (hand.pose === 'rest' || hand.pose === 'drum')) {
+        if (now > drumAt + 900) { drumAt = now + 4000 + Math.random() * 5000; hand.pose = 'rest'; }
+        else hand.pose = now > drumAt && Math.floor((now - drumAt) / 110) % 2 === 0 ? 'drum' : 'rest';
+      }
+      scene.render(now);
+      lastDraw = now;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  const grip = (s) => ({ x: s.x + CARD_W - 6, y: s.y + CARD_H - 16 });
+  const handHome = (ms = 260) => { scene.hand.pose = 'rest'; return tween(scene.hand, scene.restSpot(sprites.player.length || 2), ms); };
+
+  async function flip(card) {
+    await tween(card, { flip: 0.05 }, 80);
+    card.faceUp = !card.faceUp;
+    sound.flip();
+    await tween(card, { flip: 1 }, 80);
+  }
+
+  function spawn(who, data) {
+    const L = scene.L;
+    const c = { key: data.suit + data.rank, x: L.deckX, y: L.deckY - 3, faceUp: false, flip: 1 };
+    scene.cards.push(c);
+    sprites[who].push(c);
+    scene.deckCount = Math.max(1, scene.deckCount - 1);
+    return c;
+  }
+  function regroup(who, count) {
+    return Promise.all(sprites[who].slice(0, count - 1).map((c, i) => tween(c, slot(scene.L, who, i, count), 180)));
+  }
+
+  // Die Ritterhand holt eine Karte vom Stapel, legt sie ab und deckt sie auf.
+  async function knightDraws(data) {
+    const { hand, L } = scene;
+    const count = sprites.player.length + 1;
+    hand.pose = 'flat';
+    await tween(hand, grip({ x: L.deckX, y: L.deckY - 3 }), 210);
+    hand.pose = 'pinch';
+    const c = spawn('player', data);
+    hand.card = c;
+    sound.card();
+    regroup('player', count);
+    const target = slot(scene.L, 'player', count - 1, count);
+    await tween(hand, grip(target), 260);
+    hand.card = null;
+    Object.assign(c, target);
+    sound.tap();
+    hand.pose = 'flat';
+    tween(hand, { x: hand.x + 12, y: hand.y + 5 }, 120);
+    await flip(c);
+    showTotals();
+  }
+
+  // Der Gegner zieht: Karte gleitet vom Stapel, seine Hand legt sie hin.
+  async function rivalDraws(data, faceUp) {
+    const { rivalHand: rh, L } = scene;
+    const count = sprites.dealer.length + 1;
+    const c = spawn('dealer', data);
+    sound.card();
+    regroup('dealer', count);
+    const t = slot(L, 'dealer', count - 1, count);
+    Object.assign(rh, { x: t.x + CARD_W / 2 + 8, y: L.horizon - 34, visible: true, pose: 'pinch' });
+    await Promise.all([tween(c, t, 230), tween(rh, { x: t.x + CARD_W / 2, y: t.y + 12 }, 230)]);
+    sound.tap();
+    if (faceUp) await flip(c);
+    await tween(rh, { y: L.horizon - 34 }, 130);
+    rh.visible = false;
+    showTotals();
+  }
+
+  async function sweep() {
+    if (!scene.cards.length) return;
+    const { hand, L } = scene;
+    hand.pose = 'flat';
+    sound.card();
+    await Promise.all([
+      ...scene.cards.map((c) => tween(c, { x: -60, y: c.y + 6 }, 300)),
+      tween(hand, { x: L.cx - 40 }, 300),
+    ]);
+    scene.cards = [];
+    sprites = { player: [], dealer: [] };
+  }
+
+  // --- Anzeige ---
+  function iconUrl(rows, pal) {
+    const p = new Pix(rows[0].length, rows.length);
+    p.bitmap(0, 0, rows, pal);
+    return `url(${p.canvas().toDataURL()})`;
+  }
+  const HEART = ['.kk...kk.', 'khrk.krrk', 'khrrkrrrk', 'krrrrrrdk', '.krrrrdk.', '..krrdk..', '...kdk...', '....k....'];
+  const root = document.documentElement.style;
+  root.setProperty('--heart', iconUrl(HEART, { k: '#1a0a12', r: '#d8403c', h: '#ffc9a8', d: '#8a1c2c' }));
+  root.setProperty('--heart-empty', iconUrl(HEART, { k: '#1a0a12', r: '#3b2a35', h: '#4c3844', d: '#2c1e28' }));
+
+  function hearts(el, have, max, label) {
+    const before = Number(el.dataset.have ?? have);
+    el.dataset.have = have;
+    el.setAttribute('aria-label', `${label}: ${have} von ${max} Herzen`);
+    el.replaceChildren(...Array.from({ length: max }, (_, i) => {
+      const h = document.createElement('i');
+      h.className = i < have ? 'heart' : i < before ? 'heart empty lost' : 'heart empty';
+      return h;
+    }));
+  }
+  function showHearts() {
+    hearts($('playerHearts'), duel.playerHearts, PLAYER_HEARTS, 'Du');
+    hearts($('rivalHearts'), duel.rivalHearts, duel.rival.hearts, duel.rival.name);
+  }
+
+  function place(el, x, y) { el.style.left = `${x * scene.L.u}px`; el.style.top = `${y * scene.L.u}px`; }
+  function showTotals() {
+    const L = scene.L;
+    for (const [who, id] of [['player', 'playerTotal'], ['dealer', 'rivalTotal']]) {
+      const list = sprites[who];
+      const open = duel ? duel[who].filter((_, i) => list[i] && list[i].faceUp) : [];
+      const el = $(id);
+      el.hidden = !open.length;
+      if (!open.length) continue;
+      const v = handValue(open);
+      const hidden = open.length < list.length;
+      el.textContent = hidden ? `${v.total}+?` : v.soft && v.total < 21 ? `${v.total - 10}/${v.total}` : v.total;
+      el.classList.toggle('bust', v.total > 21);
+      const s = slot(L, who, 0, list.length);
+      place(el, s.x - 4, s.y + CARD_H / 2);
+    }
+  }
+
+  let sayTimer = 0;
+  function say(kind) {
+    const text = pick(LINES[duel.rival.id][kind]);
+    const el = $('speech');
+    el.textContent = text;
+    el.hidden = false;
+    scene.talkUntil = performance.now() + Math.min(1800, text.length * 45);
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => { el.hidden = true; }, 3600);
+  }
+  function hush() { clearTimeout(sayTimer); $('speech').hidden = true; }
+
+  function controls(mode, message = '') {
+    $('moves').hidden = mode !== 'player';
+    $('next').hidden = mode !== 'next';
+    $('double').disabled = !(duel && duel.canDouble);
+    $('message').textContent = message;
+    $('message').hidden = !message;
+    if (mode === 'next') $('next').focus({ preventScroll: true });
+  }
+
+  function resultText(r) {
+    const p = handValue(duel.player).total;
+    const d = handValue(duel.dealer).total;
+    const name = duel.rival.short;
+    const h = r.damage === 1 ? '1 Herz' : `${r.damage} Herzen`;
+    if (r.reason === 'both-blackjack') return 'Beide Blackjack. Niemand verliert ein Herz.';
+    if (r.reason === 'push') return `Gleichstand, ${p} zu ${d}. Niemand verliert ein Herz.`;
+    if (r.winner === 'player') {
+      const why = r.reason === 'blackjack' ? 'Blackjack!' : r.reason === 'bust' ? `${name} hat sich mit ${d} überkauft.` : `${p} schlägt ${d}.`;
+      return `${why} ${name} verliert ${h}.`;
+    }
+    const why = r.reason === 'blackjack' ? `${name} hat Blackjack.` : r.reason === 'bust' ? `Mit ${p} überkauft.` : `${d} schlägt ${p}.`;
+    return `${why} Du verlierst ${h}.`;
+  }
+
+  function sheet({ title, text, primary, onPrimary, secondary, onSecondary }) {
+    $('sheetTitle').textContent = title;
+    $('sheetText').textContent = text;
+    $('sheetPrimary').textContent = primary;
+    $('sheetSecondary').hidden = !secondary;
+    $('sheetSecondary').textContent = secondary || '';
+    $('sheetPrimary').onclick = () => { $('sheet').hidden = true; onPrimary(); };
+    $('sheetSecondary').onclick = () => { $('sheet').hidden = true; onSecondary && onSecondary(); };
+    $('sheet').hidden = false;
+    $('sheetPrimary').focus({ preventScroll: true });
+  }
+
+  // --- Spielablauf ---
+  async function startDuel() {
+    busy = true;
+    document.body.dataset.view = 'game';
+    duel = new Duel(save.rival);
+    scene.showRival = true;
+    scene.setRival(duel.rival.id);
+    scene.deckCount = 52;
+    $('rivalName').textContent = duel.rival.name;
+    delete $('playerHearts').dataset.have;
+    delete $('rivalHearts').dataset.have;
+    showHearts();
+    controls('none');
+    showTotals();
+    await sweep();
+    showTotals();
+    await handHome();
+    say('start');
+    await wait(900);
+    await playRound();
+  }
+
+  async function playRound() {
+    busy = true;
+    controls('none');
+    if (duel.phase === 'settled') hush();
+    $('playerTotal').hidden = $('rivalTotal').hidden = true;
+    await sweep();
+    if (duel.deal()) scene.deckCount = 52;
+    save.rounds++;
+    store();
+    await knightDraws(duel.player[0]);
+    await rivalDraws(duel.dealer[0], true);
+    await knightDraws(duel.player[1]);
+    await rivalDraws(duel.dealer[1], false);
+    await handHome();
+    await proceed();
+  }
+
+  async function proceed() {
+    if (duel.phase === 'player') {
+      controls('player');
+      busy = false;
+      return;
+    }
+    controls('none');
+    const hole = sprites.dealer[1];
+    if (!hole.faceUp) { await wait(250); await flip(hole); showTotals(); await wait(300); }
+    while (duel.phase === 'dealer') {
+      const card = duel.dealerStep();
+      if (card) { await rivalDraws(card, true); await wait(250); }
+    }
+    await finishRound();
+  }
+
+  async function finishRound() {
+    const r = duel.result;
+    const { hand } = scene;
+    controls('none', resultText(r));
+    showHearts();
+    if (r.winner === 'player') {
+      sound[r.reason === 'blackjack' ? 'blackjack' : 'win']();
+      say('lose');
+      scene.rivalHit = performance.now() + (calm ? 0 : 520);
+      hand.pose = 'fist';
+      for (let i = 0; i < 2; i++) { await tween(hand, { y: hand.y - 10 }, 110); await tween(hand, { y: hand.y + 10 }, 110); }
+      await wait(250);
+    } else if (r.winner === 'rival') {
+      sound.lose();
+      say('win');
+      await quake(2, 260);
+      hand.pose = 'flat';
+      await tween(hand, { y: hand.y + 14 }, 260);
+    } else {
+      sound.push();
+      say('push');
+    }
+    await handHome();
+    if (!duel.over) {
+      controls('next', resultText(r));
+      busy = false;
+      return;
+    }
+    await wait(1300);
+    hush();
+    endDuel();
+    busy = false;
+  }
+
+  function endDuel() {
+    controls('none');
+    if (duel.rivalHearts > 0) {
+      save.defeats++;
+      store();
+      sheet({
+        title: 'Geschlagen',
+        text: `${duel.rival.name} hat dir das letzte Herz genommen. Die Revanche beginnt mit vollen Herzen.`,
+        primary: 'Revanche', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
+      });
+      return;
+    }
+    sound.victory();
+    if (save.rival < RIVALS.length - 1) {
+      save.rival++;
+      store();
+      sheet({
+        title: 'Sieg!',
+        text: `${duel.rival.name} räumt den Platz. Als Nächstes setzt sich ${RIVALS[save.rival].name} an den Tisch. Deine Herzen sind wieder voll.`,
+        primary: 'Weiterspielen', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
+      });
+      return;
+    }
+    const { rounds, defeats } = save;
+    save = { ...fresh(), muted: save.muted };
+    store();
+    sheet({
+      title: 'Dem Tod entwischt',
+      text: `Alle vier Gegner sind besiegt, in ${rounds} Runden und mit ${defeats === 1 ? 'einer Niederlage' : `${defeats} Niederlagen`}.`,
+      primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
+    });
+  }
+
+  async function quake(strength, ms) {
+    if (calm) return;
+    scene.shake = strength;
+    await wait(ms);
+    scene.shake = 0;
+  }
+
+  async function act(move) {
+    if (busy || !duel || duel.phase !== 'player') return;
+    if (move === 'double' && !duel.canDouble) return;
+    busy = true;
+    controls('none');
+    hush();
+    const { hand, L } = scene;
+    if (move === 'hit') {
+      await knightDraws(duel.hit());
+    } else if (move === 'stand') {
+      duel.stand();
+      // Flache Hand über die Karten: "Ich halte."
+      hand.pose = 'flat';
+      await tween(hand, { x: L.handX + 24, y: L.playerY + 16 }, 170);
+      await tween(hand, { x: L.handX - 22 }, 150);
+      await tween(hand, { x: L.handX + 30 }, 170);
+    } else {
+      const card = duel.double();
+      hand.pose = 'fist';
+      await tween(hand, { y: hand.y - 26 }, 200);
+      await tween(hand, { y: hand.y + 34 }, 70);
+      sound.slam();
+      await quake(3, 280);
+      await knightDraws(card);
+    }
+    await handHome();
+    await proceed();
+  }
+
+  function titleCards() {
+    sprites = { player: [], dealer: [] };
+    scene.cards = ['herzA', 'schellenK'].map((key, i) => ({ key, ...slot(scene.L, 'player', i, 2), faceUp: true, flip: 1 }));
+  }
+  function showTitle() {
+    duel = null;
+    busy = false;
+    document.body.dataset.view = 'title';
+    scene.showRival = false;
+    scene.setRival('wirt');
+    hush();
+    controls('none');
+    showTotals();
+    titleCards();
+    Object.assign(scene.hand, scene.restSpot(2), { pose: 'rest', card: null });
+    const running = save.rival > 0;
+    $('play').textContent = running ? `Weiter gegen ${RIVALS[save.rival].short}` : 'An den Tisch';
+    $('restart').hidden = !running;
+    $('play').focus({ preventScroll: true });
+  }
+
+  // --- Bedienung ---
+  $('play').onclick = startDuel;
+  $('restart').onclick = () => { save = { ...fresh(), muted: save.muted }; store(); startDuel(); };
+  $('hit').onclick = () => act('hit');
+  $('stand').onclick = () => act('stand');
+  $('double').onclick = () => act('double');
+  $('next').onclick = () => { if (!busy) playRound(); };
+  const rules = $('rules');
+  for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => rules.showModal();
+  function showMute() {
+    $('mute').textContent = save.muted ? 'Ton an' : 'Ton aus';
+  }
+  $('mute').onclick = () => { save.muted = !save.muted; sound.muted = save.muted; store(); showMute(); if (!save.muted) sound.tap(); };
+  showMute();
+  // Fokusrahmen nur zeigen, wenn jemand mit der Tastatur spielt.
+  addEventListener('pointerdown', () => document.body.classList.remove('keys'));
+  addEventListener('keydown', (e) => {
+    document.body.classList.add('keys');
+    if (rules.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const move = { k: 'hit', h: 'stand', d: 'double' }[e.key.toLowerCase()];
+    if (move) act(move);
+  });
+
+  function resize() {
+    const old = scene.L;
+    scene.resize(innerWidth, innerHeight, devicePixelRatio || 1);
+    root.setProperty('--u', `${scene.L.u}px`);
+    const L = scene.L;
+    root.setProperty('--horizon', L.horizon);
+    root.setProperty('--player-y', L.playerY);
+    document.body.classList.toggle('narrow', !L.wide);
+    if (old && !duel) titleCards();
+    for (const who of ['player', 'dealer']) {
+      sprites[who].forEach((c, i) => Object.assign(c, slot(L, who, i, sprites[who].length)));
+    }
+    if (!busy) Object.assign(scene.hand, scene.restSpot(sprites.player.length || 2));
+    if (duel) showTotals();
+  }
+  let resizeTimer = 0;
+  addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });
+
+  resize();
+  showTitle();
+  requestAnimationFrame(frame);
+}
