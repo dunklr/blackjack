@@ -220,6 +220,25 @@
     <form method="dialog"><button class="btn gold">Verstanden</button></form>
   </dialog>
 
+  <div id="oops" role="alert" hidden>
+    <h2>Das Spiel startet nicht</h2>
+    <p id="oopsText"></p>
+    <button class="btn gold" onclick="location.reload()">Neu laden</button>
+  </div>
+  <script>
+    // Scheitert der Start, steht hier der Grund. Muss vor allen anderen Skripten laufen.
+    addEventListener('error', (e) => {
+      const box = document.getElementById('oops');
+      if ((window.BJ && BJ.started) || !box.hidden) return;
+      const name = (url) => (url || '').split('/').slice(-2).join('/');
+      const lost = e.target.tagName === 'SCRIPT';
+      if (!lost && !e.message) return;
+      document.getElementById('oopsText').textContent = lost
+        ? `Die Datei ${name(e.target.src)} wurde nicht geladen. Vielleicht sperrt sie ein Werbeblocker oder eine andere Erweiterung im Browser. Schalte sie für diese Seite aus und lade neu.`
+        : `${e.message} (${name(e.filename)}, Zeile ${e.lineno})`;
+      box.hidden = false;
+    }, true);
+  </script>
   <script src="js/engine.js"></script>
   <script src="js/roulette.js"></script>
   <script src="js/poker.js"></script>

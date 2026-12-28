@@ -749,7 +749,8 @@
 
   function resize() {
     const old = scene.L;
-    scene.resize(innerWidth, innerHeight, devicePixelRatio || 1, $('clearTop').offsetHeight);
+    // In einem noch verdeckten Fenster ist die Größe anfangs 0, die echte kommt mit resize nach.
+    scene.resize(Math.max(innerWidth, 240), Math.max(innerHeight, 240), devicePixelRatio || 1, $('clearTop').offsetHeight);
     root.setProperty('--u', `${scene.L.u}px`);
     const L = scene.L;
     root.setProperty('--horizon', L.horizon);
@@ -783,4 +784,5 @@
   applyStyle(style);
   showTitle();
   requestAnimationFrame(frame);
+  BJ.started = true; // Ab hier meldet index.html keine Startfehler mehr
 }
