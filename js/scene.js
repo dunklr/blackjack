@@ -3,7 +3,8 @@ globalThis.BJ = globalThis.BJ || {};
 {
   const { CARD_W, CARD_H } = BJ;
 
-  function layout(vw, vh, dpr) {
+  // clear: Streifen am oberen Rand in CSS-Pixeln, der frei bleiben muss (Statusleiste, siehe --clear-top)
+  function layout(vw, vh, dpr, clear) {
     const dw = vw * dpr;
     const dh = vh * dpr;
     const scale = Math.max(1, Math.floor(dw >= dh ? Math.min(dw / 280, dh / 216) : Math.min(dw / 180, dh / 300)));
@@ -11,7 +12,9 @@ globalThis.BJ = globalThis.BJ || {};
     const H = Math.ceil(dh / scale);
     const cx = Math.floor(W / 2);
     const wide = W >= 280;
-    const horizon = Math.max(84, Math.min(170, Math.round(H * 0.39)));
+    let horizon = Math.max(84, Math.min(170, Math.round(H * 0.39)));
+    // Hochformat: Zwischen Herzleiste und Gegner muss die Sprechblase passen, der Tisch behält mindestens 185.
+    if (!wide) horizon = Math.max(horizon, Math.min(Math.max(5, Math.ceil((clear * dpr) / scale)) + 149, H - 185));
     const slack = Math.max(0, H - horizon - 132);
     const dealerY = horizon + 5 + Math.min(14, Math.round(slack * 0.12));
     const playerY = dealerY + CARD_H + 5 + Math.min(46, Math.round(slack * 0.3));
@@ -89,8 +92,8 @@ globalThis.BJ = globalThis.BJ || {};
       this.talkUntil = 0;
     }
 
-    resize(vw, vh, dpr) {
-      const L = layout(vw, vh, dpr);
+    resize(vw, vh, dpr, clear = 0) {
+      const L = layout(vw, vh, dpr, clear);
       this.L = L;
       this.canvas.width = L.W;
       this.canvas.height = L.H;

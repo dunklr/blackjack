@@ -179,7 +179,11 @@
 
   // --- Gold: Münzen wandern zwischen Beutel (oben links), Tisch und Gegner ---
   const coinsFor = (gold) => (gold > 0 ? Math.min(MAX_COINS, Math.max(2, Math.ceil(gold / 5))) : 0);
-  const purse = () => ({ x: 22, y: 4 });
+  // Der Beutel ist das Münzsymbol oben links. Seine Höhe hängt vom Gerät ab.
+  const purse = () => {
+    const box = document.querySelector('.coin').getBoundingClientRect();
+    return { x: Math.round(box.left / scene.L.u), y: Math.round(box.top / scene.L.u) };
+  };
   const rivalChest = () => ({ x: scene.L.cx - 5, y: scene.L.horizon - 14 });
   async function slide(coin, to, delay) {
     await wait(delay);
@@ -632,7 +636,7 @@
     if (duel && !$('bets').hidden) showBets(); // Fokus zurück, damit Enter die Runde startet
   };
   const rules = $('rules');
-  for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => rules.showModal();
+  for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => { rules.showModal(); rules.scrollTop = 0; };
   function showMute() {
     $('mute').textContent = save.muted ? 'Ton an' : 'Ton aus';
   }
@@ -651,7 +655,7 @@
 
   function resize() {
     const old = scene.L;
-    scene.resize(innerWidth, innerHeight, devicePixelRatio || 1);
+    scene.resize(innerWidth, innerHeight, devicePixelRatio || 1, $('clearTop').offsetHeight);
     root.setProperty('--u', `${scene.L.u}px`);
     const L = scene.L;
     root.setProperty('--horizon', L.horizon);
@@ -666,7 +670,17 @@
     if (duel) { showTotals(); showGold(); }
   }
   let resizeTimer = 0;
-  listen('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });
+  const resizeSoon = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); };
+  listen('resize', resizeSoon);
+  // Der Abstand zur Statusleiste kann erst nach dem Laden feststehen.
+  let clearTop = $('clearTop').offsetHeight;
+  const clearWatch = new ResizeObserver(() => {
+    if ($('clearTop').offsetHeight === clearTop) return;
+    clearTop = $('clearTop').offsetHeight;
+    resizeSoon();
+  });
+  clearWatch.observe($('clearTop'));
+  life.signal.addEventListener('abort', () => clearWatch.disconnect());
 
   resize();
   applyStyle(style);
