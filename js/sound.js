@@ -3,6 +3,9 @@ globalThis.BJ = globalThis.BJ || {};
 {
   if (BJ.sound) BJ.sound.close(); // Das Skript läuft ein zweites Mal, siehe restart in main.js
   let ac = null;
+  let out = null; // alles läuft hier durch, damit der Ton-Knopf ohne Knacks aus- und einblendet
+  let effects = null; // Geräusche, getrennt von der Musik
+  let resting = 0;
   let on = true; // der Ton-Knopf. muted schaltet nur die Geräusche stumm, etwa beim Vorspulen ins Menü.
   const life = new AbortController();
   const sound = { muted: false, tunes: {} }; // tunes: eigene Melodien des Stils
@@ -12,10 +15,28 @@ globalThis.BJ = globalThis.BJ || {};
   function session() {
     try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch { /* älteres Gerät */ }
   }
+  // Was noch nachklingt, soll nach dem Einschalten nicht weitertönen.
+  function freshEffects() {
+    if (effects) effects.disconnect();
+    effects = ac.createGain();
+    effects.connect(out);
+  }
+  function glide(to, seconds) {
+    const t = ac.currentTime;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setValueAtTime(out.gain.value, t);
+    out.gain.linearRampToValueAtTime(to, t + seconds);
+  }
   function wake() {
     if (!on || document.hidden) return null;
     try {
-      if (!ac) { session(); ac = new (window.AudioContext || window.webkitAudioContext)(); }
+      if (!ac) {
+        session();
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        out = ac.createGain();
+        out.connect(ac.destination);
+        freshEffects();
+      }
       if (ac.state !== 'running') ac.resume().catch(() => {}); // auch „interrupted“ nach einem Anruf
       music();
       return ac;
@@ -64,7 +85,7 @@ globalThis.BJ = globalThis.BJ || {};
     const gain = ac.createGain();
     source.buffer = buffer;
     source.loop = true;
-    source.connect(gain).connect(ac.destination);
+    source.connect(gain).connect(out);
     gain.gain.setValueAtTime(0, ac.currentTime);
     gain.gain.linearRampToValueAtTime(LEVEL, ac.currentTime + 1.5);
     source.start();
@@ -74,7 +95,24 @@ globalThis.BJ = globalThis.BJ || {};
 
   const rest = () => { if (ac && ac.state === 'running') ac.suspend().catch(() => {}); };
   const start = () => (sound.muted ? null : wake());
-  sound.power = (value) => { on = value; session(); if (!on) rest(); else if (ac) wake(); };
+  // Der Ton-Knopf. Erst ausblenden, dann anhalten: Hält man mitten im Klang an, piepst es.
+  sound.power = (value) => {
+    on = value;
+    clearTimeout(resting);
+    if (!ac) { session(); return; }
+    if (on) {
+      session();
+      wake();
+      glide(1, 0.4);
+      return;
+    }
+    glide(0, 0.04);
+    resting = setTimeout(async () => {
+      freshEffects();
+      await ac.suspend().catch(() => {});
+      if (!on) session();
+    }, 160);
+  };
   sound.close = () => { life.abort(); if (ac) ac.close().catch(() => {}); ac = null; };
   // Der Browser gibt den Ton erst nach einem Tipp frei. Im Hintergrund ist Ruhe.
   for (const type of ['touchend', 'click', 'keydown']) document.addEventListener(type, wake, { capture: true, passive: true, signal: life.signal });
@@ -90,7 +128,7 @@ globalThis.BJ = globalThis.BJ || {};
     o.frequency.exponentialRampToValueAtTime(to, t + len);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g).connect(ac.destination);
+    o.connect(g).connect(effects);
     o.start(t);
     o.stop(t + len);
   }
@@ -107,7 +145,7 @@ globalThis.BJ = globalThis.BJ || {};
     f.type = 'bandpass';
     f.frequency.value = freq;
     g.gain.value = vol;
-    s.connect(f).connect(g).connect(ac.destination);
+    s.connect(f).connect(g).connect(effects);
     s.start(ac.currentTime + at);
   }
   const tune = (notes, type, vol) => notes.forEach(([f, at, len]) => tone(f, at, len, type, vol));

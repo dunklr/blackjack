@@ -740,7 +740,7 @@
   function showMute() {
     for (const b of mutes) b.setAttribute('aria-pressed', !save.muted); // Lautsprecher, bei aus durchgestrichen
   }
-  for (const b of mutes) b.onclick = () => { save.muted = !save.muted; sound.muted = save.muted; sound.power(!save.muted); store(); showMute(); if (!save.muted) sound.tap(); };
+  for (const b of mutes) b.onclick = () => { save.muted = !save.muted; sound.muted = save.muted; sound.power(!save.muted); store(); showMute(); };
   showMute();
   // Fokusrahmen nur zeigen, wenn jemand mit der Tastatur spielt.
   listen('pointerdown', () => document.body.classList.remove('keys'));
