@@ -189,6 +189,10 @@ nav { position: fixed; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); dis
 [data-style='casino'] .red { background: #b3202f; } [data-style='casino'] .black { background: #14161f; } [data-style='casino'] .green { background: #1f7a4c; } [data-style='casino'] .plain { background: #0f4a30; }
 [data-style='casino'] .stake { background: #f4f2ec; color: #16161e; box-shadow: inset 0 0 0 2px #2c5fa8, 0 0 0 1px var(--ink); }
 
+/* Im Querformat stehen die Knöpfe links vom Kessel, sonst läge die Kugel manchmal darunter. 76 ist sein Radius. */
+body:not(.narrow) #rAfter { position: fixed; right: calc(50% + 80 * var(--u)); bottom: calc(6 * var(--u)); flex-direction: column; }
+body:not(.narrow) #rAfter .btn { padding-inline: calc(5 * var(--u)); }
+
 /* Poker */
 body:is([data-view='poker'], [data-view='schock']) #speech { left: calc(var(--at, 100) * var(--u)); right: auto; bottom: auto; top: max(calc(5 * var(--u)), var(--clear-top)); transform: translateX(-50%); width: max-content; max-width: calc(120 * var(--u)); text-align: center; }
 :is([data-view='poker'], [data-view='schock']) #speech::after { display: none; }

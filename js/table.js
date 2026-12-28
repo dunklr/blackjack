@@ -19,7 +19,7 @@ globalThis.BJ = globalThis.BJ || {};
     // --- Kasse ---
     let save = { gold: PURSE, best: PURSE, last: [], history: [] };
     try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
-    if (!Number.isInteger(save.gold) || save.gold < 1) save.gold = PURSE;
+    if (!Number.isInteger(save.gold) || save.gold < 1) Object.assign(save, { gold: PURSE, last: [], history: [] }); // Pleite: neue Partie
     if (!Number.isInteger(save.best) || save.best < PURSE) save.best = PURSE;
     if (!Array.isArray(save.last)) save.last = [];
     if (!Array.isArray(save.history)) save.history = [];
@@ -27,7 +27,7 @@ globalThis.BJ = globalThis.BJ || {};
     save.history = save.history.filter((n) => WHEEL.includes(n));
     function store() {
       // Was noch auf dem Feld liegt, gehört dir.
-      Object.assign(save, { gold: round.gold + round.staked, last: round.last });
+      if (round) Object.assign(save, { gold: round.gold + round.staked, last: round.last });
       try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ }
     }
 
@@ -269,7 +269,10 @@ globalThis.BJ = globalThis.BJ || {};
       hurry() { if (flight && phase === 'spin') flight.time = 0; },
       get running() { return save.gold !== PURSE || save.history.length > 0; },
       // Neue Partie, der Rekord bleibt
-      reset() { Object.assign(save, { gold: PURSE, last: [], history: [] }); },
+      reset() {
+        Object.assign(save, { gold: PURSE, last: [], history: [] });
+        store();
+      },
       get best() { return save.best > PURSE ? save.best : 0; },
       get active() { return !!round; },
       // Nach Stilwechsel oder neuer Fenstergröße
