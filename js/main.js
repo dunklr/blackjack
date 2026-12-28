@@ -1,6 +1,25 @@
 // Ablauf: verbindet Regeln, Bühne, Klang und Bedienung.
 {
   const { Duel, RIVALS, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, CARD_W, CARD_H } = BJ;
+  // Läuft das Skript ein zweites Mal, beendet es zuerst seinen Vorgänger.
+  if (BJ.stop) BJ.stop();
+  const life = new AbortController();
+  BJ.stop = () => life.abort();
+  const listen = (type, fn) => addEventListener(type, fn, { signal: life.signal });
+
+  // Manche Vorschauen tauschen bei einem Update den Seiteninhalt aus, ohne die Skripte neu zu starten.
+  // Dann hängt das laufende Spiel an einer Bühne, die niemand mehr sieht: alle Skripte frisch laden.
+  const swappedOut = () => !scene.canvas.isConnected || !document.documentElement.style.getPropertyValue('--u');
+  function restart() {
+    BJ.stop();
+    for (const old of document.querySelectorAll('script[src*="js/"]')) {
+      const script = document.createElement('script');
+      script.src = old.getAttribute('src');
+      script.async = false; // Reihenfolge einhalten
+      old.replaceWith(script);
+    }
+  }
+
   const $ = (id) => document.getElementById(id);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -73,6 +92,8 @@
   let lastDraw = 0;
   let drumAt = 6000;
   function frame(now) {
+    if (life.signal.aborted) return;
+    if (swappedOut()) { restart(); return; }
     step(now);
     if (now - lastDraw > 15) {
       // Beim Warten trommelt die Ritterhand gelegentlich mit dem Zeigefinger.
@@ -590,8 +611,8 @@
   $('mute').onclick = () => { save.muted = !save.muted; sound.muted = save.muted; store(); showMute(); if (!save.muted) sound.tap(); };
   showMute();
   // Fokusrahmen nur zeigen, wenn jemand mit der Tastatur spielt.
-  addEventListener('pointerdown', () => document.body.classList.remove('keys'));
-  addEventListener('keydown', (e) => {
+  listen('pointerdown', () => document.body.classList.remove('keys'));
+  listen('keydown', (e) => {
     document.body.classList.add('keys');
     if (rules.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const move = { k: 'hit', h: 'stand', d: 'double', t: 'split' }[e.key.toLowerCase()];
@@ -617,7 +638,7 @@
     if (duel) { showTotals(); showGold(); }
   }
   let resizeTimer = 0;
-  addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });
+  listen('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });
 
   resize();
   showTitle();
