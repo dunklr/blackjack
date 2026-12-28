@@ -381,7 +381,7 @@ globalThis.BJ = globalThis.BJ || {};
       const over = conclude(r);
       live('sMessage', () => resultText(r));
       $('sMessage').hidden = false;
-      places.forEach((p, seat) => p.dice.forEach((d) => { d.dim = order.includes(seat) && seat !== r.best && seat !== r.worst; }));
+      places.forEach((p, seat) => p.dice.forEach((d) => { d.dim = order.includes(seat) && seat !== r.best && seat !== r.worst && seat !== r.shit; }));
       if (r.worst === 0) { sound.lose(); talk(r.best || RIVALS.find((s) => order.includes(s)), 'win'); if (r.all) game.quake(3, 260); }
       else if (r.best === 0) { sound[r.all ? 'blackjack' : 'win'](); scene.hand.pose = 'fist'; }
       await wait(500);
@@ -399,11 +399,12 @@ globalThis.BJ = globalThis.BJ || {};
 
     const name = (seat) => (seat ? game.style().rivals[seat - 1].short : 'Du');
     function resultText(r) {
+      const before = r.shit === null ? '' : ` wie vorher ${r.shit ? name(r.shit) : 'du'}`; // „Mit ist Shit“ hat die Runde entschieden
       const verb = (seat, you, other) => `${name(seat)} ${seat ? other : you}`;
-      if (r.all) return `Schock aus! ${name(r.best)} ${r.best ? 'deckt' : 'deckst'} drei Einsen auf, ${r.worst ? name(r.worst) : 'du'} ${r.worst ? 'bekommt' : 'bekommst'} alle Deckel. ${halfText(r.loser, r.half)}`;
+      if (r.all) return `Schock aus! ${name(r.best)} ${r.best ? 'deckt' : 'deckst'} drei Einsen auf, ${r.worst ? name(r.worst) : 'du'} ${r.worst ? 'bekommt' : 'bekommst'} alle Deckel.${before && ` Mit ist Shit: gleicher Wurf${before}.`} ${halfText(r.loser, r.half)}`;
       const source = r.from === 'pile' ? 'vom Stapel' : r.from ? `von ${name(r.from)}` : 'von dir';
       const what = (seat) => r.rated[seat].name.replaceAll('-', '-\u2060'); // Würfe nicht am Bindestrich umbrechen
-      const line = `${verb(r.best, 'gewinnst', 'gewinnt')} mit ${what(r.best)}. ${verb(r.worst, 'hast', 'hat')} ${what(r.worst)} und ${r.worst ? 'bekommt' : 'bekommst'} ${lidsText(r.moved)} ${source}.`;
+      const line = `${before ? 'Mit ist Shit!' : `${verb(r.best, 'gewinnst', 'gewinnt')} mit ${what(r.best)}.`} ${verb(r.worst, 'hast', 'hat')} ${what(r.worst)}${before} und ${r.worst ? 'bekommt' : 'bekommst'} ${lidsText(r.moved)} ${source}.`;
       return r.loser === null ? line : `${line} ${halfText(r.loser, r.half)}`;
     }
     const halfText = (loser, half) => `${name(loser)} ${loser ? 'verliert' : 'verlierst'} ${half === 3 ? 'das Finale' : `die ${half}. Hälfte`}.`;

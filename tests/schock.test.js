@@ -24,9 +24,12 @@ test('Der Schlechteste bekommt die Deckel des besten Wurfs und beginnt', () => {
   assert.deepEqual([g.pile, g.lids, g.begin], [8, [0, 0, 5, 0, 0], 2]);
 });
 
-test('Gleicher Wurf: Der Spätere ist schlechter dran', () => {
+test('Mit ist Shit: Der Spätere ist schlechter dran', () => {
   const r = once(table({ begin: 3 }, [4, 2, 1], [1, 1, 3], [4, 2, 1], [6, 5, 1], [1, 1, 3]));
-  assert.deepEqual([r.best, r.worst], [4, 0]);
+  assert.deepEqual([r.best, r.worst, r.shit], [4, 0, 3]); // oben zählt der Frühere als Bester
+  assert.equal(once(table({}, [4, 2, 1], [1, 1, 3], [4, 3, 1], [6, 5, 1], [1, 1, 3])).shit, null);
+  const all = once(table({}, [4, 3, 1], [4, 3, 1], [4, 3, 1], [4, 3, 1], [4, 3, 1]));
+  assert.deepEqual([all.best, all.worst, all.shit], [0, 4, 0]);
 });
 
 test('Dunkel im Ersten: ein Wurf für jeden, doppelte Deckel', () => {

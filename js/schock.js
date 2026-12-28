@@ -113,7 +113,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (next === undefined) { this.phase = 'show'; this.turn = -1; } else this.turn = next;
     }
 
-    // Aufdecken und Deckel verteilen. Bei gleichem Wurf ist schlechter dran, wer später gewürfelt hat.
+    // Aufdecken und Deckel verteilen. „Mit ist Shit“: Bei gleichem Wurf zählt der frühere mehr.
     settle() {
       if (this.phase !== 'show') throw new Error('Noch nicht alle fertig');
       const { order, dark, lids } = this;
@@ -124,6 +124,8 @@ globalThis.BJ = globalThis.BJ || {};
         if (rated[s].value > rated[best].value) best = s;
         if (rated[s].value <= rated[worst].value) worst = s;
       }
+      // Wer denselben schlechtesten Wurf schon vorher hatte und deshalb davonkommt, sonst null
+      const shit = order.find((s) => s !== worst && rated[s].value === rated[worst].value) ?? null;
       const all = rated[best].value === 1000;
       const worth = rated[best].lids * (dark ? 2 : 1);
       const from = this.pile ? 'pile' : best;
@@ -149,7 +151,7 @@ globalThis.BJ = globalThis.BJ || {};
         // Zweimal derselbe oder das Finale verloren: Die Partie ist aus.
         if (this.lost.length === 3 || (this.lost.length === 2 && this.lost[0] === loser)) match = loser;
       }
-      this.result = { best, worst, rated, worth, moved, from, all, half, loser, match, field: loser === null ? this.field : [] };
+      this.result = { best, worst, shit, rated, worth, moved, from, all, half, loser, match, field: loser === null ? this.field : [] };
       this.phase = 'done';
       return this.result;
     }
