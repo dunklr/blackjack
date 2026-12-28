@@ -601,6 +601,7 @@
     save.style = style.id;
     store();
     sound.tunes = style.tunes || {};
+    sound.theme(style.id);
     scene.setStyle(style);
     document.body.dataset.style = style.id;
     root.setProperty('--coin', `url(${scene.kit.coins[0].toDataURL()})`);

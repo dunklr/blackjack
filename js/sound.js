@@ -17,9 +17,61 @@ globalThis.BJ = globalThis.BJ || {};
     try {
       if (!ac) { session(); ac = new (window.AudioContext || window.webkitAudioContext)(); }
       if (ac.state !== 'running') ac.resume().catch(() => {}); // auch „interrupted“ nach einem Anruf
+      music();
       return ac;
     } catch { return null; }
   }
+  // --- Hintergrundmusik, siehe music.js ---
+  const LEVEL = 0.4;
+  const reels = {}; // fertig gerechnete Stücke je Stil
+  let theme = '';
+  let playing = null; // { name, source, gain }
+  function compose(name) {
+    const local = () => new Promise((done) => setTimeout(() => done(BJ.studio()[name]()), 50));
+    return new Promise((done, fail) => {
+      const url = URL.createObjectURL(new Blob([`const s = (${BJ.studio})(); onmessage = (e) => { const { l, r } = s[e.data](); postMessage({ l, r }, [l.buffer, r.buffer]); };`], { type: 'text/javascript' }));
+      const worker = new Worker(url);
+      const end = () => { worker.terminate(); URL.revokeObjectURL(url); };
+      worker.onmessage = (e) => { end(); done(e.data); };
+      worker.onerror = (e) => { e.preventDefault(); end(); fail(e); };
+      worker.postMessage(name);
+    }).catch(local);
+  }
+  function tape({ l, r }) {
+    const buffer = ac.createBuffer(2, l.length, BJ.studio().RATE);
+    buffer.getChannelData(0).set(l);
+    buffer.getChannelData(1).set(r);
+    return buffer;
+  }
+  function fadeOut() {
+    if (!playing) return;
+    const { source, gain } = playing;
+    playing = null;
+    const t = ac.currentTime;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(gain.gain.value, t);
+    gain.gain.linearRampToValueAtTime(0, t + 0.7);
+    source.stop(t + 0.75);
+  }
+  async function music() {
+    if (!ac || !on || (playing && playing.name === theme)) return;
+    const name = theme;
+    fadeOut();
+    if (!BJ.studio || !name) return;
+    const buffer = await (reels[name] = reels[name] || compose(name).then(tape));
+    if (!ac || theme !== name || playing) return; // inzwischen umgeschaltet
+    const source = ac.createBufferSource();
+    const gain = ac.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(gain).connect(ac.destination);
+    gain.gain.setValueAtTime(0, ac.currentTime);
+    gain.gain.linearRampToValueAtTime(LEVEL, ac.currentTime + 1.5);
+    source.start();
+    playing = { name, source, gain };
+  }
+  sound.theme = (name) => { theme = name; music(); };
+
   const rest = () => { if (ac && ac.state === 'running') ac.suspend().catch(() => {}); };
   const start = () => (sound.muted ? null : wake());
   sound.power = (value) => { on = value; session(); if (!on) rest(); else if (ac) wake(); };

@@ -84,6 +84,7 @@ Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**
 | `js/rivals.js` | Setzt die Brustbilder der Gegner zusammen |
 | `js/cards.js` | Kartenaufbau, Ziffern und Figuren |
 | `js/scene.js` | Layout und Zeichenschleife |
+| `js/music.js` | Hintergrundmusik je Stil: eigene Noten und Instrumente |
 | `js/sound.js` | Klänge, im Browser erzeugt |
 | `js/main.js` | Ablauf, Animationen, Bedienung, Stilwechsel |
 | `js/styles/` | Ein Paket je Stil: Hand, Gegner, Räume, Tisch, Karten, Münzen, Texte |
