@@ -345,52 +345,103 @@ globalThis.BJ = globalThis.BJ || {};
   }
 
   // --- Karten und Münzen ---
+  // Farbiger Streifen mit Zahl und kleinem Symbol, daneben ein Wappenschild oder eine Figur
+  const INK = '#1c1218';
   const SMALL = {
-    herz: ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'],
-    laub: ['..g..', '.ggg.', 'ggggg', '.ggg.', '..g..'],
-    eichel: ['.b.b.', 'bbbbb', '.yyy.', '.yyy.', '..y..'],
-    schellen: ['..y..', '.yyy.', 'yyyyy', 'ybkby', '.yyy.'],
+    herz: ['.rr.rr.', 'rhrrrrr', 'rhrrrrd', 'rrrrrrd', '.rrrrd.', '..rrd..', '...d...'],
+    laub: ['...g...', '..ghg..', '.ghggG.', 'ghggggG', 'ghggggG', 'gggGgGG', '.G.G.G.', '...G...'],
+    eichel: ['...b...', '.bbbbb.', 'bcbcbcb', 'bbbbbbb', '.kyyyk.', '.kyyyk.', '..kyk..', '...k...'],
+    schellen: ['..kkk..', '.kyyyk.', 'kyyyyyk', 'krrrrrk', 'kyykyyk', '.kykyk.', '..kkk..'],
   };
-  const LARGE = {
-    herz: [
-      '..kkk...kkk..', '.krrrk.krrrk.', 'krhrrrkrrrrrk', 'krhrrrrrrrrdk', 'krrrrrrrrrrdk', 'krrrrrrrrrrdk',
-      '.krrrrrrrrdk.', '..krrrrrrdk..', '...krrrrdk...', '....krrdk....', '.....kdk.....', '......k......'],
-    laub: [
-      '......k......', '.....khk.....', '....khggk....', '...khggngk...', '..khgggngGk..', '.khggggngggGk',
-      '.kgggggngggGk', '.kggnggngngGk', '..kggnnnnGGk.', '...kkggnGkk..', '.....kknk....', '.......kk....'],
-    eichel: [
-      '......kk.....', '......knk....', '...kkknkkk...', '..knbnbnbnk..', '.kbnbnbnbnbk.', '.knbnbnbnbnk.',
-      '.kkkkkkkkkkk.', '..kyhyyyyYk..', '..kyhyyyyYk..', '...kyyyyYk...', '....kyyYk....', '.....kkk.....'],
-    schellen: [
-      '.....kkk.....', '.....kyk.....', '...kkyyykk...', '..kyhyyyyYk..', '.kyhyyyyyyYk.', '.krrrrrrrrrk.',
-      '.krrrrrrrrrk.', '.kyyyykyyyYk.', '.kyyyykyyyYk.', '..kyykkkyYk..', '...kkyyYkk...', '.....kkk.....'],
+  const SUIT = {
+    herz: { ink: '#b01c2c', ramp: ['#6a0f1e', '#a81e30', '#d2343c', '#ee6a58'], shield: ['#f6e3b4', '#ead09a'], robe: '#35589a' },
+    laub: { ink: '#1f5a2c', ramp: ['#173f24', '#2a6a30', '#468f3c', '#78b84e'], shield: ['#f6e3b4', '#ead09a'], robe: '#a82434' },
+    eichel: { ink: '#5a2e16', ramp: ['#4a2414', '#b06e20', '#e0a030', '#f8cc58'], shield: ['#35589a', '#294680'], stripes: ['#8a5a30', '#a8703c'], robe: '#a82434' },
+    schellen: { ink: '#a8590c', ramp: ['#4a2414', '#c07a22', '#ecae34', '#ffdc70'], shield: ['#a82434', '#861827'], robe: '#a82434' },
+  };
+  const SMALL_PAL = { r: '#cf2f38', h: '#ff9a86', d: '#8c1626', g: '#3f8a3a', G: '#1f5a2c', b: '#6a3a1e', c: '#a86c38', k: '#4a2414', y: '#f0b232' };
+  const CAP = ['#3a1c10', '#5a3018', '#83502a', '#b07a40'];
+  const SYMBOL_W = 13;
+  const SYMBOL_H = 14;
+  const MID = (SYMBOL_W - 1) / 2;
+  const DETAIL = {
+    // Adern im Blatt
+    laub: (i, j, tone) => {
+      if (!tone) return null;
+      if (i === MID && j > 2) return SUIT.laub.ramp[0];
+      return j > 4 && j < SYMBOL_H - 4 && Math.abs(i - MID) < MID - 1 && (j + Math.abs(i - MID)) % 4 === 0 ? SUIT.laub.ramp[1] : null;
+    },
+    // Schuppen auf dem Hütchen
+    eichel: (i, j, tone) => {
+      const rim = Math.floor(SYMBOL_H * 0.49);
+      if (j > rim) return null;
+      if (j === rim || !tone) return CAP[0];
+      return (i + j) % 3 === 0 ? CAP[1] : (i - j + 30) % 3 === 0 ? CAP[3] : CAP[2];
+    },
+    // Rotes Band und Schlitz
+    schellen: (i, j, tone) => {
+      const band = SYMBOL_H / 2;
+      const dark = SUIT.schellen.ramp[0];
+      if (j === band - 1 || j === band + 1) return dark;
+      if (j === band) return tone ? '#e0453e' : dark;
+      return (j > band && i === MID) || (j === band + 3 && Math.abs(i - MID) <= 1) ? dark : null;
+    },
   };
 
-  function paper(p) {
-    p.rect(1, 1, CW - 2, CH - 2, '#f3e4bb');
-    p.rect(1, 1, CW - 2, 1, '#fff8df');
-    p.rect(1, 1, 1, CH - 2, '#fff8df');
-    p.rect(1, CH - 2, CW - 2, 1, '#cfae7c');
-    p.rect(CW - 2, 1, 1, CH - 2, '#cfae7c');
-    // Stockflecken im Pergament
-    for (const [x, y] of [[24, 5], [25, 6], [5, 36], [27, 33], [18, 39], [6, 24]]) p.set(x, y, '#e2cc98');
-  }
-
-  function back() {
-    const p = BJ.blankCard('#2a1a22');
-    p.rect(1, 1, CW - 2, CH - 2, '#d8a24a');
-    p.rect(2, 2, CW - 4, CH - 4, '#4a1020');
-    for (let y = 3; y < CH - 3; y++) {
-      for (let x = 3; x < CW - 3; x++) {
-        const a = (x + y) % 6;
-        const b = (x - y + 60) % 6;
-        p.set(x, y, a === 0 || b === 0 ? '#7d1c30' : a === 3 && b === 3 ? '#e0ae58' : '#5e1526');
+  function shield(p, x, y, w, h, [left, right]) {
+    const mid = (w - 1) / 2;
+    const inside = (i, j) => {
+      if (j < 0 || j >= h || i < 0 || i >= w) return false;
+      const t = j / (h - 1);
+      return Math.abs(i - mid) <= (t < 0.45 ? mid : (mid + 0.4) * Math.sqrt(Math.max(0, 1 - ((t - 0.45) / 0.57) ** 2)));
+    };
+    const near = (i, j, test) => test(i - 1, j) || test(i + 1, j) || test(i, j - 1) || test(i, j + 1);
+    const edge = (i, j) => inside(i, j) && near(i, j, (a, b) => !inside(a, b));
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        if (inside(i, j)) p.set(x + i, y + j, edge(i, j) ? INK : near(i, j, edge) ? '#d9a441' : i < mid ? left : right);
       }
     }
-    // Schild in der Mitte
-    const shield = ['ooooooooooo', 'oyyyyoyyyyo', 'oyyyyoyyyyo', 'oyyyyoyyyyo', 'ooooooooooo', 'oyyyyoyyyyo', 'oyyyyoyyyyo', '.oyyyoyyyo.', '..oyyoyyo..', '...oyoyo...', '....ooo....'];
-    p.bitmap(10, 16, shield, { o: '#2b0a14', y: '#e8bb5e' });
-    return p.canvas();
+  }
+  const parchment = () => BJ.blankCard(INK, '#efe3cb', '#fdf7e6', '#bfa987');
+
+  function face(suit, rank) {
+    const { ink, ramp, shield: field, robe, stripes = ramp.slice(2) } = SUIT[suit];
+    const p = parchment();
+    if (BJ.isFigure(rank)) {
+      for (let y = 1; y < CH - 1; y++) for (let x = 12; x < CW - 1; x++) p.set(x, y, stripes[(x + y) % 6 < 3 ? 0 : 1]);
+      BJ.figure(p, rank, 10, 16, { k: INK, R: robe });
+      p.rect(1, CH - 1, CW - 2, 1, INK);
+      p.rect(CW - 1, 1, 1, CH - 2, INK);
+    } else {
+      for (let y = 2; y < CH - 2; y += 4) for (let x = y % 8 === 2 ? 13 : 15; x < CW - 2; x += 4) p.set(x, y, '#dcc9a2');
+      shield(p, 12, 9, 17, 25, field);
+      BJ.symbol(p, suit, 14, 13, SYMBOL_W, SYMBOL_H, ramp, DETAIL[suit]);
+    }
+    // Streifen über die linke Schulter der Figur
+    p.rect(1, 1, 10, CH - 2, ink);
+    p.rect(1, 1, 10, 1, ramp[2]);
+    p.rect(1, 1, 1, CH - 2, ramp[2]);
+    p.rect(11, 1, 1, CH - 2, INK);
+    p.rect(2, 11, 9, 10, '#fdf7e6');
+    p.bitmap(rank === '10' ? 2 : 4, 3, BJ.GLYPHS[rank], { '#': '#fff6dc' });
+    p.bitmap(3, 12, SMALL[suit], { ...SMALL_PAL, h: suit === 'laub' ? '#8cc860' : '#ff9a86' });
+    return p;
+  }
+
+  // Gevierter Grund, in der Mitte der Adler
+  const EAGLE = ['k....k....k', 'kk..kkk..kk', 'kkk.kkk.kkk', '.kkkkkkkkk.', '..kkkkkkk..', '...kkrkk...', '...kkkkk...', '..kkkkkkk..', '..kk.k.kk..', '.....k.....', '....kkk....'];
+  function back() {
+    const p = parchment();
+    for (let y = 3; y < CH - 3; y++) {
+      for (let x = 3; x < CW - 3; x++) {
+        const red = x < CW / 2 === y < CH / 2;
+        p.set(x, y, !red ? '#26231f' : (x + y) % 4 === 0 ? '#a82434' : '#8c1626');
+      }
+    }
+    shield(p, 7, 11, 17, 21, ['#efc458', '#d9a441']);
+    p.bitmap(10, 14, EAGLE, { k: INK, r: '#c8323a' });
+    return p;
   }
 
   function coin() {
@@ -442,7 +493,7 @@ globalThis.BJ = globalThis.BJ || {};
       },
     },
     ],
-    cards: () => BJ.makeCards({ ink: '#2a1a22', red: '#a5242f', small: SMALL, large: LARGE, smallPal: { r: '#c23a3a', g: '#3d7434', b: '#6d4426', y: '#c9862c', k: '#2a1a22' }, paper, back }),
+    cards: () => BJ.makeCards(face, back),
     coins: () => [coin()],
     backdrop: (L, i) => buildBackdrop(L, THEMES[i]),
     table: (L) => buildTable(L),

@@ -413,45 +413,76 @@ globalThis.BJ = globalThis.BJ || {};
   }
 
   // --- Karten und Jetons ---
-  const shape = (ch, inside) => Array.from({ length: 12 }, (_, y) => Array.from({ length: 13 }, (_, x) => (inside(x - 6, y - 5.5) ? ch : '.')).join(''));
-  const circle = (x, y, cx, cy, r) => Math.hypot(x - cx, y - cy) <= r;
-  const heart = (x, y) => circle(x, y, -2.9, -2.4, 3.3) || circle(x, y, 2.9, -2.4, 3.3) || (y > -2.4 && Math.abs(x) <= (5.6 - y) * 0.78 && Math.abs(x) <= 6);
-  const stem = (x, y) => y > 1 && Math.abs(x) <= (y > 4.4 ? 2.6 : 0.9);
-  const LARGE = {
-    herz: shape('r', heart),
-    schellen: shape('r', (x, y) => Math.abs(x) / 5.2 + Math.abs(y) / 6 <= 1),
-    laub: shape('k', (x, y) => heart(x, -y - 0.6) || stem(x, y)),
-    eichel: shape('k', (x, y) => circle(x, y, 0, -2.8, 2.9) || circle(x, y, -3.3, 1, 2.8) || circle(x, y, 3.3, 1, 2.8) || (Math.abs(x) < 2 && Math.abs(y) < 2) || stem(x, y)),
-  };
+  // Klassisches weißes Blatt: Zahl und Symbol in zwei Ecken, Figuren gespiegelt
+  const INK = '#14141c';
+  const PAPER = '#fbfaf6';
+  const RED = '#cc1830';
+  const GOLD = '#e6b040';
+  const FRENCH = { herz: 'herz', schellen: 'karo', laub: 'pik', eichel: 'kreuz' };
   const SMALL = {
-    herz: ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'],
-    schellen: ['..r..', '.rrr.', 'rrrrr', '.rrr.', '..r..'],
-    laub: ['..k..', '.kkk.', 'kkkkk', 'k.k.k', '..k..'],
-    eichel: ['.kkk.', '.kkk.', 'kk.kk', 'kkkkk', '..k..'],
+    herz: ['.##.##.', '#######', '#######', '#######', '.#####.', '..###..', '...#...'],
+    schellen: ['...#...', '..###..', '.#####.', '#######', '.#####.', '..###..', '...#...'],
+    laub: ['...#...', '..###..', '.#####.', '#######', '#######', '##.#.##', '..###..'],
+    eichel: ['..###..', '..###..', '##.#.##', '#######', '#######', '...#...', '..###..'],
   };
+  const paper = () => BJ.blankCard(INK, PAPER, '#ffffff', '#c9c7cc');
 
-  function paper(p) {
-    p.rect(1, 1, CW - 2, CH - 2, '#f4f2ec');
-    p.rect(1, 1, CW - 2, 1, '#ffffff');
-    p.rect(1, 1, 1, CH - 2, '#ffffff');
-    p.rect(1, CH - 2, CW - 2, 1, '#bfbdc2');
-    p.rect(CW - 2, 1, 1, CH - 2, '#bfbdc2');
+  // Legt eine Zeichnung zweimal auf: einmal gerade, einmal um 180 Grad gedreht. halo räumt den Platz rundherum frei.
+  function twice(p, draw, halo) {
+    const q = new Pix(CW, CH);
+    draw(q);
+    const drawn = (x, y) => q.d[(y * CW + x) * 4 + 3] > 0;
+    const put = (x, y, color) => { p.set(CW - 1 - x, CH - 1 - y, color); };
+    if (halo) {
+      for (let y = 2; y < CH - 2; y++) {
+        for (let x = 2; x < CW - 2; x++) {
+          let near = false;
+          for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) near = near || drawn(x + i, y + j);
+          if (near) { put(x, y, halo); p.set(x, y, halo); }
+        }
+      }
+    }
+    const copy = (from, to) => { for (let c = 0; c < 4; c++) p.d[to + c] = q.d[from + c]; };
+    for (const turned of [true, false]) {
+      for (let y = 0; y < CH; y++) {
+        for (let x = 0; x < CW; x++) if (drawn(x, y)) copy((y * CW + x) * 4, (turned ? (CH - 1 - y) * CW + CW - 1 - x : y * CW + x) * 4);
+      }
+    }
+  }
+
+  function face(suit, rank) {
+    const p = paper();
+    const red = suit === 'herz' || suit === 'schellen';
+    const color = red ? RED : INK;
+    const court = BJ.isFigure(rank);
+    if (court) {
+      twice(p, (q) => {
+        BJ.figure(q, rank, 5, 2, { k: INK, y: GOLD, h: '#ffe9a0', R: red ? RED : '#25408a', H: '#b87430' }, 19);
+        for (let x = 5; x < 26; x++) q.set(x, 21, x % 4 < 2 ? GOLD : INK);
+      });
+    } else BJ.symbol(p, FRENCH[suit], 9, 14, 13, 15, red ? ['#a80f26', '#b81229', '#d61c36', '#f0596a'] : ['#0c0c12', INK, '#22222e', '#565a70']);
+    twice(p, (q) => {
+      q.bitmap(2, 3, BJ.GLYPHS[rank], { '#': color });
+      q.bitmap(2, 11, SMALL[suit], { '#': color });
+    }, court && PAPER);
+    return p;
   }
 
   function back() {
-    const p = BJ.blankCard('#08090f');
-    p.rect(1, 1, CW - 2, CH - 2, '#f4f2ec');
-    p.rect(3, 3, CW - 6, CH - 6, '#11141f');
+    const p = paper();
+    p.rect(3, 3, CW - 6, CH - 6, '#8e1226');
     for (let y = 4; y < CH - 4; y++) {
       for (let x = 4; x < CW - 4; x++) {
-        // Fächer im Stil der Dreißigerjahre
-        const row = Math.floor((y - 4) / 6);
-        const fx = ((x - 4 + (row & 1) * 6) % 12) - 6;
-        const d = Math.hypot(fx + 0.5, 6 - ((y - 4) % 6));
-        p.set(x, y, Math.floor(d) === 6 ? '#e0b450' : Math.floor(d) === 4 ? '#8a6a2c' : Math.floor(d) === 2 ? '#5a4522' : '#11141f');
+        const a = Math.abs(x - 15);
+        const b = Math.abs(y - 21);
+        const d = (a + b) % 6;
+        const e = (a - b + 60) % 6;
+        p.set(x, y, d === 0 || e === 0 ? '#e8a0a0' : d === 3 && e === 3 ? PAPER : '#b01a32');
       }
     }
-    return p.canvas();
+    BJ.symbol(p, 'karo', 6, 10, 19, 23, ['#8e1226', PAPER, PAPER, PAPER]);
+    BJ.symbol(p, 'pik', 11, 16, 9, 10, ['#8e1226', '#b01a32', '#b01a32', RED]);
+    return p;
   }
 
   function chips() {
@@ -507,7 +538,7 @@ globalThis.BJ = globalThis.BJ || {};
         },
       },
     ],
-    cards: () => BJ.makeCards({ ink: '#16161e', red: '#c01f33', small: SMALL, large: LARGE, smallPal: { r: '#c01f33', k: '#16161e' }, paper, back }),
+    cards: () => BJ.makeCards(face, back),
     coins: chips,
     backdrop,
     table,
