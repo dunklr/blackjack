@@ -5,11 +5,11 @@ globalThis.BJ = globalThis.BJ || {};
   const { Pix, raster, ell, cap, plate, blob, finger, textured, mail } = BJ;
 
   // Pro Pose: Zeige-, Mittel-, Ring- und kleiner Finger als [Länge, Winkel, Knick je Gelenk] in Grad,
-  // Daumen als Gelenke von der Wurzel zur Spitze.
+  // Daumen als Gelenke von der Wurzel zur Spitze. open: weiter abgespreizt, für Hände aus Fleisch und Blut.
   const POSES = {
-    rest: { f: [[24, -8, 7], [27, -2, 4], [25, 3, 1], [19, 10, -4]], t: [[-18, 53], [-25, 44], [-27, 33]] },
-    flat: { f: [[28, -5, 3], [31, -1, 1], [29, 3, -1], [22, 9, -5]], t: [[-18, 53], [-24, 43], [-25, 31]] },
-    drum: { f: [[18, -6, 9], [27, -2, 4], [25, 3, 1], [19, 10, -4]], t: [[-18, 53], [-25, 44], [-27, 33]] },
+    rest: { f: [[24, -8, 7], [27, -2, 4], [25, 3, 1], [19, 10, -4]], t: [[-18, 53], [-25, 44], [-27, 33]], open: [[-19, 54], [-28, 45], [-32, 33.5]] },
+    flat: { f: [[28, -5, 3], [31, -1, 1], [29, 3, -1], [22, 9, -5]], t: [[-18, 53], [-24, 43], [-25, 31]], open: [[-19, 54], [-28, 44], [-31, 32]] },
+    drum: { f: [[18, -6, 9], [27, -2, 4], [25, 3, 1], [19, 10, -4]], t: [[-18, 53], [-25, 44], [-27, 33]], open: [[-19, 54], [-28, 45], [-32, 33.5]] },
     pinch: { f: [[27, -14, 6], [21, -7, 7], [17, 0, 4], [13, 8, 0]], t: [[-19, 52], [-28, 38], [-24, 19]] },
     fist: { f: [[8, -3, 0], [9, 0, 0], [8, 2, 0], [6, 5, 0]], t: [[-18, 53], [-23, 43], [-15, 33]] },
     // Zwei gespreizte Finger: das Zeichen fürs Teilen
@@ -47,7 +47,8 @@ globalThis.BJ = globalThis.BJ || {};
     limbs.push([0, 66, 0, st.armor ? 78 : 100, 13, 13], [-5, 67, bx + 2.5, by + 3, 9, 7.2]);
     limbs.push([0, 46, 0, 62, 12, 13]); // füllt die Mitte, damit der Rücken gewölbt und nicht gefurcht ist
     // Spannhaut zwischen Daumen und Zeigefinger
-    limbs.push([-9, 58, (bx + BASE_X[0]) / 2 + 2, (by + BASE_Y[0]) / 2 + 5, 7, 4]);
+    const web = st.armor ? [2, 5, 4] : [1, 4, 4.5];
+    limbs.push([-9, 58, (bx + BASE_X[0]) / 2 + web[0], (by + BASE_Y[0]) / 2 + web[1], 7, web[2]]);
     const bumps = BASE_X.map((x, i) => [x, BASE_Y[i] + 4, 4.6, st.armor ? 0.5 : 1.5]);
     return blob(limbs, bumps, st.main, { detail, bevel: 11 });
   }
@@ -66,8 +67,9 @@ globalThis.BJ = globalThis.BJ || {};
       return null;
     });
     s.push(palm);
-    const digit = (pts, r, long, side = 0) => finger(pts, (t) => r * (1.04 - t * 0.17), st.main, {
+    const digit = (pts, r, long, side = 0, merge = 0) => finger(pts, (t) => r * (1.04 - t * 0.17), st.main, {
       root: palm,
+      merge,
       detail(d, q, total) {
         const t = d / total;
         const end = total - d;
@@ -86,7 +88,7 @@ globalThis.BJ = globalThis.BJ || {};
         return null;
       },
     });
-    s.push(digit([THUMB_ROOT, ...pose.t], st.r + 1.3, pose.t[2][1] < 34, -0.25));
+    s.push(digit([THUMB_ROOT, ...pose.t], st.r + 1.3, pose.t[2][1] < 34, -0.25, 6));
     for (let i = 3; i >= 0; i--) s.push(digit(curve(i, pose.f[i]), st.r * SIZE[i] + 0.7, pose.f[i][0] > 16));
   }
 
@@ -157,7 +159,8 @@ globalThis.BJ = globalThis.BJ || {};
   }
 
   function handShapes(st, poseId, arm) {
-    const pose = POSES[poseId];
+    const { f, t, open = t } = POSES[poseId];
+    const pose = { f, t: st.armor || st.bone ? t : open };
     const s = [];
     if (st.armor) {
       s.push(textured(plate(0, 106, 106 + arm, 30, 38, st.main, { open: true }), mail));

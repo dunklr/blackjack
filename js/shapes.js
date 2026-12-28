@@ -180,8 +180,9 @@ globalThis.BJ = globalThis.BJ || {};
   };
 
   // Gebogener Finger entlang von Punkten. Die Wurzel geht ohne Kante in die Form root über.
+  // merge: So tief in root verliert sich die Form ganz darin, nur am Rand bleibt eine Kante. Für den Daumen.
   // detail(länge, quer) liefert Zusätze; länge in Pixeln ab Wurzel, quer von -1 bis 1.
-  const finger = (pts, radius, ramp, { root, blend = 9, detail } = {}) => {
+  const finger = (pts, radius, ramp, { root, blend = 9, merge = 0, detail } = {}) => {
     const total = pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
     const pad = radius(0) + 2;
     const box = [0, 1].map((k) => [Math.min(...pts.map((p) => p[k])) - pad, Math.max(...pts.map((p) => p[k])) + pad]);
@@ -210,15 +211,15 @@ globalThis.BJ = globalThis.BJ || {};
         const r = radius(along / total);
         if (best > r) return null;
         const over = root ? root.depth(u, v) : 0;
-        const m = over > 0 ? Math.min(1, along / blend) : 1;
-        if (over > 0 && along < 0.5) return null;
-        const hit = { nx: (ex / r) * 0.93, ny: (ey / r) * 0.93, edge: r - best < px && (over <= 0 || along > blend * 0.8), bias: 0 };
+        if (over > 0 && (along < 0.5 || (merge && over >= merge))) return null;
+        const m = over > 0 ? Math.min(1, along / blend, merge ? 1 - over / merge : 1) : 1;
+        const hit = { nx: (ex / r) * 0.93, ny: (ey / r) * 0.93, edge: r - best < px && (over <= 0 || (merge ? over < px * 1.5 : along > blend * 0.8)), bias: 0 };
         if (m < 1) {
           const [bx, by] = root.normal(u, v);
           hit.nx = bx + (hit.nx - bx) * m;
           hit.ny = by + (hit.ny - by) * m;
         }
-        return hit.edge || !detail ? hit : Object.assign(hit, detail(along, side / r, total));
+        return hit.edge || !detail || (merge && m < 0.6) ? hit : Object.assign(hit, detail(along, side / r, total));
       },
     };
   };
