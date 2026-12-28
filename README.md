@@ -18,11 +18,11 @@ Repository herunterladen (**Code → Download ZIP**), entpacken und `index.html`
 | D | Doppelschlag (im Casino: Verdoppeln): genau eine Karte, die Hand zählt zwei Herzen |
 | T | Teilen: aus zwei gleich hohen Karten werden zwei Hände |
 
-Du hast fünf Herzen. Wer eine Runde verliert, verliert ein Herz, ein Blackjack von dir nimmt dem Gegner zwei. Der Gegner zieht bis 16 und steht ab 17. Besiegst du einen Gegner, nimmst du deine übrigen Herzen mit zum nächsten. Nach einer Niederlage gibt es eine Revanche gegen denselben Gegner, dann wieder mit vollen Herzen. Der Fortschritt bleibt im Browser gespeichert.
+Du hast fünf Herzen. Wer eine Runde verliert, verliert ein Herz, ein Blackjack von dir nimmt dem Gegner zwei. Der Gegner zieht bis 16 und steht ab 17. Besiegst du einen Gegner, nimmst du deine übrigen Herzen mit zum nächsten. Ohne Herzen ist das Spiel vorbei, und du fängst beim ersten Gegner neu an. Der Fortschritt bleibt im Browser gespeichert.
 
 ### Gold
 
-Du startest mit 100 Gold und setzt vor jeder Runde 10, 25, 50, 100 oder alles (Tasten 1 bis 5). Ein Sieg zahlt 1:1, ein Blackjack 3:2, bei Gleichstand kommt der Einsatz zurück. Doppelschlag und Teilen kosten den Einsatz noch einmal. Besiegte Gegner lassen 50, 75, 100 und 150 Gold da. Ist der Beutel leer, ist das Spiel vorbei: Du fängst beim ersten Gegner mit 100 Gold neu an, nur der Rekord bleibt. Im Casino heißt das Gold Chips, gerechnet wird gleich. Der Stand nach dem Sieg über den letzten Gegner ist dein Ergebnis, das beste bleibt als Rekord stehen.
+Du startest mit 100 Gold und setzt vor jeder Runde 10, 25, 50, 100 oder alles (Tasten 1 bis 5). Ein Sieg zahlt 1:1, ein Blackjack 3:2, bei Gleichstand kommt der Einsatz zurück. Doppelschlag und Teilen kosten den Einsatz noch einmal. Besiegte Gegner lassen 50, 75, 100 und 150 Gold da. Ist der Beutel leer, ist das Spiel ebenfalls vorbei. Du beginnst dann wieder mit fünf Herzen und 100 Gold, nur der Rekord bleibt. Im Casino heißt das Gold Chips, gerechnet wird gleich. Der Stand nach dem Sieg über den letzten Gegner ist dein Ergebnis, das beste bleibt als Rekord stehen.
 
 ## Aufbau
 

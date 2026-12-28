@@ -59,7 +59,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     get playing() { return this.phase === 'player' || this.phase === 'dealer'; }
 
-    // Alles verspielt: Damit endet nicht nur das Duell, sondern das ganze Spiel.
+    // Alles verspielt. Wie bei 0 Herzen ist damit das ganze Spiel vorbei.
     get broke() { return this.gold === 0 && !this.playing; }
 
     get over() { return this.playerHearts === 0 || this.rivalHearts === 0 || this.broke; }

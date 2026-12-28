@@ -28,16 +28,16 @@
   // Spielstand
   const KEY = 'siebzehn-und-vier';
   // hearts nimmst du von Gegner zu Gegner mit. rivalHearts 0 heißt: Der Gegner beginnt mit vollen Herzen.
-  const fresh = () => ({ rival: 0, rounds: 0, defeats: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, rivalHearts: 0, lastBet: 10, best: 0, muted: false, style: STYLES[0].id });
+  const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, rivalHearts: 0, lastBet: 10, best: 0, muted: false, style: STYLES[0].id });
   const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style });
   let save = fresh();
   try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
   if (!RIVALS[save.rival]) save.rival = 0;
+  if (save.gold === 0 || save.hearts === 0) save = newRun(); // Das Spiel war schon vorbei
   const within = (n, max) => Number.isInteger(n) && n > 0 && n <= max;
   if (!within(save.hearts, PLAYER_HEARTS)) save.hearts = PLAYER_HEARTS;
   if (!within(save.rivalHearts, RIVALS[save.rival].hearts)) save.rivalHearts = 0;
   if (!Number.isInteger(save.gold) || save.gold < 0) save.gold = START_GOLD;
-  if (!save.gold) save = newRun(); // Leerer Beutel heißt Spielende, auch bei alten Spielständen
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
   sound.muted = save.muted;
 
@@ -203,7 +203,7 @@
   function showGold() {
     // Ein offener Einsatz gehört noch dir, falls die Seite mitten in der Runde neu lädt.
     save.gold = duel.gold + (duel.playing ? duel.staked : 0);
-    if (!duel.over) Object.assign(save, { hearts: duel.playerHearts, rivalHearts: duel.rivalHearts });
+    if (duel.rivalHearts) Object.assign(save, { hearts: duel.playerHearts, rivalHearts: duel.rivalHearts });
     store();
     $('gold').textContent = duel.gold;
     const open = duel.playing || scene.coins.length > 0;
@@ -488,25 +488,15 @@
     const { gold, payout: { prize } } = duel;
     const beaten = scene.rival;
     const named = (i) => style.rivals[i].name;
-    if (duel.broke) {
+    if (duel.rivalHearts > 0) {
+      const { broke } = duel;
       const { rounds, best } = save;
       save = newRun();
       store();
       sheet({
-        title: () => style.text.broke,
-        text: () => `${named(beaten)} hat ${style.text.last}. Damit ist das Spiel nach ${rounds === 1 ? 'einer Runde' : `${rounds} Runden`} vorbei.${best ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue ${START_GOLD} ${style.text.money}.`,
+        title: () => (broke ? style.text.broke : 'Geschlagen!'),
+        text: () => `${named(beaten)} hat ${broke ? style.text.last : 'dir das letzte Herz genommen'}. Damit ist das Spiel nach ${rounds === 1 ? 'einer Runde' : `${rounds} Runden`} vorbei.${best ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue Herzen und ${START_GOLD} ${style.text.money}.`,
         primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
-      });
-      return;
-    }
-    if (duel.rivalHearts > 0) {
-      save.defeats++;
-      Object.assign(save, { hearts: PLAYER_HEARTS, rivalHearts: 0 });
-      store();
-      sheet({
-        title: 'Geschlagen',
-        text: () => `${named(beaten)} hat dir das letzte Herz genommen. Die Revanche beginnt mit vollen Herzen und deinen ${gold} ${style.text.money}.`,
-        primary: 'Revanche', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
       });
       return;
     }
@@ -523,13 +513,13 @@
       });
       return;
     }
-    const { rounds, defeats, best } = save;
+    const { rounds, best } = save;
     save.best = Math.max(best, gold);
     save = newRun();
     store();
     sheet({
       title: () => style.text.victory,
-      text: () => `${style.text.home(gold)} ${gold > best ? 'Das ist dein neuer Rekord!' : `Dein Rekord bleibt bei ${best}.`} Gebraucht hast du ${rounds} Runden und ${defeats === 1 ? 'eine Revanche' : `${defeats} Revanchen`}.`,
+      text: () => `${style.text.home(gold)} ${gold > best ? 'Das ist dein neuer Rekord!' : `Dein Rekord bleibt bei ${best}.`} Gebraucht hast du ${rounds} Runden.`,
       primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
     });
   }
