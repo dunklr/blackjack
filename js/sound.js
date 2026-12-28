@@ -22,7 +22,7 @@ globalThis.BJ = globalThis.BJ || {};
     } catch { return null; }
   }
   // --- Hintergrundmusik, siehe music.js ---
-  const LEVEL = 0.4;
+  const LEVEL = 0.26;
   const reels = {}; // fertig gerechnete Stücke je Stil
   let theme = '';
   let playing = null; // { name, source, gain }
