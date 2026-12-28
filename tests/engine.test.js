@@ -191,12 +191,22 @@ test('Gold: Doppelschlag und Teilen kosten den Einsatz noch einmal', () => {
   assert.equal(s.gold, 100);
 });
 
-test('Gold: Mit leerem Beutel geht es um die Ehre weiter', () => {
-  const d = duel('K K 9 8', 0, 0, 0);
-  assert.ok(d.canDouble);
+test('Gold: Mit leerem Beutel ist das Spiel vorbei', () => {
+  const d = duel('K K 8 9', 0, 50, 50);
+  assert.equal(d.gold, 0);
+  assert.ok(!d.over); // Der Einsatz liegt noch auf dem Tisch
   d.stand(); finish(d);
-  assert.equal(d.gold, 10);
-  assert.equal(d.rivalHearts, 2);
+  assert.ok(d.broke && d.over);
+  assert.ok(d.playerHearts > 0);
+  assert.throws(() => d.deal(0));
+});
+
+test('Gold: Alles gesetzt und nicht verloren geht weiter', () => {
+  for (const order of ['K K 9 8', 'K K 9 9']) {
+    const d = duel(order, 0, 50, 50);
+    d.stand(); finish(d);
+    assert.ok(!d.broke && !d.over);
+  }
 });
 
 test('Gold: Wer den Gegner besiegt, bekommt seine Beute', () => {

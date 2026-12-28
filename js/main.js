@@ -33,6 +33,7 @@
   try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
   if (!RIVALS[save.rival]) save.rival = 0;
   if (!Number.isInteger(save.gold) || save.gold < 0) save.gold = START_GOLD;
+  if (!save.gold) save = newRun(); // Leerer Beutel heißt Spielende, auch bei alten Spielständen
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
   sound.muted = save.muted;
 
@@ -196,10 +197,11 @@
     scene.coins.length = keep;
   }
   function showGold() {
-    save.gold = duel.gold;
+    // Ein offener Einsatz gehört noch dir, falls die Seite mitten in der Runde neu lädt.
+    save.gold = duel.gold + (duel.playing ? duel.staked : 0);
     store();
     $('gold').textContent = duel.gold;
-    const open = duel.phase === 'player' || duel.phase === 'dealer' || scene.coins.length > 0;
+    const open = duel.playing || scene.coins.length > 0;
     $('bet').hidden = !(open && duel.staked);
     $('bet').textContent = `Einsatz ${duel.staked}`;
     const s = coinSpot(scene.L, 0);
@@ -298,22 +300,20 @@
     if (mode === 'bet') showBets();
   }
 
-  // Ein Tipp auf den Einsatz startet die Runde. Ohne Gold bleibt nur das Spiel um die Ehre.
+  // Ein Tipp auf den Einsatz startet die Runde.
   function showBets() {
     const { gold } = duel;
-    let focus = $('honor');
+    let focus = null;
     for (const b of document.querySelectorAll('#bets [data-bet]')) {
       const amount = b.dataset.bet === 'all' ? gold : Number(b.dataset.bet);
-      b.hidden = !gold;
       b.disabled = amount > gold;
-      if (gold && !b.disabled && (amount <= save.lastBet || focus === $('honor'))) focus = b;
+      if (!b.disabled && (amount <= save.lastBet || !focus)) focus = b;
     }
-    $('honor').hidden = gold > 0;
     focus.focus({ preventScroll: true });
   }
   function goldText({ net }) {
     if (net) return ` ${net > 0 ? '+' : '−'}${Math.abs(net)} ${style.text.money}.`;
-    return duel.staked ? ' Dein Einsatz kommt zurück.' : '';
+    return ' Dein Einsatz kommt zurück.';
   }
 
   function splitText(r, name, h) {
@@ -382,7 +382,7 @@
     await sweep();
     if (duel.deal(bet)) scene.deckCount = 52;
     save.rounds++;
-    if (bet) save.lastBet = bet;
+    save.lastBet = bet;
     await stake();
     await knightDraws(duel.player[0]);
     await rivalDraws(duel.dealer[0], true);
@@ -483,6 +483,17 @@
     const { gold, payout: { prize } } = duel;
     const beaten = scene.rival;
     const named = (i) => style.rivals[i].name;
+    if (duel.broke) {
+      const { rounds, best } = save;
+      save = newRun();
+      store();
+      sheet({
+        title: () => style.text.broke,
+        text: () => `${named(beaten)} hat ${style.text.last}. Damit ist das Spiel nach ${rounds === 1 ? 'einer Runde' : `${rounds} Runden`} vorbei.${best ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue ${START_GOLD} ${style.text.money}.`,
+        primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
+      });
+      return;
+    }
     if (duel.rivalHearts > 0) {
       save.defeats++;
       store();
@@ -572,7 +583,6 @@
     root.setProperty('--coin', `url(${scene.kit.coins[0].toDataURL()})`);
     $('tagline').textContent = style.text.tagline;
     $('double').innerHTML = style.text.double;
-    $('honor').textContent = style.text.honor;
     for (const el of document.querySelectorAll('[data-text]')) el.textContent = style.text[el.dataset.text];
     for (const b of $('styles').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === style.id);
     for (const id in texts) live(id, texts[id]);
@@ -609,7 +619,7 @@
   $('split').onclick = () => act('split');
   $('double').onclick = () => act('double');
   for (const b of document.querySelectorAll('#bets button')) {
-    b.onclick = () => { if (!busy && duel) playRound(b.dataset.bet === 'all' ? duel.gold : Number(b.dataset.bet || 0)); };
+    b.onclick = () => { if (!busy && duel) playRound(b.dataset.bet === 'all' ? duel.gold : Number(b.dataset.bet)); };
   }
   $('styles').append(...STYLES.map((s) => {
     const b = document.createElement('button');

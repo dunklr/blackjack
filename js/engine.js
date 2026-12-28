@@ -15,7 +15,6 @@ globalThis.BJ = globalThis.BJ || {};
   ];
 
   const START_GOLD = 100;
-  const HONOR_GOLD = 10; // Lohn für einen Sieg ohne Einsatz, wenn der Beutel leer ist
 
   function newDeck(rng = Math.random) {
     const deck = SUITS.flatMap((suit) => RANKS.map((rank) => ({ suit, rank })));
@@ -57,7 +56,12 @@ globalThis.BJ = globalThis.BJ || {};
       this.result = null;
     }
 
-    get over() { return this.playerHearts === 0 || this.rivalHearts === 0; }
+    get playing() { return this.phase === 'player' || this.phase === 'dealer'; }
+
+    // Alles verspielt: Damit endet nicht nur das Duell, sondern das ganze Spiel.
+    get broke() { return this.gold === 0 && !this.playing; }
+
+    get over() { return this.playerHearts === 0 || this.rivalHearts === 0 || this.broke; }
 
     // Karten der Hand, die gerade gespielt wird.
     get player() { return this.hands[this.active].cards; }
@@ -78,10 +82,10 @@ globalThis.BJ = globalThis.BJ || {};
       this.deck = newDeck(this.rng).filter((c) => !onTable.has(key(c)));
     }
 
-    // Teilt aus und gibt zurück, ob neu gemischt wurde. Ohne Gold wird mit Einsatz 0 um die Ehre gespielt.
+    // Teilt aus und gibt zurück, ob neu gemischt wurde.
     deal(bet = Math.min(10, this.gold)) {
       if (this.over || (this.phase !== 'idle' && this.phase !== 'settled')) throw new Error('Austeilen nicht möglich');
-      if (!Number.isInteger(bet) || bet > this.gold || bet < Math.min(1, this.gold)) throw new Error('Einsatz nicht möglich');
+      if (!Number.isInteger(bet) || bet > this.gold || bet < 1) throw new Error('Einsatz nicht möglich');
       this.gold -= bet;
       this.payout = null;
       const reshuffled = this.deck.length < 20;
@@ -205,12 +209,11 @@ globalThis.BJ = globalThis.BJ || {};
         if (winner === null) back += bet;
         else if (winner === 'player') back += bet + (reason === 'blackjack' ? Math.ceil(bet * 1.5) : bet);
       });
-      if (staked === 0 && this.result.winner === 'player') back = HONOR_GOLD;
       const prize = this.rivalHearts === 0 ? this.rival.prize : 0;
       this.gold += back + prize;
       this.payout = { net: back - staked, back, prize };
     }
   }
 
-  Object.assign(BJ, { SUITS, RANKS, PLAYER_HEARTS, RIVALS, START_GOLD, HONOR_GOLD, newDeck, handValue, isBlackjack, Duel });
+  Object.assign(BJ, { SUITS, RANKS, PLAYER_HEARTS, RIVALS, START_GOLD, newDeck, handValue, isBlackjack, Duel });
 }
