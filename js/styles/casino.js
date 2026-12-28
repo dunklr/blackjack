@@ -480,6 +480,13 @@ globalThis.BJ = globalThis.BJ || {};
       lose: [[[330, 0, 0.35], [294, 0.18, 0.35], [247, 0.36, 0.7]], 'triangle', 0.09],
       victory: [[[330, 0, 0.18], [440, 0.18, 0.18], [523, 0.36, 0.18], [659, 0.54, 0.4], [587, 0.9, 0.18], [659, 1.08, 0.18], [880, 1.26, 0.9]], 'sine', 0.1],
     },
+    roulette: {
+      wheel: { wood: 'mahogany', red: ['#c01f33', '#6e0f1e'], black: ['#1d2030', '#0b0d16'], green: ['#1f7a4c', '#0d4028'], ink: '#ffffff' },
+      start: ['Faites vos jeux, der Herr.', 'Der Herr spielt nach System?'],
+      spin: ['Rien ne va plus.', 'Nichts geht mehr.'],
+      win: ['Der Herr hat Fortune.', 'Das sehe ich hier selten.'],
+      lose: ['Die Bank dankt.', 'Bedauerlich. Noch ein Spiel?'],
+    },
     text: {
       tagline: 'Smoking an, Nerven behalten.',
       money: 'Chips',

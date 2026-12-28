@@ -24,11 +24,28 @@ Du hast fünf Herzen. Wer eine Runde verliert, verliert ein Herz, ein Blackjack 
 
 Du startest mit 100 Gold und setzt vor jeder Runde 10, 25, 50, 100 oder alles (Tasten 1 bis 5). Ein Sieg zahlt 1:1, ein Blackjack 3:2, bei Gleichstand kommt der Einsatz zurück. Doppelschlag und Teilen kosten den Einsatz noch einmal. Besiegte Gegner lassen 50, 75, 100 und 150 Gold da. Ist der Beutel leer, ist das Spiel ebenfalls vorbei. Du beginnst dann wieder mit fünf Herzen und 100 Gold, nur der Rekord bleibt. Im Casino heißt das Gold Chips, gerechnet wird gleich. Der Stand nach dem Sieg über den letzten Gegner ist dein Ergebnis, das beste bleibt als Rekord stehen.
 
+### Roulette
+
+Der zweite Modus auf dem Startbild. Du spielst allein gegen die Kugel, mit eigener Kasse (Start 100) und eigenem Rekord. Der Rekord ist der höchste Stand, den du je erreicht hast. Ist die Kasse leer, beginnt eine neue Partie. Blackjack bleibt davon unberührt, und umgekehrt.
+
+Der Kessel ist europäisch mit einer Null, alle 37 Zahlen sind gleich wahrscheinlich.
+
+| Feld | Zahlt |
+|---|---|
+| Einzelne Zahl | 35:1 |
+| Dutzend, Kolonne | 2:1 |
+| Rot, Schwarz, Gerade, Ungerade, 1–18, 19–36 | 1:1 |
+
+Bei der Null verlieren alle Felder außer der Null selbst. Der Vorteil der Bank beträgt auf jedem Feld 1/37, also 2,7 Prozent.
+
 ## Aufbau
 
 | Datei | Inhalt |
 |---|---|
-| `js/engine.js` | Regeln, Herzen und Beute je Gegner, ohne Grafik |
+| `js/engine.js` | Blackjack: Regeln, Herzen und Beute je Gegner, ohne Grafik |
+| `js/roulette.js` | Roulette: Felder, Auszahlungen und Zufall, ohne Grafik |
+| `js/wheel.js` | Roulettekessel mit Kugel |
+| `js/table.js` | Roulette: Setzfeld, Wurf, Kasse und Rekord |
 | `js/pixel.js` | Pixel-Zeichner und Farbreihen |
 | `js/hands.js` | Spieler- und Gegnerhände als Gelenkmodell |
 | `js/rivals.js` | Setzt die Brustbilder der Gegner zusammen |

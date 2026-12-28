@@ -388,6 +388,13 @@ globalThis.BJ = globalThis.BJ || {};
       wallGlow: THEMES[i].flame[1],
       tableGlow: THEMES[0].flame[1],
     }),
+    roulette: {
+      wheel: { wood: 'wood', red: ['#a5242f', '#641420'], black: ['#2a2030', '#140e18'], green: ['#3d7434', '#1f4020'], ink: '#f7e9c4' },
+      start: ['Rot oder Schwarz, Blechmann?', 'Der Kessel ist ehrlich. Meistens.'],
+      spin: ['Nichts geht mehr!', 'Finger weg vom Kessel!'],
+      win: ['Beim Barte meiner Frau!', 'Du hast ja Glück!'],
+      lose: ['Das wandert in meine Truhe.', 'Der Kessel hat immer Durst.'],
+    },
     text: {
       tagline: 'Blackjack um Herzen und Spielgold.',
       money: 'Gold',

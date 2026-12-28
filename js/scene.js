@@ -87,6 +87,8 @@ globalThis.BJ = globalThis.BJ || {};
       this.deckCount = 52;
       this.hand = { x: 0, y: 0, pose: 'rest', card: null };
       this.rivalHand = { x: 0, y: 0, visible: false, pose: 'pinch', card: null };
+      this.wheel = null; // Roulette: { rot, ball, win }, ersetzt Stapel und Karten
+      this.covered = false; // das Setzfeld verdeckt den Tisch
       this.shake = 0;
       this.rivalHit = 0;
       this.talkUntil = 0;
@@ -104,7 +106,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     setStyle(style) {
       this.style = style;
-      const kit = this.kits[style.id] = this.kits[style.id] || { art: style.cards(), coins: style.coins(), rivals: [], arm: 0 };
+      const kit = this.kits[style.id] = this.kits[style.id] || { art: style.cards(), coins: style.coins(), wheel: BJ.makeWheel(style.roulette.wheel), rivals: [], arm: 0 };
       const arm = this.L.H + 40 - this.L.dealerY;
       if (kit.arm < arm) {
         kit.arm = arm;
@@ -175,10 +177,14 @@ globalThis.BJ = globalThis.BJ || {};
         g.drawImage(img, lampX(L) - (img.width >> 1), lampY(L) - img.height + 1);
       }
 
-      const layers = Math.min(5, Math.ceil(this.deckCount / 11));
-      g.fillStyle = 'rgba(12,5,10,.45)';
-      g.fillRect(L.deckX + 2, L.deckY + 3, CARD_W + 1, CARD_H);
-      for (let i = 0; i < layers; i++) g.drawImage(this.kit.art.back, L.deckX, L.deckY - i);
+      if (this.covered) return;
+      if (this.wheel) this.kit.wheel(g, L.cx, L.horizon + BJ.WHEEL_R + 6, this.wheel);
+      else {
+        const layers = Math.min(5, Math.ceil(this.deckCount / 11));
+        g.fillStyle = 'rgba(12,5,10,.45)';
+        g.fillRect(L.deckX + 2, L.deckY + 3, CARD_W + 1, CARD_H);
+        for (let i = 0; i < layers; i++) g.drawImage(this.kit.art.back, L.deckX, L.deckY - i);
+      }
 
       const held = [this.hand.card, this.rivalHand.card];
       for (const c of this.cards) if (!held.includes(c)) this.drawCard(c);

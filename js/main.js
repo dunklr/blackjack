@@ -86,6 +86,7 @@
     if (life.signal.aborted) return;
     if (swappedOut()) { restart(); return; }
     step(now);
+    roulette.tick(now);
     if (now - lastDraw > 15) {
       // Beim Warten trommelt die Ritterhand gelegentlich mit dem Zeigefinger.
       const { hand } = scene;
@@ -181,7 +182,7 @@
   const coinsFor = (gold) => (gold > 0 ? Math.min(MAX_COINS, Math.max(2, Math.ceil(gold / 5))) : 0);
   // Der Beutel ist das Münzsymbol oben links. Seine Höhe hängt vom Gerät ab.
   const purse = () => {
-    const box = document.querySelector('.coin').getBoundingClientRect();
+    const box = document.querySelector(`#${document.body.dataset.view === 'roulette' ? 'roulettePage' : 'game'} .coin`).getBoundingClientRect();
     return { x: Math.round(box.left / scene.L.u), y: Math.round(box.top / scene.L.u) };
   };
   const rivalChest = () => ({ x: scene.L.cx - 5, y: scene.L.horizon - 14 });
@@ -288,8 +289,8 @@
   }
 
   let sayTimer = 0;
-  function say(kind) {
-    const text = pick(foe().lines[kind]);
+  function say(kind, lines = foe().lines) {
+    const text = pick(lines[kind]);
     const el = $('speech');
     el.textContent = text;
     el.hidden = false;
@@ -306,6 +307,7 @@
     $('split').hidden = !(duel && duel.canSplit);
     live('message', message);
     $('message').hidden = !message;
+    $('menu').hidden = mode !== 'bet'; // Mitten in der Runde gibt es kein Zurück
     if (mode === 'bet') showBets();
   }
 
@@ -588,17 +590,39 @@
     for (const el of document.querySelectorAll('[data-text]')) el.textContent = style.text[el.dataset.text];
     for (const b of $('styles').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === style.id);
     for (const id in texts) live(id, texts[id]);
-    if (duel) { showHearts(); hush(); } else showTitleTexts();
+    showTitleTexts();
+    if (duel) showHearts();
+    if (!$('speech').hidden) hush();
+    roulette.refresh();
   }
   function showTitleTexts() {
     const running = save.rival > 0 || save.rounds > 0;
-    $('best').hidden = !save.best;
-    $('best').textContent = `Rekord: ${save.best} ${style.text.money}`;
-    $('play').textContent = running ? `Weiter gegen ${rivalNow().short}` : 'An den Tisch';
+    const records = [['Blackjack', save.best], ['Roulette', roulette.best]].filter(([, n]) => n);
+    $('best').hidden = !records.length;
+    $('best').textContent = `Rekord: ${records.map(([name, n]) => `${name} ${n}`).join(' · ')}`;
+    $('play').textContent = running ? `Weiter gegen ${rivalNow().short}` : 'Blackjack';
     $('restart').hidden = !running;
   }
 
+  const roulette = BJ.rouletteTable({
+    scene, tween, wait, say, hush, live, sheet, calm, purse, chest: rivalChest,
+    style: () => style,
+    setBusy: (on) => { busy = on; },
+    leave: showTitle,
+  });
+  function startRoulette() {
+    document.body.dataset.view = 'roulette';
+    duel = null;
+    sprites = { player: [[]], dealer: [] };
+    scene.cards = [];
+    scene.showRival = true;
+    scene.setRival(0);
+    controls('none');
+    roulette.open();
+  }
+
   function showTitle() {
+    roulette.close();
     duel = null;
     busy = false;
     document.body.dataset.view = 'title';
@@ -615,6 +639,8 @@
 
   // --- Bedienung ---
   $('play').onclick = startDuel;
+  $('roulette').onclick = startRoulette;
+  $('menu').onclick = () => { if (!busy) showTitle(); };
   $('restart').onclick = () => { save = newRun(); store(); startDuel(); };
   $('hit').onclick = () => act('hit');
   $('stand').onclick = () => act('stand');
@@ -636,7 +662,11 @@
     if (duel && !$('bets').hidden) showBets(); // Fokus zurück, damit Enter die Runde startet
   };
   const rules = $('rules');
-  for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => { rules.showModal(); rules.scrollTop = 0; };
+  for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => {
+    const { view } = document.body.dataset;
+    $('blackjackRules').hidden = view === 'roulette';
+    $('rouletteRules').hidden = view === 'game';
+    rules.showModal(); rules.scrollTop = 0; };
   function showMute() {
     $('mute').textContent = save.muted ? 'Ton an' : 'Ton aus';
   }
@@ -662,12 +692,13 @@
     root.setProperty('--player-y', L.playerY);
     document.body.classList.toggle('narrow', !L.wide);
     document.body.classList.toggle('low', L.horizon < 130);
-    if (old && !duel) titleCards();
+    if (old && document.body.dataset.view === 'title') titleCards();
     sprites.player.forEach((list, h) => list.forEach((c, i) => Object.assign(c, spot('player', i, list.length, h))));
     sprites.dealer.forEach((c, i) => Object.assign(c, spot('dealer', i, sprites.dealer.length)));
-    if (!busy) Object.assign(scene.hand, rest());
+    if (!busy && !roulette.active) Object.assign(scene.hand, rest());
     scene.coins.forEach((c, i) => Object.assign(c, coinSpot(L, i)));
     if (duel) { showTotals(); showGold(); }
+    roulette.refresh(true);
   }
   let resizeTimer = 0;
   const resizeSoon = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); };

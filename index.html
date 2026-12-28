@@ -19,7 +19,8 @@
       <p id="tagline"></p>
       <p id="best" hidden></p>
       <div class="row">
-        <button id="play" class="btn gold">An den Tisch</button>
+        <button id="play" class="btn gold">Blackjack</button>
+        <button id="roulette" class="btn gold">Roulette</button>
         <button id="restart" class="btn" hidden>Von vorn</button>
         <button class="btn" data-rules>Regeln</button>
       </div>
@@ -31,13 +32,12 @@
         <div class="fighter"><b>Du <i class="coin"></i><span id="gold" aria-label="Dein Gold"></span></b><span id="playerHearts" class="hearts" role="img"></span></div>
         <div class="fighter right"><b id="rivalName"></b><span id="rivalHearts" class="hearts" role="img"></span></div>
       </header>
-      <p id="speech" hidden></p>
       <output id="rivalTotal" class="total" aria-label="Wert des Gegners" hidden></output>
       <output id="playerTotal" class="total" aria-label="Dein Wert" hidden></output>
       <output id="splitTotal" class="total" aria-label="Wert deiner rechten Hand" hidden></output>
       <p id="bet" hidden></p>
       <footer>
-        <p id="message" role="status" hidden></p>
+        <p id="message" class="message" role="status" hidden></p>
         <div id="moves" class="row" hidden>
           <button id="hit" class="btn gold"><u>K</u>arte</button>
           <button id="stand" class="btn"><u>H</u>alten</button>
@@ -52,12 +52,41 @@
           <button class="btn" data-bet="all">Alles</button>
         </div>
       </footer>
-      <nav>
-        <button class="small" data-rules>Regeln</button>
-        <button class="small" id="nextStyle">Stil</button>
-        <button class="small" id="mute">Ton aus</button>
-      </nav>
     </section>
+
+    <section id="roulettePage" aria-label="Roulettetisch">
+      <header>
+        <div class="fighter"><b>Du <i class="coin"></i><span id="rGold" class="gold" aria-label="Dein Stand"></span></b><span id="rStake"></span></div>
+        <div class="fighter right"><span id="rHistory" aria-label="Letzte Zahlen"></span><span id="rBest"></span></div>
+      </header>
+      <div id="betting">
+        <div id="board" role="group" aria-label="Setzfeld"></div>
+        <div id="controls">
+          <div id="chips" role="group" aria-label="Höhe des Einsatzes"></div>
+          <div class="row">
+            <button id="rRepeat" class="btn">Wie eben</button>
+            <button id="rUndo" class="btn">Zurück</button>
+            <button id="rClear" class="btn">Leeren</button>
+            <button id="rSpin" class="btn gold">Drehen</button>
+          </div>
+        </div>
+      </div>
+      <footer>
+        <p id="rMessage" class="message" role="status" hidden></p>
+        <div id="rAfter" class="row" hidden>
+          <button id="rNext" class="btn gold">Neu setzen</button>
+          <button id="rAgain" class="btn">Nochmal so</button>
+        </div>
+      </footer>
+    </section>
+
+    <p id="speech" hidden></p>
+    <nav>
+      <button class="small" id="menu">Menü</button>
+      <button class="small" data-rules>Regeln</button>
+      <button class="small" id="nextStyle">Stil</button>
+      <button class="small" id="mute">Ton aus</button>
+    </nav>
 
     <section id="sheet" class="panel" role="dialog" aria-labelledby="sheetTitle" hidden>
       <h2 id="sheetTitle"></h2>
@@ -71,6 +100,8 @@
 
   <dialog id="rules" class="panel" aria-labelledby="rulesTitle">
     <h2 id="rulesTitle">Regeln</h2>
+    <div id="blackjackRules">
+    <h3>Blackjack</h3>
     <ul>
       <li>Komm näher an 21 als dein Gegner, aber nicht darüber.</li>
       <li>Bube, Dame und König zählen 10, das Ass 11 oder 1.</li>
@@ -82,18 +113,34 @@
       <li><b>Blackjack:</b> Ass und Zehnerkarte auf Anhieb nehmen deinem Gegner zwei Herzen und zahlen 3 zu 2.</li>
       <li><b><span data-text="money"></span>:</b> Du startest mit 100. Ein Sieg zahlt deinen Einsatz noch einmal obendrauf, besiegte Gegner lassen etwas da. Ist alles weg, ist das Spiel auch vorbei. Dann fängst du ganz von vorn an. Dein Stand am Ende ist dein Ergebnis.</li>
     </ul>
+    </div>
+    <div id="rouletteRules">
+    <h3>Roulette</h3>
+    <ul>
+      <li>Wähle unten die Höhe des Einsatzes und tippe auf ein Feld. Du kannst auf beliebig viele Felder setzen und mehrmals auf dasselbe.</li>
+      <li>Die Kugel fällt auf eine von 37 Zahlen, 0 bis 36. Alle sind gleich wahrscheinlich.</li>
+      <li><b>Einzelne Zahl:</b> zahlt 35 zu 1.</li>
+      <li><b>Dutzend oder Kolonne (2:1):</b> zwölf Zahlen, zahlt 2 zu 1.</li>
+      <li><b>Rot, Schwarz, Gerade, Ungerade, 1–18, 19–36:</b> zahlt 1 zu 1.</li>
+      <li>Bei der Null verlieren alle Felder außer der Null selbst. Das ist der Vorteil der Bank, auf Dauer 2,7 Prozent.</li>
+      <li>Roulette hat eine eigene Kasse. Du startest mit 100. Ist alles weg, beginnt eine neue Partie. Dein Rekord ist der höchste Stand, den du erreichst.</li>
+    </ul>
+    </div>
     <form method="dialog"><button class="btn gold">Verstanden</button></form>
   </dialog>
 
   <script src="js/engine.js"></script>
+  <script src="js/roulette.js"></script>
   <script src="js/pixel.js"></script>
   <script src="js/hands.js"></script>
   <script src="js/rivals.js"></script>
   <script src="js/cards.js"></script>
+  <script src="js/wheel.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/styles/mittelalter.js"></script>
   <script src="js/styles/casino.js"></script>
   <script src="js/sound.js"></script>
+  <script src="js/table.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

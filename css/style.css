@@ -27,7 +27,7 @@ body {
 canvas { position: fixed; inset: 0 auto auto 0; image-rendering: pixelated; }
 #clearTop { position: fixed; top: 0; width: 1px; height: var(--clear-top); visibility: hidden; }
 main > section { position: fixed; inset: 0; }
-[data-view='title'] #game, [data-view='game'] #title { display: none; }
+[data-view='title'] :is(#game, #roulettePage, nav), [data-view='game'] :is(#title, #roulettePage), [data-view='roulette'] :is(#title, #game) { display: none; }
 
 /* Knöpfe: Holz mit Metallkante, beim Drücken sinken sie ein. */
 .btn, .small { font: inherit; color: inherit; border: 0; cursor: pointer; }
@@ -82,13 +82,13 @@ header { display: flex; justify-content: space-between; gap: calc(6 * var(--u));
 .heart.lost { animation: lost 0.9s steps(6); }
 @keyframes lost { 0%, 40% { background-image: var(--heart); transform: scale(1.5); } 60% { transform: translateY(calc(-3 * var(--u))); } }
 .coin { display: inline-block; width: calc(11 * var(--u)); height: calc(7 * var(--u)); margin: 0 calc(2 * var(--u)) 0 calc(4 * var(--u)); background: var(--coin) 0 0 / 100% 100%; image-rendering: pixelated; }
-#gold { color: #f7d777; font-variant-numeric: tabular-nums; }
+#gold, .gold:not(.btn) { color: #f7d777; font-variant-numeric: tabular-nums; }
 #bet { position: absolute; color: #f7d777; line-height: 1; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
 .narrow #bet { left: calc(6 * var(--u)); top: calc((var(--horizon) - 24) * var(--u)); width: min-content; }
 
 /* Sprechblase */
 #speech {
-  position: absolute;
+  position: fixed;
   left: calc(50% + 34 * var(--u)); top: calc((var(--horizon) - 82) * var(--u));
   max-width: calc(110 * var(--u));
   padding: calc(3 * var(--u)) calc(5 * var(--u));
@@ -125,23 +125,51 @@ footer {
   pointer-events: none;
 }
 footer > * { pointer-events: auto; }
-#message {
+.message {
   padding: calc(3 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
   background: var(--ink); text-align: center; text-wrap: balance;
   box-shadow: inset 0 0 0 var(--u) #6b3a1c;
 }
 /* Im Querformat steht die Meldung an der Tischkante, damit unten Platz für die Einsätze bleibt. */
-body:not(.narrow) #message { position: fixed; left: 50%; bottom: calc(100% - var(--horizon) * var(--u)); transform: translateX(-50%); width: max-content; max-width: 92vw; }
+body:not(.narrow) .message { position: fixed; left: 50%; bottom: calc(100% - var(--horizon) * var(--u)); transform: translateX(-50%); width: max-content; max-width: 92vw; }
 .narrow #bets .btn { padding-inline: calc(4 * var(--u)); }
-nav { position: absolute; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; }
+nav { position: fixed; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; }
 .small { min-height: 32px; padding: calc(1 * var(--u)) 0; background: none; color: #d8bf98; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink); }
-.narrow nav { left: auto; right: calc(6 * var(--u)); bottom: auto; top: calc((var(--horizon) - 54) * var(--u)); align-items: flex-end; }
+.narrow nav { left: auto; right: calc(6 * var(--u)); bottom: auto; top: calc((var(--horizon) - 70) * var(--u)); align-items: flex-end; }
 .small:hover { color: #fff6dc; }
 .narrow footer { bottom: 0; flex-direction: column; padding-bottom: max(calc(10 * var(--u)), env(safe-area-inset-bottom)); }
 .narrow footer .row { gap: calc(4 * var(--u)); flex-wrap: nowrap; }
 /* Vier Züge passen im Hochformat nicht nebeneinander. */
 .narrow #moves:has(#split:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; }
 .narrow footer .btn { padding-inline: calc(5 * var(--u)); }
+
+/* Roulette: Setzfeld über dem Tisch, im Hochformat füllt es die Seite. */
+#roulettePage { display: flex; flex-direction: column; }
+#rHistory { display: flex; gap: var(--u); min-height: 20px; }
+#rHistory i { font-style: normal; min-width: 24px; padding: 1px 3px 2px; text-align: center; line-height: 1; text-shadow: none; }
+#rBest, #rStake { line-height: 1; }
+.red { background: #a5242f; } .black { background: #211926; } .green { background: #2f6630; } .plain { background: #6b1c28; }
+#betting { margin-top: auto; display: flex; flex-direction: column; gap: calc(3 * var(--u)); padding: 0 90px calc(4 * var(--u)); }
+#board { display: grid; gap: 2px; padding: 2px; background: #d3a04a; box-shadow: 0 0 0 var(--u) var(--ink); width: 100%; max-width: 980px; margin: 0 auto; grid-template: repeat(5, clamp(32px, calc(15 * var(--u)), 58px)) / repeat(14, 1fr); }
+.field { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; font: inherit; line-height: 1; color: #fff3d4; cursor: pointer; touch-action: manipulation; }
+.field:hover { filter: brightness(1.2); }
+.field:active { filter: brightness(1.5); }
+.stake { position: absolute; right: 1px; top: 1px; min-width: 22px; padding: 2px 4px 3px; font-style: normal; font-size: 17px; line-height: 0.9; text-align: center; background: #f2c14e; color: #2b0f14; box-shadow: inset 0 0 0 2px #8a4f22, 0 0 0 1px var(--ink); pointer-events: none; }
+#controls { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(3 * var(--u)) calc(8 * var(--u)); }
+#chips { display: flex; gap: calc(3 * var(--u)); }
+#chips .btn { min-width: 44px; padding-inline: 6px; }
+#chips [aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
+#controls .row { flex-wrap: nowrap; gap: calc(4 * var(--u)); }
+#controls .row .btn { padding-inline: calc(5 * var(--u)); }
+.narrow #betting { flex: 1 1 0; min-height: 0; margin-top: 8px; padding: 0 calc(5 * var(--u)) calc(38px + max(4px, env(safe-area-inset-bottom, 0px) - 8px)); }
+.narrow #board { flex: 1 1 0; min-height: 0; grid-template: repeat(14, minmax(0, 1fr)) / 1.25fr 1.15fr 1fr 1fr 1fr; }
+.narrow .field[style*='span 4'] { writing-mode: vertical-rl; }
+.narrow .field[style*='span 4'] .stake { writing-mode: horizontal-tb; }
+.narrow #controls { flex-direction: column; align-items: center; }
+.narrow[data-view='roulette'] nav { flex-direction: row; justify-content: space-between; left: calc(8 * var(--u)); right: calc(8 * var(--u)); top: auto; bottom: max(2px, env(safe-area-inset-bottom, 0px) - 8px); }
+.narrow[data-view='roulette'] footer { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
+[data-style='casino'] .red { background: #b3202f; } [data-style='casino'] .black { background: #14161f; } [data-style='casino'] .green { background: #1f7a4c; } [data-style='casino'] .plain { background: #0f4a30; }
+[data-style='casino'] .stake { background: #f4f2ec; color: #16161e; box-shadow: inset 0 0 0 2px #2c5fa8, 0 0 0 1px var(--ink); }
 
 /* Tafeln */
 .panel {
@@ -155,6 +183,7 @@ main > #sheet { inset: 50% auto auto 50%; transform: translate(-50%, -50%); text
 .panel p { margin: calc(4 * var(--u)) 0 calc(8 * var(--u)); text-wrap: pretty; }
 dialog.panel { inset: var(--clear-top) 0 env(safe-area-inset-bottom, 0px); margin: auto; max-height: calc(100dvh - 24px - var(--clear-top) - env(safe-area-inset-bottom, 0px)); overflow: auto; font-size: max(18px, calc(8 * var(--u))); user-select: text; }
 dialog::backdrop { background: rgb(12 5 10 / 0.6); }
+dialog h3 { font-weight: 400; font-size: 1.25em; margin-top: calc(4 * var(--u)); }
 dialog ul { padding-left: 1.2em; margin: calc(3 * var(--u)) 0 calc(6 * var(--u)); }
 dialog b { font-weight: 400; color: #84202c; }
 dialog li { margin-bottom: 0.3em; }
@@ -179,5 +208,5 @@ dialog form { text-align: center; }
 [data-style='casino'] :is(.panel h2, dialog b) { color: #a51a2a; }
 [data-style='casino'] .total { box-shadow: inset 0 0 0 var(--u) #c9a24a; }
 [data-style='casino'] .total.active { background: #b3202f; color: #fff8ec; box-shadow: inset 0 0 0 var(--u) #ee7a70, 0 0 0 var(--u) var(--ink); }
-[data-style='casino'] #message { box-shadow: inset 0 0 0 var(--u) #8a6a2c; }
+[data-style='casino'] .message { box-shadow: inset 0 0 0 var(--u) #8a6a2c; }
 [data-style='casino'] .small { color: #c3c7d2; }
