@@ -7,7 +7,7 @@ const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark }
 const loaded = (...dice) => { const list = dice.flat(); return () => { if (!list.length) throw new Error('keine Würfel mehr'); return (list.shift() - 0.5) / 6; }; };
 const table = (state, ...dice) => { const g = new Schock({ begin: 0, ...state }, loaded(...dice)); g.start(); return g; };
 // Alle würfeln einmal und bleiben stehen
-function once(g, dark = false) { g.call(dark); while (g.phase === 'roll') { g.roll(); if (!dark) g.stay(); } return g.settle(); }
+function once(g, dark = false) { g.call(dark); while (g.phase === 'roll') { g.roll(); if (g.options.stay && g.turn === g.begin) g.stay(); } return g.settle(); }
 
 test('Rangfolge und Deckel', () => {
   const order = [[1, 1, 1], [6, 1, 1], [1, 2, 1], [6, 6, 6], [2, 2, 2], [4, 5, 6], [3, 1, 2], [6, 6, 5], [6, 6, 1], [6, 5, 5], [6, 4, 2], [5, 5, 4], [2, 2, 1]];
@@ -87,7 +87,7 @@ test('Der Erste gibt die Zahl der Würfe vor', () => {
   assert.deepEqual([g.turn, g.limit], [1, 3]); // Nach dem dritten Wurf geht es von selbst weiter
   const h = table({}, [6, 4, 2], [1, 3, 5]);
   h.call(false); h.roll(); h.stay(); h.roll();
-  assert.equal(h.options.roll, false);
+  assert.deepEqual([h.turn, h.players[1].used], [2, 1]); // Mehr als einen Wurf gibt es nicht
 });
 
 test('Jeder Würfel darf liegen bleiben, mindestens einer kommt in den Becher', () => {
@@ -122,9 +122,9 @@ test('General und Straße nur aus einem Wurf, Schock auch zusammengesetzt', () =
   const g = table({}, [4, 4, 2], [4], [5, 3, 1], [2, 2, 2], [3, 4, 1], [5], [1, 6, 5], [1], [6, 5, 3]);
   g.call(false);
   g.roll(); g.roll([0, 1]); g.stay();
-  g.roll(); g.roll(); g.stay();
-  g.roll(); g.roll([0, 1]); g.stay();
-  g.roll(); g.roll([0, 1]); g.stay();
+  g.roll(); g.roll(); // Beim zweiten und letzten Wurf geht es von selbst weiter
+  g.roll(); g.roll([0, 1]);
+  g.roll(); g.roll([0, 1]);
   g.roll(); g.stay();
   const r = g.settle();
   assert.deepEqual(r.rated.map((x) => x.name), ['4-4-4', 'General 2', '5-4-3', 'Schock 6', '6-5-3']);
@@ -159,7 +159,7 @@ test('Nur wer anwürfelt, würfelt offen', () => {
   g.roll();
   assert.deepEqual([g.view(1).dice, g.view(0).others[0].dice, g.view(2).others[1].dice], [[3, 3, 2], [], []]);
   g.roll([2]); // nur die liegen gelassene Zwei ist zu sehen
-  assert.deepEqual([g.view(1).dice, g.view(2).others[1].dice], [[4, 4, 2], [2]]);
+  assert.deepEqual([g.view(1).dice, g.view(2).others[1].dice], [[], [2]]);
   const before = JSON.stringify([0, 2, 3, 4].map((s) => g.view(s)));
   g.players[1].dice = [1, 1, 2];
   assert.equal(JSON.stringify([0, 2, 3, 4].map((s) => g.view(s))), before);
@@ -175,6 +175,21 @@ test('Dritter und dunkler Wurf bleiben auch beim Ersten verdeckt', () => {
   const dark = table({}, [6, 4, 2]);
   dark.call(true); dark.roll();
   assert.deepEqual(dark.view(1).others[0].dice, []);
+});
+
+test('Der letzte erlaubte Wurf bleibt verdeckt, auch wenn der Erste weniger als drei vorgibt', () => {
+  const two = table({}, [6, 4, 2], [4, 4, 4], [3, 3, 2], [5]);
+  two.call(false);
+  two.roll(); two.roll(); two.stay();
+  assert.deepEqual(two.view(1).others[0].dice, [4, 4, 4]); // Was der Erste gezeigt hat, bleibt offen
+  two.roll();
+  assert.deepEqual(two.view(1).dice, [3, 3, 2]);
+  two.roll([0, 1]);
+  assert.deepEqual([two.turn, two.view(1).dice, two.view(2).others[1].dice], [2, [], [3, 3]]);
+  const one = table({}, [6, 4, 2], [3, 3, 2]);
+  one.call(false);
+  one.roll(); one.stay(); one.roll();
+  assert.deepEqual([one.turn, one.view(1).dice, one.view(2).others[1].dice], [2, [], []]);
 });
 
 test('Sechsen aus verschiedenen Würfen werden nicht zur Eins', () => {

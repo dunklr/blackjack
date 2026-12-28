@@ -60,8 +60,12 @@ globalThis.BJ = globalThis.BJ || {};
       this.phase = 'roll';
     }
 
-    // Der dunkle und jeder dritte Wurf bleiben auch für den Werfer verdeckt, bis alle aufdecken.
-    blind(seat) { return this.dark || this.players[seat].used === THROWS; }
+    // Der letzte erlaubte Wurf bleibt auch für den Werfer verdeckt, bis alle aufdecken. Der Erste legt die Zahl
+    // erst mit dem Stehenlassen fest, sein erster und zweiter Wurf liegen dann schon offen.
+    blind(seat) {
+      const { used } = this.players[seat];
+      return this.dark || used === THROWS || (seat !== this.begin && used === this.limit);
+    }
 
     // Nur wer anwürfelt, würfelt für alle sichtbar. Die anderen kennen ihren ersten und zweiten Wurf allein.
     open(seat) { return seat === this.begin && !this.blind(seat); }

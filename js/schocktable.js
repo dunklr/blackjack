@@ -121,7 +121,7 @@ globalThis.BJ = globalThis.BJ || {};
       const dark = table.dark && phase !== 'idle' && phase !== 'call';
       const setLimit = phase === 'roll' && !dark && table.turn !== table.begin;
       const count = mine && phase === 'roll' && table.players[0].used;
-      $('sPile').textContent = dark ? 'Dunkel im Ersten, doppelt' : count === 2 ? 'Der 3. Wurf bleibt verdeckt' : count ? `Wurf ${count} von höchstens ${table.limit}` : setLimit ? `Höchstens ${throws(table.limit)}` : pile ? `Stapel ${pile}` : 'Stapel leer';
+      $('sPile').textContent = dark ? 'Dunkel im Ersten, doppelt' : count && count === table.limit - 1 ? `Der ${table.limit}. Wurf bleibt verdeckt` : count ? `Wurf ${count} von höchstens ${table.limit}` : setLimit ? (table.limit === 1 ? 'Nur 1 Wurf, verdeckt' : `Höchstens ${throws(table.limit)}`) : pile ? `Stapel ${pile}` : 'Stapel leer';
       place($('sPile'), pileX(), L.boardY + 33);
       for (const seat of RIVALS) {
         const plate = $(`sSeat${seat}`);
@@ -269,12 +269,6 @@ globalThis.BJ = globalThis.BJ || {};
         const seat = table.turn;
         if (seat === 0) {
           const me = table.players[0];
-          if (me.used && !table.options.roll) { // Mehr Würfe gibt es nicht
-            show();
-            await wait(650);
-            table.stay();
-            continue;
-          }
           mine = true;
           // Einsen und zuvor Gehaltenes bleiben von selbst liegen, ein Tipp ändert das.
           held = me.dice.map((v, i) => v === 1 || !!me.held[i]);
