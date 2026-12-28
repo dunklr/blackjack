@@ -27,26 +27,46 @@ globalThis.BJ = globalThis.BJ || {};
     out.gain.setValueAtTime(out.gain.value, t);
     out.gain.linearRampToValueAtTime(to, t + seconds);
   }
+  const create = () => { session(); return new (window.AudioContext || window.webkitAudioContext)(); };
+  function adopt(context) {
+    ac = context;
+    out = ac.createGain();
+    out.connect(ac.destination);
+    freshEffects();
+    // Was vor der Freigabe oder über eine Pause hinweg läuft, bleibt auf dem iPhone stumm.
+    // Deshalb beginnt die Musik erst, wenn der Ton wirklich läuft, und nach jeder Pause neu an derselben Stelle.
+    context.onstatechange = () => {
+      if (context !== ac) return;
+      if (context.state === 'running') music(); else cut();
+    };
+  }
   function wake() {
     if (!on || document.hidden) return null;
     try {
-      if (!ac) {
-        session();
-        ac = new (window.AudioContext || window.webkitAudioContext)();
-        out = ac.createGain();
-        out.connect(ac.destination);
-        freshEffects();
-      }
-      if (ac.state !== 'running') ac.resume().catch(() => {}); // auch „interrupted“ nach einem Anruf
+      if (!ac) adopt(create());
+      if (ac.state !== 'running') { cut(); ac.resume().then(music).catch(() => {}); } // auch „interrupted“ nach einem Anruf
       music();
       return ac;
     } catch { return null; }
   }
+  // Jeder Tipp weckt den Ton. Steht die Uhr seit dem letzten Tipp still, hängt er, und nur ein neuer hilft.
+  let seen = null;
+  function tapped() {
+    const now = performance.now();
+    if (ac && seen && seen.ac === ac && on && now - seen.at > 600 && ac.currentTime === seen.clock) {
+      cut();
+      ac.close().catch(() => {});
+      ac = null;
+    }
+    if (wake() && !(seen && seen.ac === ac && seen.clock === ac.currentTime)) seen = { ac, at: now, clock: ac.currentTime };
+  }
   // --- Hintergrundmusik, siehe music.js ---
   const LEVEL = 0.26;
   const reels = {}; // fertig gerechnete Stücke je Stil
+  const reel = (name) => (reels[name] = reels[name] || compose(name));
+  const spots = {}; // wo das Stück zuletzt war
   let theme = '';
-  let playing = null; // { name, source, gain }
+  let playing = null; // { name, source, gain, from, length }
   function compose(name) {
     const local = () => new Promise((done) => setTimeout(() => done(BJ.studio()[name]()), 50));
     return new Promise((done, fail) => {
@@ -64,10 +84,22 @@ globalThis.BJ = globalThis.BJ || {};
     buffer.getChannelData(1).set(r);
     return buffer;
   }
+  function letGo() {
+    const { name, from, length } = playing;
+    spots[name] = (ac.currentTime - from) % length;
+    const old = playing;
+    playing = null;
+    return old;
+  }
+  function cut() {
+    if (!playing) return;
+    const { source, gain } = letGo();
+    source.stop();
+    gain.disconnect();
+  }
   function fadeOut() {
     if (!playing) return;
-    const { source, gain } = playing;
-    playing = null;
+    const { source, gain } = letGo();
     const t = ac.currentTime;
     gain.gain.cancelScheduledValues(t);
     gain.gain.setValueAtTime(gain.gain.value, t);
@@ -79,19 +111,21 @@ globalThis.BJ = globalThis.BJ || {};
     const name = theme;
     fadeOut();
     if (!BJ.studio || !name) return;
-    const buffer = await (reels[name] = reels[name] || compose(name).then(tape));
-    if (!ac || theme !== name || playing) return; // inzwischen umgeschaltet
+    const samples = await reel(name);
+    if (!ac || !on || ac.state !== 'running' || theme !== name || playing) return; // inzwischen umgeschaltet oder noch nicht frei
     const source = ac.createBufferSource();
     const gain = ac.createGain();
-    source.buffer = buffer;
+    source.buffer = tape(samples);
     source.loop = true;
     source.connect(gain).connect(out);
     gain.gain.setValueAtTime(0, ac.currentTime);
-    gain.gain.linearRampToValueAtTime(LEVEL, ac.currentTime + 1.5);
-    source.start();
-    playing = { name, source, gain };
+    gain.gain.linearRampToValueAtTime(LEVEL, ac.currentTime + 1);
+    const spot = spots[name] || 0;
+    source.start(0, spot);
+    playing = { name, source, gain, from: ac.currentTime - spot, length: source.buffer.duration };
   }
-  sound.theme = (name) => { theme = name; music(); };
+  // Das Stück entsteht schon beim Laden, damit es beim ersten Tipp bereitliegt.
+  sound.theme = (name) => { theme = name; if (on && BJ.studio) reel(name); music(); };
 
   const rest = () => { if (ac && ac.state === 'running') ac.suspend().catch(() => {}); };
   const start = () => (sound.muted ? null : wake());
@@ -115,7 +149,16 @@ globalThis.BJ = globalThis.BJ || {};
   };
   sound.close = () => { life.abort(); if (ac) ac.close().catch(() => {}); ac = null; };
   // Der Browser gibt den Ton erst nach einem Tipp frei. Im Hintergrund ist Ruhe.
-  for (const type of ['touchend', 'click', 'keydown']) document.addEventListener(type, wake, { capture: true, passive: true, signal: life.signal });
+  for (const type of ['touchend', 'click', 'keydown']) document.addEventListener(type, tapped, { capture: true, passive: true, signal: life.signal });
+  // Manche Browser erlauben Ton schon beim Öffnen, etwa am PC nach häufigem Spielen. Das iPhone nicht.
+  sound.greet = () => {
+    if (!on || ac || document.hidden) return;
+    let probe;
+    try { probe = create(); } catch { return; }
+    setTimeout(() => {
+      if (!ac && on && !life.signal.aborted && !document.hidden && probe.state === 'running') { adopt(probe); music(); } else probe.close().catch(() => {});
+    }, 300);
+  };
   document.addEventListener('visibilitychange', () => { if (document.hidden) rest(); else if (ac) wake(); }, { signal: life.signal });
 
   function tone(freq, at, len, type = 'square', vol = 0.05, to = freq) {

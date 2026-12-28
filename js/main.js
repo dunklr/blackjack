@@ -814,5 +814,6 @@
   applyStyle(style);
   showTitle();
   requestAnimationFrame(frame);
+  sound.greet();
   BJ.started = true; // Ab hier meldet index.html keine Startfehler mehr
 }
