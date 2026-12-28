@@ -44,7 +44,8 @@
   const scene = new Scene($('stage'));
   let duel = null;
   let busy = false;
-  let sprites = { player: [], dealer: [] };
+  // Karten auf dem Tisch; player hat eine Liste je Hand
+  let sprites = { player: [[]], dealer: [] };
 
   // --- Bewegung ---
   const tweens = new Set();
@@ -85,7 +86,11 @@
   }
 
   const grip = (s) => ({ x: s.x + CARD_W - 6, y: s.y + CARD_H - 16 });
-  const handHome = (ms = 260) => { scene.hand.pose = 'rest'; return tween(scene.hand, scene.restSpot(sprites.player.length || 2), ms); };
+  const handHome = (ms = 260) => { scene.hand.pose = 'rest'; return tween(scene.hand, rest(), ms); };
+  const isSplit = () => sprites.player.length > 1;
+  const rest = () => scene.restSpot(sprites.player.at(-1).length || 2, isSplit());
+  const spot = (who, index, count, h) => slot(scene.L, who, index, count, who === 'player' && isSplit() ? h : null);
+  const listOf = (who, h) => (who === 'player' ? sprites.player[h] : sprites.dealer);
 
   async function flip(card) {
     await tween(card, { flip: 0.05 }, 80);
@@ -94,30 +99,30 @@
     await tween(card, { flip: 1 }, 80);
   }
 
-  function spawn(who, data) {
+  function spawn(who, data, h = 0) {
     const L = scene.L;
     const c = { key: data.suit + data.rank, x: L.deckX, y: L.deckY - 3, faceUp: false, flip: 1 };
     scene.cards.push(c);
-    sprites[who].push(c);
+    listOf(who, h).push(c);
     scene.deckCount = Math.max(1, scene.deckCount - 1);
     return c;
   }
-  function regroup(who, count) {
-    return Promise.all(sprites[who].slice(0, count - 1).map((c, i) => tween(c, slot(scene.L, who, i, count), 180)));
+  function regroup(who, count, h = 0) {
+    return Promise.all(listOf(who, h).slice(0, count - 1).map((c, i) => tween(c, spot(who, i, count, h), 180)));
   }
 
   // Die Ritterhand holt eine Karte vom Stapel, legt sie ab und deckt sie auf.
-  async function knightDraws(data) {
+  async function knightDraws(data, h = 0) {
     const { hand, L } = scene;
-    const count = sprites.player.length + 1;
+    const count = sprites.player[h].length + 1;
     hand.pose = 'flat';
     await tween(hand, grip({ x: L.deckX, y: L.deckY - 3 }), 210);
     hand.pose = 'pinch';
-    const c = spawn('player', data);
+    const c = spawn('player', data, h);
     hand.card = c;
     sound.card();
-    regroup('player', count);
-    const target = slot(scene.L, 'player', count - 1, count);
+    regroup('player', count, h);
+    const target = spot('player', count - 1, count, h);
     await tween(hand, grip(target), 260);
     hand.card = null;
     Object.assign(c, target);
@@ -155,7 +160,7 @@
       tween(hand, { x: L.cx - 40 }, 300),
     ]);
     scene.cards = [];
-    sprites = { player: [], dealer: [] };
+    sprites = { player: [[]], dealer: [] };
   }
 
   // --- Anzeige ---
@@ -187,9 +192,12 @@
   function place(el, x, y) { el.style.left = `${x * scene.L.u}px`; el.style.top = `${y * scene.L.u}px`; }
   function showTotals() {
     const L = scene.L;
-    for (const [who, id] of [['player', 'playerTotal'], ['dealer', 'rivalTotal']]) {
-      const list = sprites[who];
-      const open = duel ? duel[who].filter((_, i) => list[i] && list[i].faceUp) : [];
+    const playing = duel && duel.phase === 'player';
+    const rows = [['player', 'playerTotal', 0], ['player', 'splitTotal', 1], ['dealer', 'rivalTotal', 0]];
+    for (const [who, id, h] of rows) {
+      const list = listOf(who, h) || [];
+      const cards = !duel ? [] : who === 'dealer' ? duel.dealer : duel.hands[h] ? duel.hands[h].cards : [];
+      const open = cards.filter((_, i) => list[i] && list[i].faceUp);
       const el = $(id);
       el.hidden = !open.length;
       if (!open.length) continue;
@@ -197,8 +205,13 @@
       const hidden = open.length < list.length;
       el.textContent = hidden ? `${v.total}+?` : v.soft && v.total < 21 ? `${v.total - 10}/${v.total}` : v.total;
       el.classList.toggle('bust', v.total > 21);
-      const s = slot(L, who, 0, list.length);
-      place(el, s.x - 4, s.y + CARD_H / 2);
+      const s = spot(who, 0, list.length, h);
+      const pair = who === 'player' && isSplit();
+      // Bei zwei Händen ist daneben kein Platz, dann liegt der Wert unten auf den Karten.
+      el.classList.toggle('on-card', pair);
+      el.classList.toggle('active', pair && playing && duel.active === h);
+      if (pair) place(el, s.x - 2, s.y + CARD_H - 5);
+      else place(el, s.x - 4, s.y + CARD_H / 2);
     }
   }
 
@@ -218,9 +231,18 @@
     $('moves').hidden = mode !== 'player';
     $('next').hidden = mode !== 'next';
     $('double').disabled = !(duel && duel.canDouble);
+    $('split').hidden = !(duel && duel.canSplit);
     $('message').textContent = message;
     $('message').hidden = !message;
     if (mode === 'next') $('next').focus({ preventScroll: true });
+  }
+
+  function splitText(r, name, h) {
+    const word = (e) => (e.winner === 'player' ? 'gewonnen' : e.winner === 'rival' ? 'verloren' : 'Gleichstand');
+    const [a, b] = r.hands.map(word);
+    const what = a !== b ? `Links ${a}, rechts ${b}.` : a === 'Gleichstand' ? 'Zweimal Gleichstand.' : `Beide Hände ${a}.`;
+    if (r.winner) return `${what} ${r.winner === 'player' ? `${name} verliert` : 'Du verlierst'} ${h}.`;
+    return `${what} ${a === b ? 'Niemand verliert ein Herz.' : 'Das gleicht sich aus.'}`;
   }
 
   function resultText(r) {
@@ -228,6 +250,7 @@
     const d = handValue(duel.dealer).total;
     const name = duel.rival.short;
     const h = r.damage === 1 ? '1 Herz' : `${r.damage} Herzen`;
+    if (r.reason === 'split') return splitText(r, name, h);
     if (r.reason === 'both-blackjack') return 'Beide Blackjack. Niemand verliert ein Herz.';
     if (r.reason === 'push') return `Gleichstand, ${p} zu ${d}. Niemand verliert ein Herz.`;
     if (r.winner === 'player') {
@@ -276,7 +299,7 @@
     busy = true;
     controls('none');
     if (duel.phase === 'settled') hush();
-    $('playerTotal').hidden = $('rivalTotal').hidden = true;
+    $('playerTotal').hidden = $('splitTotal').hidden = $('rivalTotal').hidden = true;
     await sweep();
     if (duel.deal()) scene.deckCount = 52;
     save.rounds++;
@@ -289,7 +312,38 @@
     await proceed();
   }
 
+  // Nach dem Teilen ist nur die Hand hell, die gerade gespielt wird.
+  function markActive() {
+    sprites.player.forEach((list, h) => list.forEach((c) => { c.dim = isSplit() && duel.phase === 'player' && duel.active !== h; }));
+    showTotals();
+  }
+
+  // Zwei gespreizte Finger, dann schiebt die Hand die zweite Karte nach rechts und zieht für beide nach.
+  async function splitMove() {
+    const { hand, L } = scene;
+    const [a, b] = sprites.player[0];
+    hand.pose = 'split';
+    await tween(hand, { x: L.handX + 20, y: L.playerY + CARD_H - 6 }, 200);
+    sound.tap();
+    await wait(260);
+    hand.pose = 'pinch';
+    await tween(hand, grip(b), 140);
+    const drawn = duel.splitPair();
+    sprites.player = [[a], [b]];
+    for (const id of ['playerTotal', 'splitTotal']) $(id).hidden = true;
+    hand.card = b;
+    sound.card();
+    const target = spot('player', 0, 1, 1);
+    await Promise.all([tween(a, spot('player', 0, 1, 0), 240), tween(hand, grip(target), 240)]);
+    hand.card = null;
+    Object.assign(b, target);
+    showTotals();
+    await knightDraws(drawn[0], 0);
+    await knightDraws(drawn[1], 1);
+  }
+
   async function proceed() {
+    markActive();
     if (duel.phase === 'player') {
       controls('player');
       busy = false;
@@ -382,19 +436,24 @@
   async function act(move) {
     if (busy || !duel || duel.phase !== 'player') return;
     if (move === 'double' && !duel.canDouble) return;
+    if (move === 'split' && !duel.canSplit) return;
     busy = true;
     controls('none');
     hush();
     const { hand, L } = scene;
-    if (move === 'hit') {
-      await knightDraws(duel.hit());
+    const h = duel.active;
+    if (move === 'split') {
+      await splitMove();
+    } else if (move === 'hit') {
+      await knightDraws(duel.hit(), h);
     } else if (move === 'stand') {
       duel.stand();
       // Flache Hand über die Karten: "Ich halte."
       hand.pose = 'flat';
-      await tween(hand, { x: L.handX + 24, y: L.playerY + 16 }, 170);
-      await tween(hand, { x: L.handX - 22 }, 150);
-      await tween(hand, { x: L.handX + 30 }, 170);
+      const mid = isSplit() ? spot('player', 0, 1, h).x + CARD_W / 2 : L.handX;
+      await tween(hand, { x: mid + 24, y: L.playerY + 16 }, 170);
+      await tween(hand, { x: mid - 22 }, 150);
+      await tween(hand, { x: mid + 30 }, 170);
     } else {
       const card = duel.double();
       hand.pose = 'fist';
@@ -402,14 +461,14 @@
       await tween(hand, { y: hand.y + 34 }, 70);
       sound.slam();
       await quake(3, 280);
-      await knightDraws(card);
+      await knightDraws(card, h);
     }
     await handHome();
     await proceed();
   }
 
   function titleCards() {
-    sprites = { player: [], dealer: [] };
+    sprites = { player: [[]], dealer: [] };
     scene.cards = ['herzA', 'schellenK'].map((key, i) => ({ key, ...slot(scene.L, 'player', i, 2), faceUp: true, flip: 1 }));
   }
   function showTitle() {
@@ -434,6 +493,7 @@
   $('restart').onclick = () => { save = { ...fresh(), muted: save.muted }; store(); startDuel(); };
   $('hit').onclick = () => act('hit');
   $('stand').onclick = () => act('stand');
+  $('split').onclick = () => act('split');
   $('double').onclick = () => act('double');
   $('next').onclick = () => { if (!busy) playRound(); };
   const rules = $('rules');
@@ -448,7 +508,7 @@
   addEventListener('keydown', (e) => {
     document.body.classList.add('keys');
     if (rules.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    const move = { k: 'hit', h: 'stand', d: 'double' }[e.key.toLowerCase()];
+    const move = { k: 'hit', h: 'stand', d: 'double', t: 'split' }[e.key.toLowerCase()];
     if (move) act(move);
   });
 
@@ -460,11 +520,11 @@
     root.setProperty('--horizon', L.horizon);
     root.setProperty('--player-y', L.playerY);
     document.body.classList.toggle('narrow', !L.wide);
+    document.body.classList.toggle('low', L.horizon < 130);
     if (old && !duel) titleCards();
-    for (const who of ['player', 'dealer']) {
-      sprites[who].forEach((c, i) => Object.assign(c, slot(L, who, i, sprites[who].length)));
-    }
-    if (!busy) Object.assign(scene.hand, scene.restSpot(sprites.player.length || 2));
+    sprites.player.forEach((list, h) => list.forEach((c, i) => Object.assign(c, spot('player', i, list.length, h))));
+    sprites.dealer.forEach((c, i) => Object.assign(c, spot('dealer', i, sprites.dealer.length)));
+    if (!busy) Object.assign(scene.hand, rest());
     if (duel) showTotals();
   }
   let resizeTimer = 0;

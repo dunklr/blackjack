@@ -36,6 +36,7 @@ globalThis.BJ = globalThis.BJ || {};
   const isBlackjack = (cards) => cards.length === 2 && handValue(cards).total === 21;
 
   // Ein Duell gegen einen Gegner. phase: 'idle' | 'player' | 'dealer' | 'settled'
+  // hands enthält eine Hand, nach dem Teilen zwei; active ist die Hand, die gerade gespielt wird.
   class Duel {
     constructor(rivalIndex, rng = Math.random) {
       this.rng = rng;
@@ -43,19 +44,32 @@ globalThis.BJ = globalThis.BJ || {};
       this.playerHearts = PLAYER_HEARTS;
       this.rivalHearts = this.rival.hearts;
       this.deck = newDeck(rng);
-      this.player = [];
+      this.hands = [{ cards: [], doubled: false }];
+      this.active = 0;
       this.dealer = [];
-      this.doubled = false;
       this.phase = 'idle';
       this.result = null;
     }
 
     get over() { return this.playerHearts === 0 || this.rivalHearts === 0; }
 
+    // Karten der Hand, die gerade gespielt wird.
+    get player() { return this.hands[this.active].cards; }
+
+    get split() { return this.hands.length > 1; }
+
     draw(hand) {
+      if (!this.deck.length) this.refill();
       const card = this.deck.pop();
       hand.push(card);
       return card;
+    }
+
+    // Leerer Stapel mitten in der Runde: alles mischen, was nicht auf dem Tisch liegt.
+    refill() {
+      const key = (c) => c.suit + c.rank;
+      const onTable = new Set([...this.dealer, ...this.hands.flatMap((h) => h.cards)].map(key));
+      this.deck = newDeck(this.rng).filter((c) => !onTable.has(key(c)));
     }
 
     // Teilt aus und gibt zurück, ob neu gemischt wurde.
@@ -63,9 +77,9 @@ globalThis.BJ = globalThis.BJ || {};
       if (this.over || (this.phase !== 'idle' && this.phase !== 'settled')) throw new Error('Austeilen nicht möglich');
       const reshuffled = this.deck.length < 20;
       if (reshuffled) this.deck = newDeck(this.rng);
-      this.player = [];
+      this.hands = [{ cards: [], doubled: false }];
+      this.active = 0;
       this.dealer = [];
-      this.doubled = false;
       this.result = null;
       for (let i = 0; i < 2; i++) { this.draw(this.player); this.draw(this.dealer); }
       this.phase = 'player';
@@ -76,27 +90,50 @@ globalThis.BJ = globalThis.BJ || {};
     hit() {
       this.requirePlayer();
       const card = this.draw(this.player);
-      const { total } = handValue(this.player);
-      if (total > 21) this.settle();
-      else if (total === 21) this.phase = 'dealer';
+      if (handValue(this.player).total >= 21) this.endHand();
       return card;
     }
 
     stand() {
       this.requirePlayer();
-      this.phase = 'dealer';
+      this.endHand();
     }
 
     get canDouble() { return this.phase === 'player' && this.player.length === 2; }
 
-    // Doppelschlag: genau eine Karte, danach zählt die Runde zwei Herzen.
+    // Doppelschlag: genau eine Karte, danach zählt diese Hand zwei Herzen.
     double() {
       if (!this.canDouble) throw new Error('Doppelschlag nicht möglich');
-      this.doubled = true;
+      this.hands[this.active].doubled = true;
       const card = this.draw(this.player);
-      if (handValue(this.player).total > 21) this.settle();
-      else this.phase = 'dealer';
+      this.endHand();
       return card;
+    }
+
+    get canSplit() {
+      return this.phase === 'player' && !this.split && this.player.length === 2
+        && handValue([this.player[0]]).total === handValue([this.player[1]]).total;
+    }
+
+    // Teilen: Aus einem Paar werden zwei Hände, jede bekommt eine neue zweite Karte.
+    splitPair() {
+      if (!this.canSplit) throw new Error('Teilen nicht möglich');
+      const [first, second] = this.player;
+      this.hands = [first, second].map((card) => ({ cards: [card], doubled: false }));
+      const drawn = this.hands.map((h) => this.draw(h.cards));
+      if (handValue(this.player).total === 21) this.endHand();
+      return drawn;
+    }
+
+    // Weiter zur nächsten Hand, sonst ist der Gegner dran. Sind alle Hände überkauft, ist die Runde vorbei.
+    endHand() {
+      if (this.active < this.hands.length - 1) {
+        this.active++;
+        if (handValue(this.player).total === 21) this.endHand();
+        return;
+      }
+      if (this.hands.every((h) => handValue(h.cards).total > 21)) this.settle();
+      else this.phase = 'dealer';
     }
 
     // Der Gegner zieht bis 16 und steht ab 17. Gibt die gezogene Karte zurück, sonst null.
@@ -111,20 +148,29 @@ globalThis.BJ = globalThis.BJ || {};
       if (this.phase !== 'player') throw new Error('Du bist nicht am Zug');
     }
 
-    settle() {
-      const p = handValue(this.player).total;
+    judge({ cards, doubled }) {
+      const p = handValue(cards).total;
       const d = handValue(this.dealer).total;
-      const pbj = isBlackjack(this.player);
+      const pbj = !this.split && isBlackjack(cards); // 21 nach dem Teilen ist kein Blackjack
       const dbj = isBlackjack(this.dealer);
-      const stake = this.doubled ? 2 : 1;
-      let r;
-      if (pbj && dbj) r = { winner: null, reason: 'both-blackjack', damage: 0 };
-      else if (pbj) r = { winner: 'player', reason: 'blackjack', damage: 2 };
-      else if (dbj) r = { winner: 'rival', reason: 'blackjack', damage: 1 };
-      else if (p > 21) r = { winner: 'rival', reason: 'bust', damage: stake };
-      else if (d > 21) r = { winner: 'player', reason: 'bust', damage: stake };
-      else if (p === d) r = { winner: null, reason: 'push', damage: 0 };
-      else r = { winner: p > d ? 'player' : 'rival', reason: 'higher', damage: stake };
+      const stake = doubled ? 2 : 1;
+      if (pbj && dbj) return { winner: null, reason: 'both-blackjack', damage: 0 };
+      if (pbj) return { winner: 'player', reason: 'blackjack', damage: 2 };
+      if (dbj) return { winner: 'rival', reason: 'blackjack', damage: 1 };
+      if (p > 21) return { winner: 'rival', reason: 'bust', damage: stake };
+      if (d > 21) return { winner: 'player', reason: 'bust', damage: stake };
+      if (p === d) return { winner: null, reason: 'push', damage: 0 };
+      return { winner: p > d ? 'player' : 'rival', reason: 'higher', damage: stake };
+    }
+
+    settle() {
+      const each = this.hands.map((h) => this.judge(h));
+      let r = each[0];
+      if (this.split) {
+        // Gewonnene und verlorene Herzen werden verrechnet, damit nie beide zugleich fallen.
+        const net = each.reduce((n, e) => n + (e.winner === 'player' ? e.damage : -e.damage), 0);
+        r = { winner: net > 0 ? 'player' : net < 0 ? 'rival' : null, reason: 'split', damage: Math.abs(net), hands: each };
+      }
       if (r.winner === 'player') this.rivalHearts = Math.max(0, this.rivalHearts - r.damage);
       if (r.winner === 'rival') this.playerHearts = Math.max(0, this.playerHearts - r.damage);
       this.result = r;

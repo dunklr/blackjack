@@ -31,10 +31,13 @@ globalThis.BJ = globalThis.BJ || {};
     };
   }
 
-  function slot(L, who, index, count) {
-    const max = L.wide ? 150 : 104;
+  // hand ist null bei einer Hand, nach dem Teilen 0 (links) oder 1 (rechts).
+  function slot(L, who, index, count, hand = null) {
+    const split = hand !== null;
+    const max = split ? (L.wide ? 84 : 68) : L.wide ? 150 : 104;
+    const mid = !split ? L.handX : L.wide ? L.cx + [-60, 40][hand] : L.cx + [-52, 24][hand];
     const step = count > 1 ? Math.min(CARD_W + 3, Math.floor((max - CARD_W) / (count - 1))) : 0;
-    const x0 = Math.round(L.handX - (step * (count - 1) + CARD_W) / 2);
+    const x0 = Math.round(mid - (step * (count - 1) + CARD_W) / 2);
     return { x: x0 + index * step, y: who === 'player' ? L.playerY : L.dealerY };
   }
 
@@ -298,8 +301,14 @@ globalThis.BJ = globalThis.BJ || {};
       this.candleGlow = buildGlow(THEMES.wirt.flame[1], 44);
     }
 
-    restSpot(count = 2) {
+    restSpot(count = 2, split = false) {
       const L = this.L;
+      if (split) {
+        const last = slot(L, 'player', Math.max(0, count - 1), Math.max(1, count), 1);
+        return L.wide
+          ? { x: Math.min(L.W - 34, last.x + CARD_W + 34), y: L.playerY + 20 }
+          : { x: L.W - 40, y: L.playerY + CARD_H + 16 };
+      }
       const s = slot(L, 'player', Math.max(0, count - 1), Math.max(1, count));
       return { x: Math.min(L.W - (L.wide ? 60 : 44), s.x + CARD_W + (L.wide ? 34 : 14)), y: L.playerY + (L.wide ? 14 : 24) };
     }
@@ -384,6 +393,10 @@ globalThis.BJ = globalThis.BJ || {};
       const drop = 2 + Math.round((c.lift || 0) / 2);
       g.fillRect(x + drop, y + drop + (c.lift || 0), w, CARD_H);
       g.drawImage(img, x, y, w, CARD_H);
+      if (c.dim) {
+        g.fillStyle = 'rgba(20,6,14,.5)';
+        g.fillRect(x, y, w, CARD_H);
+      }
     }
   }
 

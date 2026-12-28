@@ -10,7 +10,8 @@ Repository herunterladen (**Code → Download ZIP**), entpacken und `index.html`
 |---|---|
 | K | Karte ziehen |
 | H | Halten |
-| D | Doppelschlag: genau eine Karte, die Runde zählt zwei Herzen |
+| D | Doppelschlag: genau eine Karte, die Hand zählt zwei Herzen |
+| T | Teilen: aus zwei gleich hohen Karten werden zwei Hände |
 
 Du hast fünf Herzen. Wer eine Runde verliert, verliert ein Herz, ein Blackjack von dir nimmt dem Gegner zwei. Der Gegner zieht bis 16 und steht ab 17. Nach einer Niederlage gibt es eine Revanche gegen denselben Gegner. Der Fortschritt bleibt im Browser gespeichert.
 

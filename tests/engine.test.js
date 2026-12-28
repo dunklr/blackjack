@@ -93,11 +93,78 @@ test('Herzen fallen nie unter null, danach wird nicht mehr ausgeteilt', () => {
   assert.throws(() => d.deal());
 });
 
+test('Teilen: nur bei gleichem Wert und nur einmal', () => {
+  assert.ok(duel('8 K 8 9').canSplit);
+  assert.ok(duel('K K D 9').canSplit);
+  assert.ok(!duel('8 K 9 9').canSplit);
+  assert.throws(() => duel('8 K 9 9').splitPair());
+  const d = duel('8 K 8 9 8 8');
+  d.splitPair();
+  assert.deepEqual(d.hands.map((h) => h.cards.map((c) => c.rank)), [['8', '8'], ['8', '8']]);
+  assert.ok(!d.canSplit);
+});
+
+test('Teilen: beide Hände werden nacheinander gespielt', () => {
+  const d = duel('8 K 8 9 3 K K');
+  d.splitPair();
+  assert.equal(d.active, 0);
+  d.hit(); // 8+3+K = 21, weiter zur zweiten Hand
+  assert.equal(d.active, 1);
+  assert.equal(d.phase, 'player');
+  d.stand(); // 18 gegen 19
+  assert.deepEqual(finish(d).hands.map((h) => h.winner), ['player', 'rival']);
+  assert.equal(d.result.winner, null);
+  assert.equal(d.result.damage, 0);
+  assert.equal(d.playerHearts, 5);
+  assert.equal(d.rivalHearts, 3);
+});
+
+test('Teilen: zwei gewonnene Hände zählen zusammen, Doppelschlag extra', () => {
+  const d = duel('8 K 8 8 3 K K');
+  d.splitPair();
+  d.double(); // 21, zählt zwei
+  d.hands[1].cards[1].rank = 'A'; // 19
+  d.stand();
+  assert.equal(finish(d).damage, 3);
+  assert.equal(d.rivalHearts, 0);
+});
+
+test('Teilen: eine überkaufte Hand beendet die Runde nicht, zwei schon', () => {
+  const d = duel('8 K 8 9 6 6 K K');
+  d.splitPair();
+  d.hit();
+  assert.equal(d.phase, 'player');
+  d.hit();
+  assert.equal(d.phase, 'settled');
+  assert.equal(d.dealer.length, 2);
+  assert.equal(d.playerHearts, 3);
+});
+
+test('Teilen: Ass und König danach sind 21, aber kein Blackjack', () => {
+  const d = duel('A K A 9 K D');
+  d.splitPair();
+  assert.equal(d.phase, 'dealer');
+  const r = finish(d);
+  assert.deepEqual(r.hands.map((h) => h.damage), [1, 1]);
+  assert.equal(d.rivalHearts, 1);
+});
+
+test('Leerer Stapel wird ohne die Karten auf dem Tisch neu gemischt', () => {
+  const d = new Duel(0);
+  d.hands[0].cards = cards('A 2');
+  d.dealer = cards('3 4');
+  d.deck = [];
+  d.draw(d.player);
+  assert.equal(d.deck.length, 47);
+  assert.ok(!d.deck.some((c) => c.suit === 'herz' && 'A234'.includes(c.rank)));
+});
+
 test('Zufällige Duelle laufen immer zu Ende', () => {
   for (let n = 0; n < 2000; n++) {
     const d = new Duel(n % RIVALS.length);
     while (!d.over) {
       d.deal();
+      if (d.canSplit) d.splitPair();
       while (d.phase === 'player') handValue(d.player).total < 16 ? d.hit() : d.stand();
       finish(d);
       assert.ok(d.result);

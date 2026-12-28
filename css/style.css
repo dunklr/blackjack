@@ -93,6 +93,9 @@ header { display: flex; justify-content: space-between; gap: calc(6 * var(--u));
 }
 .narrow #speech { left: 50%; top: auto; bottom: calc(100% - (var(--horizon) - 97) * var(--u)); transform: translateX(-50%); width: max-content; max-width: calc(150 * var(--u)); text-align: center; }
 .narrow #speech::after { left: calc(50% - 2 * var(--u)); bottom: calc(-4 * var(--u)); height: calc(4 * var(--u)); width: calc(4 * var(--u)); box-shadow: calc(-1 * var(--u)) 0 var(--ink), var(--u) 0 var(--ink), 0 var(--u) var(--ink); }
+/* Kleine Handys: Die Blase rutscht vor die Stirn, damit die Herzen frei bleiben. */
+.narrow.low #speech { bottom: auto; top: calc(26 * var(--u)); }
+.narrow.low #speech::after { display: none; }
 
 /* Kartenwerte */
 .total {
@@ -101,6 +104,8 @@ header { display: flex; justify-content: space-between; gap: calc(6 * var(--u));
   background: var(--ink); color: #fff6dc;
   box-shadow: inset 0 0 0 var(--u) #a8692a;
 }
+.total.on-card { transform: translate(0, -50%); font-size: calc(12 * var(--u)); padding-inline: calc(3 * var(--u)); }
+.total.active { background: #dba043; color: #2b0f14; box-shadow: inset 0 0 0 var(--u) #fbe59a, 0 0 0 var(--u) var(--ink); }
 .total.bust { background: #75182a; }
 
 /* Fußzeile */
@@ -122,6 +127,8 @@ nav { position: absolute; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); 
 .small:hover { color: #fff6dc; }
 .narrow footer { bottom: 0; flex-direction: column; padding-bottom: max(calc(10 * var(--u)), env(safe-area-inset-bottom)); }
 .narrow footer .row { gap: calc(4 * var(--u)); flex-wrap: nowrap; }
+/* Vier Züge passen im Hochformat nicht nebeneinander. */
+.narrow #moves:has(#split:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; }
 .narrow footer .btn { padding-inline: calc(5 * var(--u)); }
 
 /* Tafeln */

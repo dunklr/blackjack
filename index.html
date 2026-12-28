@@ -31,11 +31,13 @@
       <p id="speech" hidden></p>
       <output id="rivalTotal" class="total" aria-label="Wert des Gegners" hidden></output>
       <output id="playerTotal" class="total" aria-label="Dein Wert" hidden></output>
+      <output id="splitTotal" class="total" aria-label="Wert deiner rechten Hand" hidden></output>
       <footer>
         <p id="message" role="status" hidden></p>
         <div id="moves" class="row" hidden>
           <button id="hit" class="btn gold"><u>K</u>arte</button>
           <button id="stand" class="btn"><u>H</u>alten</button>
+          <button id="split" class="btn" hidden><u>T</u>eilen</button>
           <button id="double" class="btn"><u>D</u>oppelschlag</button>
         </div>
         <button id="next" class="btn gold" hidden>Nächste Runde</button>
@@ -64,7 +66,8 @@
       <li>Wer die Runde verliert, verliert ein Herz. Gleichstand kostet nichts.</li>
       <li><b>Karte:</b> Du ziehst eine weitere.</li>
       <li><b>Halten:</b> Dein Gegner ist dran. Er zieht bis 16 und steht ab 17.</li>
-      <li><b>Doppelschlag:</b> Nur mit den ersten zwei Karten. Du bekommst genau eine Karte, und die Runde zählt zwei Herzen.</li>
+      <li><b>Doppelschlag:</b> Nur mit den ersten zwei Karten. Du bekommst genau eine Karte, und die Hand zählt zwei Herzen.</li>
+      <li><b>Teilen:</b> Nur bei zwei gleich hohen Karten. Daraus werden zwei Hände, die einzeln zählen. Gewonnene und verlorene Herzen werden verrechnet. Einmal pro Runde.</li>
       <li><b>Blackjack:</b> Ass und Zehnerkarte auf Anhieb nehmen deinem Gegner zwei Herzen.</li>
     </ul>
     <form method="dialog"><button class="btn gold">Verstanden</button></form>
