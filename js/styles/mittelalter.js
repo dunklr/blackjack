@@ -253,20 +253,20 @@ globalThis.BJ = globalThis.BJ || {};
   }
 
   function moench() {
-    const face = head('pale', { w: 15, top: -81, jaw: 9, chin: -40, nose: 3, noseY: -52, cheek: 1.8, brow: 1 });
-    const crown = blob([[0, -65, 0, -62, 16.5, 16.5]], [], 'hair', { bevel: 15 });
-    const body = torso('habit', { y: -15, half: 28, r: 11, neck: 9, belly: 25, arm: 12, detail: (u, v) => ({ bias: folds(0.34, 0.9)(u, v) }) });
+    const face = head('pale', { w: 17, top: -81, jaw: 12.5, chin: -38.5, nose: 3, noseY: -52, cheek: 1.8, brow: 1 });
+    const crown = blob([[0, -64, 0, -61, 18.5, 18]], [], 'hair', { bevel: 15 });
+    const body = torso('habit', { y: -15, half: 31, r: 11.5, neck: 11, belly: 28, arm: 12, detail: (u, v) => ({ bias: folds(0.34, 0.9)(u, v) }) });
     const s = [
-      ell(0, -38, 23, 10, 'habit', { bias: -0.6 }),
+      ell(0, -38, 25, 10, 'habit', { bias: -0.6 }),
       body,
-      ell(0, -36, 15, 8, 'habit', { bias: -3 }),
-      cap(0, -44, 0, -32, 7.5, 8, 'pale', { bias: -1 }),
+      ell(0, -36, 17, 8, 'habit', { bias: -3 }),
+      cap(0, -44, 0, -32, 10, 10.5, 'pale', { bias: -1 }),
       // Kapuze liegt als weicher Kragen auf den Schultern
-      blob([[-22, -36, -15, -27, 6, 7], [-15, -27, 0, -22, 7, 7], [0, -22, 15, -27, 7, 7], [15, -27, 22, -36, 7, 6]], [], 'habit', { bevel: 7, melt: 3, detail: (u, v) => ({ bias: 0.7 + folds(0.55, 0.6)(u, v) }) }),
-      ...both((k) => ell(k * 15.5, -56, 3, 4.6, 'pale')),
+      blob([[-24, -36, -17, -27, 6, 7], [-17, -27, 0, -22, 7, 7], [0, -22, 17, -27, 7, 7], [17, -27, 24, -36, 7, 6]], [], 'habit', { bevel: 7, melt: 3, detail: (u, v) => ({ bias: 0.7 + folds(0.55, 0.6)(u, v) }) }),
+      ...both((k) => ell(k * 17.5, -56, 3, 4.8, 'pale')),
       face,
       // Tonsur: Haarkranz mit Fransen
-      wear(crown, (u, v) => v < -63 + Math.abs(u) * 0.55 - (Math.abs(u) < 13 ? 4.5 + (Math.floor(Math.abs(u) / 2) % 2) * 1.6 : 0) && Math.hypot(u / 13, (v + 77) / 6.5) > 1, 'hair', { line: -1.2, bias: 0.4, detail: (u, v) => Math.sin(u * 1.7 + v * 0.2) * 0.9 }),
+      wear(crown, (u, v) => v < -63 + Math.abs(u) * 0.55 - (Math.abs(u) < 15 ? 4.5 + (Math.floor(Math.abs(u) / 2) % 2) * 1.6 : 0) && Math.hypot(u / 19, (v + 78) / 7.5) > 1, 'hair', { line: -1.2, bias: 0.4, detail: (u, v) => Math.sin(u * 1.7 + v * 0.2) * 0.9 }),
       cap(-12, -65.2, -5, -66.4, 0.9, 1.1, 'hair', { soft: true }), cap(5, -66.4, 12, -65.2, 1.1, 0.9, 'hair', { soft: true }),
       // Kordel mit Holzkreuz
       ...both((k) => cap(k * 11, -19, 0, -7, 1.1, 1.1, 'brass', { soft: true })),
@@ -277,11 +277,11 @@ globalThis.BJ = globalThis.BJ || {};
   }
 
   function ritter() {
-    const slit = (u, v) => Math.abs(v + 58) < 2 && Math.abs(u) < 14 && Math.abs(u) > 1.6;
-    const helm = plate(0, -80, -36, 31, 37, 'black', { bow: 5, bias: 0.4 });
-    const body = torso('black', { y: -15, half: 27, r: 11, neck: 11, belly: 25, arm: 10, detail: (u, v) => ({ bias: mail(u, v) }) });
+    const slit = (u, v) => Math.abs(v + 58) < 2 && Math.abs(u) < 12 && Math.abs(u) > 1.6;
+    const helm = plate(0, -78, -38, 27, 32, 'black', { bow: 5, bias: 0.4 });
+    const body = torso('black', { y: -20, half: 31, r: 11, neck: 13, belly: 29, arm: 10.5, detail: (u, v) => ({ bias: mail(u, v) }) });
     // Schulterplatten aus drei überlappenden Schienen
-    const pauldron = (k) => [2, 1, 0].map((i) => blob([[k * (18 + i * 4), -20 + i * 6, k * (31 + i * 2.6), -14 + i * 7, 7.5 - i * 0.4, 9.5 - i * 0.6]], [], 'black', {
+    const pauldron = (k) => [2, 1, 0].map((i) => blob([[k * (22 + i * 5), -25 + i * 7, k * (34 + i * 1.6), -21 + i * 8, 9 - i * 0.6, 11 - i * 0.9]], [], 'black', {
       bevel: 9,
       detail: (u, v, d) => (d > 1 && d < 2.6 ? { ramp: i ? 'black' : 'brass', bias: i ? 1.2 : 0.2 } : { bias: 0.6 - i * 0.2 }),
     }));
@@ -289,12 +289,12 @@ globalThis.BJ = globalThis.BJ || {};
       // Helmbusch aus drei geschwungenen Federn
       ...[[2, 0], [1, 0.3], [0, 0.6]].map(([i, bias]) => blob([[2, -80, 10 + i * 4, -91 + i * 3, 2.5, 5], [10 + i * 4, -91 + i * 3, 21 + i * 6, -86 + i * 9, 5, 4.5], [21 + i * 6, -86 + i * 9, 24 + i * 7, -76 + i * 11, 4.5, 1.6]], [], 'red', { bevel: 6, melt: 2, detail: (u, v) => ({ bias: bias + Math.sin(u * 0.5 - v * 1.3) * 0.5 }) })),
       body,
-      wear(body, (u, v) => v > -31 && Math.abs(u) < 19 + (v + 30) * 0.1, 'red', { bias: 0.2, detail: folds(0.33, 0.5) }),
+      wear(body, (u, v) => v > -34 && Math.abs(u) < 22 + (v + 30) * 0.06, 'red', { bias: 0.2, detail: folds(0.33, 0.5) }),
       // Wappen: schwarzer Turm mit hellem Rand
       ...[['brass', 1.2, -0.4], ['black', 0, -0.6]].map(([ramp, g, bias]) => poly([[-8 - g, -20 - g], [-4 + g, -20 - g], [-4 + g, -17 - g], [-2 - g, -17 - g], [-2 - g, -20 - g], [2 + g, -20 - g], [2 + g, -17 - g], [4 - g, -17 - g], [4 - g, -20 - g], [8 + g, -20 - g], [6 + g, -13], [6 + g, 4], [-6 - g, 4], [-6 - g, -13]], ramp, { bias, soft: ramp === 'brass' })),
       poly([[-1.6, 4], [-1.6, -4], [0, -6], [1.6, -4], [1.6, 4]], 'red', { soft: true, bias: 0.8 }),
       ...both(pauldron).flat(),
-      textured(plate(0, -41, -28, 38, 50, 'black', { bow: 4 }), mail),
+      textured(plate(0, -42, -29, 32, 46, 'black', { bow: 4 }), mail),
       {
         ramp: 'black',
         at(u, v, px) {
@@ -302,17 +302,17 @@ globalThis.BJ = globalThis.BJ || {};
           if (!h) return null;
           if (slit(u, v)) return { ...h, edge: true };
           if (Math.abs(v + 58) < 4 && !h.edge) return { ...h, ramp: 'brass', edge: Math.abs(v + 58) > 3.2 };
-          if (Math.abs(u) < 1.8 && v > -77 && !h.edge) return { ...h, ramp: 'brass', bias: 0.4 };
+          if (Math.abs(u) < 1.8 && v > -75 && !h.edge) return { ...h, ramp: 'brass', bias: 0.4 };
           // Kanten des Topfhelms, Nieten und Luftlöcher
-          if (Math.abs(v + 71 + (1 - (u / 17) ** 2) * 4) < 0.6 && !h.edge) return { ...h, bias: -1.6 };
-          if (Math.abs(v + 70 + (1 - (u / 17) ** 2) * 4) < 0.6 && !h.edge) return { ...h, bias: 1.4 };
-          if (v > -52 && v < -41 && Math.abs(u) > 4 && Math.abs(u) < 13 && Math.floor(u) % 3 === 0 && Math.floor(v) % 3 === 0) return { ...h, edge: true };
+          if (Math.abs(v + 69 + (1 - (u / 15) ** 2) * 4) < 0.6 && !h.edge) return { ...h, bias: -1.6 };
+          if (Math.abs(v + 68 + (1 - (u / 15) ** 2) * 4) < 0.6 && !h.edge) return { ...h, bias: 1.4 };
+          if (v > -52 && v < -41 && Math.abs(u) > 4 && Math.abs(u) < 11 && Math.floor(u) % 3 === 0 && Math.floor(v) % 3 === 0) return { ...h, edge: true };
           // Schein der Fackel an der linken Kante, Beule rechts
-          if (u < -12 && u > -14.5 && !h.edge) return { ...h, bias: 1.5 };
+          if (u < -10.5 && u > -12.5 && !h.edge) return { ...h, bias: 1.5 };
           return h;
         },
       },
-      ...[-13, 13].flatMap((x) => [-66, -39].map((y) => ell(x, y, 1.3, 1.3, 'brass', { soft: true, bias: 0.6 }))),
+      ...[-11, 11].flatMap((x) => [-65, -41].map((y) => ell(x, y, 1.3, 1.3, 'brass', { soft: true, bias: 0.6 }))),
     ];
     return { s, glow: [[-8, -59], [7, -59]], glowColors: ['#ff5a3c', '#ffd08a'] };
   }
