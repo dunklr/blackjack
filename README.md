@@ -55,7 +55,7 @@ Bei der Null verlieren alle Felder außer der Null selbst. Der Vorteil der Bank 
 | `js/main.js` | Ablauf, Animationen, Bedienung, Stilwechsel |
 | `js/styles/` | Ein Paket je Stil: Hand, Gegner, Räume, Tisch, Karten, Münzen, Texte |
 
-Alle Grafiken entstehen im Code, es gibt keine Bilddateien.
+Alle Grafiken im Spiel entstehen im Code. Die einzige Bilddatei ist `icon.png`, das Symbol für den Homescreen, gerendert aus denselben Karten und derselben Hand.
 
 ### Neuer Stil
 
