@@ -17,16 +17,7 @@ globalThis.BJ = globalThis.BJ || {};
   const BASE_X = [-13, -4.4, 4.4, 12.4];
   const BASE_Y = [35, 32.5, 34, 38];
 
-  const STYLES = {
-    knight: { main: 'steel', trim: 'brass', armor: true, r: 5.1 },
-    wirt: { main: 'skin', sleeve: 'linen', r: 4.8 },
-    moench: { main: 'pale', sleeve: 'habit', r: 4.2 },
-    ritter: { main: 'black', trim: 'red', armor: true, r: 4.7 },
-    tod: { main: 'bone', sleeve: 'shroud', bone: true, r: 2.7 },
-  };
-
-  function handShapes(styleId, poseId, arm) {
-    const st = STYLES[styleId];
+  function handShapes(st, poseId, arm) {
     const pose = POSES[poseId];
     const s = [];
     const { main, trim } = st;
@@ -38,7 +29,11 @@ globalThis.BJ = globalThis.BJ || {};
     } else {
       s.push(textured(plate(0, 78, 100 + arm, 34, 62, st.sleeve, { open: true, bow: 3 }),
         (u, v) => Math.sin(u * 0.55 + v * 0.05) * 0.9));
-      s.push(plate(0, 76, 82, 35, 37, st.sleeve, { bow: 3, bias: 0.8 }));
+      if (st.cuff) {
+        // Hemdmanschette mit Knopf unter dem Ärmel
+        s.push(plate(0, 88, 95, 39, 42, st.sleeve, { bow: 3, bias: 0.8 }));
+        s.push(plate(0, 78, 88, 33, 36, st.cuff, { bow: 3, bias: 0.4 }), ell(12, 82, 2.4, 2.4, st.trim, { bias: 1 }));
+      } else s.push(plate(0, 76, 82, 35, 37, st.sleeve, { bow: 3, bias: 0.8 }));
     }
 
     // Handrücken
@@ -59,6 +54,10 @@ globalThis.BJ = globalThis.BJ || {};
     } else {
       s.push(plate(0, 62, 82, 30, 26, main, { lip: false, open: true }));
       s.push(ell(0, 52, 19, 17, main, { bias: 0.4 }));
+      if (st.watch) {
+        s.push(plate(0, 66, 73, 31, 30, 'tux', { bias: 0.6 }), ell(0, 70, 8, 7.4, 'silver', { bias: 0.4 }), ell(0, 70, 5.6, 5, 'night'));
+        s.push(cap(0, 70, 0, 66.5, 0.7, 0.6, 'shirt', { soft: true }), cap(0, 70, 2.8, 71, 0.7, 0.6, 'shirt', { soft: true }));
+      }
     }
 
     // Daumen
@@ -93,8 +92,9 @@ globalThis.BJ = globalThis.BJ || {};
     return s;
   }
 
+  // st beschreibt die Hand (Farbreihen, Rüstung, Ärmel) und kommt aus dem Stil.
   // Liefert { img, ox, oy }; der Griffpunkt liegt im Bild bei (ox, oy).
-  function makeHand(styleId, poseId, { angle, scale = 1, arm = 60 }) {
+  function makeHand(st, poseId, { angle, scale = 1, arm = 60 }) {
     const reach = (130 + arm) * scale;
     const pad = 46 * scale;
     // Bild so groß wählen, dass Arm und Finger in Drehrichtung hineinpassen.
@@ -112,7 +112,7 @@ globalThis.BJ = globalThis.BJ || {};
     const gy = 10;
     const cos = Math.cos(angle) * scale;
     const sin = Math.sin(angle) * scale;
-    raster(pix, handShapes(styleId, poseId, arm), {
+    raster(pix, handShapes(st, poseId, arm), {
       ox: ox - (gx * cos - gy * sin), oy: oy - (gx * sin + gy * cos), angle, scale, halfWidth: 40,
     });
     return { img: pix.canvas(), ox, oy };

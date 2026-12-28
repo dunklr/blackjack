@@ -1,6 +1,6 @@
 // Ablauf: verbindet Regeln, Bühne, Klang und Bedienung.
 {
-  const { Duel, RIVALS, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, CARD_W, CARD_H } = BJ;
+  const { Duel, RIVALS, STYLES, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, CARD_W, CARD_H } = BJ;
   // Läuft das Skript ein zweites Mal, beendet es zuerst seinen Vorgänger.
   if (BJ.stop) BJ.stop();
   const life = new AbortController();
@@ -23,38 +23,12 @@
   const $ = (id) => document.getElementById(id);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const LINES = {
-    wirt: {
-      start: ['Setz dich. Und zeig mir dein Gold.', 'Hände auf den Tisch, Blechmann!'],
-      win: ['Ha! Das Haus gewinnt.', 'Noch einen Krug auf den Schreck?', 'Mit Handschuhen spielt sichs schlecht, was?'],
-      lose: ['Beim Barte meiner Frau!', 'Das kostet mich Nerven.', 'Hast du Karten im Ärmel?'],
-      push: ['Unentschieden. Wie langweilig.'],
-    },
-    moench: {
-      start: ['Der Herr lenkt meine Karten.', 'Ich spiele nur zur inneren Einkehr.'],
-      win: ['Demut, mein Sohn.', 'Mein Gebet wurde erhört.', 'Hochmut kommt vor dem Fall.'],
-      lose: ['Verflixt! Äh … gesegnet seist du.', 'Eine Prüfung, gewiss.', 'Das beichte ich lieber nicht.'],
-      push: ['Geteiltes Leid, geteilte Freude.'],
-    },
-    ritter: {
-      start: ['Dein Banner fällt heute.', 'Zieh. Die Karten, meine ich.'],
-      win: ['Schwach.', 'Dein Harnisch klappert vor Angst.', 'Das war erst der Anfang.'],
-      lose: ['Nur ein Kratzer.', 'Das wirst du bereuen!', 'Grrr.'],
-      push: ['Ein ebenbürtiger Hieb.'],
-    },
-    tod: {
-      start: ['Ich habe Zeit. Du auch?', 'Alle spielen einmal gegen mich.'],
-      win: ['Der Sand rinnt.', 'Du bist blass geworden.', 'Tick. Tack.'],
-      lose: ['Wie … lebendig von dir.', 'Aufgeschoben ist nicht aufgehoben.', 'Das ist mir lange nicht passiert.'],
-      push: ['Weder hier noch drüben.'],
-    },
-  };
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
   // Spielstand
   const KEY = 'siebzehn-und-vier';
-  const fresh = () => ({ rival: 0, rounds: 0, defeats: 0, gold: START_GOLD, lastBet: 10, best: 0, muted: false });
-  const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best });
+  const fresh = () => ({ rival: 0, rounds: 0, defeats: 0, gold: START_GOLD, lastBet: 10, best: 0, muted: false, style: STYLES[0].id });
+  const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style });
   let save = fresh();
   try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
   if (!RIVALS[save.rival]) save.rival = 0;
@@ -62,7 +36,19 @@
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
   sound.muted = save.muted;
 
-  const scene = new Scene($('stage'));
+  // Der Stil liefert Bilder, Namen und Texte, die Regeln bleiben gleich.
+  let style = STYLES.find((s) => s.id === save.style) || STYLES[0];
+  // Texte mit Namen oder Währung kommen als Funktion, damit ein Stilwechsel sie neu schreibt.
+  const texts = {};
+  const live = (id, text) => {
+    texts[id] = text;
+    $(id).textContent = typeof text === 'function' ? text() : text;
+  };
+  const rivalNow = () => style.rivals[save.rival];
+  // Während eines Duells zählt der Gegner am Tisch: save.rival springt beim Sieg schon weiter.
+  const foe = () => style.rivals[scene.rival];
+
+  const scene = new Scene($('stage'), style);
   let duel = null;
   let busy = false;
   // Karten auf dem Tisch; player hat eine Liste je Hand
@@ -246,8 +232,6 @@
   root.setProperty('--heart', iconUrl(HEART, { k: '#1a0a12', r: '#d8403c', h: '#ffc9a8', d: '#8a1c2c' }));
   root.setProperty('--heart-empty', iconUrl(HEART, { k: '#1a0a12', r: '#3b2a35', h: '#4c3844', d: '#2c1e28' }));
 
-  const coinPx = scene.coin.toDataURL();
-  root.setProperty('--coin', `url(${coinPx})`);
 
   function hearts(el, have, max, label) {
     const before = Number(el.dataset.have ?? have);
@@ -261,7 +245,8 @@
   }
   function showHearts() {
     hearts($('playerHearts'), duel.playerHearts, PLAYER_HEARTS, 'Du');
-    hearts($('rivalHearts'), duel.rivalHearts, duel.rival.hearts, duel.rival.name);
+    hearts($('rivalHearts'), duel.rivalHearts, duel.rival.hearts, foe().name);
+    $('rivalName').textContent = foe().name;
   }
 
   function place(el, x, y) { el.style.left = `${x * scene.L.u}px`; el.style.top = `${y * scene.L.u}px`; }
@@ -293,7 +278,7 @@
 
   let sayTimer = 0;
   function say(kind) {
-    const text = pick(LINES[duel.rival.id][kind]);
+    const text = pick(foe().lines[kind]);
     const el = $('speech');
     el.textContent = text;
     el.hidden = false;
@@ -308,7 +293,7 @@
     $('bets').hidden = mode !== 'bet';
     $('double').disabled = !(duel && duel.canDouble);
     $('split').hidden = !(duel && duel.canSplit);
-    $('message').textContent = message;
+    live('message', message);
     $('message').hidden = !message;
     if (mode === 'bet') showBets();
   }
@@ -327,7 +312,7 @@
     focus.focus({ preventScroll: true });
   }
   function goldText({ net }) {
-    if (net) return net > 0 ? ` +${net} Gold.` : ` −${-net} Gold.`;
+    if (net) return ` ${net > 0 ? '+' : '−'}${Math.abs(net)} ${style.text.money}.`;
     return duel.staked ? ' Dein Einsatz kommt zurück.' : '';
   }
 
@@ -339,10 +324,9 @@
     return `${what} ${a === b ? 'Niemand verliert ein Herz.' : 'Das gleicht sich aus.'}`;
   }
 
-  function resultText(r) {
+  function resultText(r, name) {
     const p = handValue(duel.player).total;
     const d = handValue(duel.dealer).total;
-    const name = duel.rival.short;
     const h = r.damage === 1 ? '1 Herz' : `${r.damage} Herzen`;
     if (r.reason === 'split') return splitText(r, name, h);
     if (r.reason === 'both-blackjack') return 'Beide Blackjack. Niemand verliert ein Herz.';
@@ -356,8 +340,8 @@
   }
 
   function sheet({ title, text, primary, onPrimary, secondary, onSecondary }) {
-    $('sheetTitle').textContent = title;
-    $('sheetText').textContent = text;
+    live('sheetTitle', title);
+    live('sheetText', text);
     $('sheetPrimary').textContent = primary;
     $('sheetSecondary').hidden = !secondary;
     $('sheetSecondary').textContent = secondary || '';
@@ -373,9 +357,8 @@
     document.body.dataset.view = 'game';
     duel = new Duel(save.rival, Math.random, save.gold);
     scene.showRival = true;
-    scene.setRival(duel.rival.id);
+    scene.setRival(save.rival);
     scene.deckCount = 52;
-    $('rivalName').textContent = duel.rival.name;
     delete $('playerHearts').dataset.have;
     delete $('rivalHearts').dataset.have;
     showHearts();
@@ -460,7 +443,9 @@
   async function finishRound() {
     const r = duel.result;
     const { hand } = scene;
-    const text = resultText(r) + goldText(duel.payout);
+    const { payout } = duel;
+    const rival = scene.rival;
+    const text = () => resultText(r, style.rivals[rival].short) + goldText(payout);
     controls('none', text);
     showHearts();
     if (r.winner === 'player') {
@@ -494,12 +479,16 @@
 
   function endDuel() {
     controls('none');
+    // Werte festhalten: Der Text kann nach einem Stilwechsel noch einmal gebaut werden.
+    const { gold, payout: { prize } } = duel;
+    const beaten = scene.rival;
+    const named = (i) => style.rivals[i].name;
     if (duel.rivalHearts > 0) {
       save.defeats++;
       store();
       sheet({
         title: 'Geschlagen',
-        text: `${duel.rival.name} hat dir das letzte Herz genommen. Die Revanche beginnt mit vollen Herzen und deinen ${duel.gold} Gold.`,
+        text: () => `${named(beaten)} hat dir das letzte Herz genommen. Die Revanche beginnt mit vollen Herzen und deinen ${gold} ${style.text.money}.`,
         primary: 'Revanche', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
       });
       return;
@@ -510,19 +499,18 @@
       store();
       sheet({
         title: 'Sieg!',
-        text: `${duel.rival.name} räumt den Platz und lässt ${duel.payout.prize} Gold Beute da. Du hast jetzt ${duel.gold} Gold und wieder volle Herzen. Als Nächstes kommt ${RIVALS[save.rival].name}.`,
+        text: () => `${named(beaten)} ${style.text.loot(prize)}. Du hast jetzt ${gold} ${style.text.money} und wieder volle Herzen. Als Nächstes kommt ${named(beaten + 1)}.`,
         primary: 'Weiterspielen', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
       });
       return;
     }
     const { rounds, defeats, best } = save;
-    const { gold } = duel;
     save.best = Math.max(best, gold);
     save = newRun();
     store();
     sheet({
-      title: 'Dem Tod entwischt',
-      text: `Du gehst mit ${gold} Gold nach Hause. ${gold > best ? 'Das ist dein neuer Rekord!' : `Dein Rekord bleibt bei ${best}.`} Gebraucht hast du ${rounds} Runden und ${defeats === 1 ? 'eine Revanche' : `${defeats} Revanchen`}.`,
+      title: () => style.text.victory,
+      text: () => `${style.text.home(gold)} ${gold > best ? 'Das ist dein neuer Rekord!' : `Dein Rekord bleibt bei ${best}.`} Gebraucht hast du ${rounds} Runden und ${defeats === 1 ? 'eine Revanche' : `${defeats} Revanchen`}.`,
       primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
     });
   }
@@ -574,22 +562,42 @@
     scene.coins = [];
     scene.cards = ['herzA', 'schellenK'].map((key, i) => ({ key, ...slot(scene.L, 'player', i, 2), faceUp: true, flip: 1 }));
   }
+  function applyStyle(next) {
+    style = next;
+    save.style = style.id;
+    store();
+    sound.tunes = style.tunes || {};
+    scene.setStyle(style);
+    document.body.dataset.style = style.id;
+    root.setProperty('--coin', `url(${scene.kit.coins[0].toDataURL()})`);
+    $('tagline').textContent = style.text.tagline;
+    $('double').innerHTML = style.text.double;
+    $('honor').textContent = style.text.honor;
+    for (const el of document.querySelectorAll('[data-text]')) el.textContent = style.text[el.dataset.text];
+    for (const b of $('styles').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === style.id);
+    for (const id in texts) live(id, texts[id]);
+    if (duel) { showHearts(); hush(); } else showTitleTexts();
+  }
+  function showTitleTexts() {
+    const running = save.rival > 0 || save.rounds > 0;
+    $('best').hidden = !save.best;
+    $('best').textContent = `Rekord: ${save.best} ${style.text.money}`;
+    $('play').textContent = running ? `Weiter gegen ${rivalNow().short}` : 'An den Tisch';
+    $('restart').hidden = !running;
+  }
+
   function showTitle() {
     duel = null;
     busy = false;
     document.body.dataset.view = 'title';
     scene.showRival = false;
-    scene.setRival('wirt');
+    scene.setRival(0);
     hush();
     controls('none');
     showTotals();
     titleCards();
     Object.assign(scene.hand, scene.restSpot(2), { pose: 'rest', card: null });
-    const running = save.rival > 0 || save.rounds > 0;
-    $('best').hidden = !save.best;
-    $('best').textContent = `Rekord: ${save.best} Gold`;
-    $('play').textContent = running ? `Weiter gegen ${RIVALS[save.rival].short}` : 'An den Tisch';
-    $('restart').hidden = !running;
+    showTitleTexts();
     $('play').focus({ preventScroll: true });
   }
 
@@ -603,6 +611,15 @@
   for (const b of document.querySelectorAll('#bets button')) {
     b.onclick = () => { if (!busy && duel) playRound(b.dataset.bet === 'all' ? duel.gold : Number(b.dataset.bet || 0)); };
   }
+  $('styles').append(...STYLES.map((s) => {
+    const b = document.createElement('button');
+    b.className = 'small';
+    b.dataset.id = s.id;
+    b.textContent = s.label;
+    b.onclick = () => applyStyle(s);
+    return b;
+  }));
+  $('nextStyle').onclick = () => applyStyle(STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]);
   const rules = $('rules');
   for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => rules.showModal();
   function showMute() {
@@ -641,6 +658,7 @@
   listen('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });
 
   resize();
+  applyStyle(style);
   showTitle();
   requestAnimationFrame(frame);
 }

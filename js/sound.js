@@ -2,7 +2,7 @@
 globalThis.BJ = globalThis.BJ || {};
 {
   let ac = null;
-  const sound = { muted: false };
+  const sound = { muted: false, tunes: {} }; // tunes: eigene Melodien des Stils
 
   function start() {
     if (sound.muted) return null;
@@ -44,17 +44,19 @@ globalThis.BJ = globalThis.BJ || {};
   }
   const tune = (notes, type, vol) => notes.forEach(([f, at, len]) => tone(f, at, len, type, vol));
 
+  const song = (name, ...notes) => () => tune(...(sound.tunes[name] || notes));
+
   Object.assign(sound, {
     card: () => noise(0, 0.07, 2600, 0.35),
     flip: () => noise(0, 0.05, 4200, 0.3),
     tap: () => { noise(0, 0.05, 700, 0.5); tone(1900, 0, 0.05, 'triangle', 0.03); },
     slam: () => { noise(0, 0.22, 160, 1.4); tone(110, 0, 0.25, 'triangle', 0.25, 45); tone(1400, 0, 0.12, 'square', 0.015); },
     coin: () => { tone(1568, 0, 0.05, 'square', 0.022); tone(2093, 0.04, 0.12, 'square', 0.022); },
-    win: () => tune([[392, 0, 0.14], [523, 0.12, 0.14], [659, 0.24, 0.3]], 'square', 0.045),
-    blackjack: () => tune([[392, 0, 0.12], [523, 0.1, 0.12], [659, 0.2, 0.12], [784, 0.3, 0.12], [1047, 0.4, 0.4]], 'square', 0.045),
-    lose: () => tune([[311, 0, 0.18], [277, 0.16, 0.18], [208, 0.32, 0.4]], 'sawtooth', 0.035),
+    win: song('win', [[392, 0, 0.14], [523, 0.12, 0.14], [659, 0.24, 0.3]], 'square', 0.045),
+    blackjack: song('blackjack', [[392, 0, 0.12], [523, 0.1, 0.12], [659, 0.2, 0.12], [784, 0.3, 0.12], [1047, 0.4, 0.4]], 'square', 0.045),
+    lose: song('lose', [[311, 0, 0.18], [277, 0.16, 0.18], [208, 0.32, 0.4]], 'sawtooth', 0.035),
     push: () => tune([[330, 0, 0.12], [330, 0.16, 0.2]], 'triangle', 0.08),
-    victory: () => tune([[392, 0, 0.16], [392, 0.18, 0.08], [392, 0.27, 0.08], [523, 0.36, 0.3], [659, 0.68, 0.16], [784, 0.86, 0.6]], 'square', 0.05),
+    victory: song('victory', [[392, 0, 0.16], [392, 0.18, 0.08], [392, 0.27, 0.08], [523, 0.36, 0.3], [659, 0.68, 0.16], [784, 0.86, 0.6]], 'square', 0.05),
   });
   BJ.sound = sound;
 }

@@ -6,11 +6,12 @@ globalThis.BJ = globalThis.BJ || {};
   const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'D', 'K'];
 
   const PLAYER_HEARTS = 5;
+  // Namen und Aussehen der Gegner stehen in den Stilen (js/styles).
   const RIVALS = [
-    { id: 'wirt', name: 'Wirt Kunibert', short: 'Wirt', hearts: 3, prize: 50 },
-    { id: 'moench', name: 'Bruder Anselm', short: 'Anselm', hearts: 3, prize: 75 },
-    { id: 'ritter', name: 'Der Schwarze Ritter', short: 'Ritter', hearts: 4, prize: 100 },
-    { id: 'tod', name: 'Gevatter Tod', short: 'Tod', hearts: 5, prize: 150 },
+    { hearts: 3, prize: 50 },
+    { hearts: 3, prize: 75 },
+    { hearts: 4, prize: 100 },
+    { hearts: 5, prize: 150 },
   ];
 
   const START_GOLD = 100;

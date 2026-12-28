@@ -15,13 +15,14 @@
   <main>
     <section id="title" aria-label="Start">
       <h1>Siebzehn <span>&amp;</span> Vier</h1>
-      <p>Blackjack um Herzen und Spielgold.</p>
+      <p id="tagline"></p>
       <p id="best" hidden></p>
       <div class="row">
         <button id="play" class="btn gold">An den Tisch</button>
         <button id="restart" class="btn" hidden>Von vorn</button>
         <button class="btn" data-rules>Regeln</button>
       </div>
+      <div id="styles" role="group" aria-label="Stil"><span>Stil:</span></div>
     </section>
 
     <section id="game" aria-label="Spieltisch">
@@ -53,6 +54,7 @@
       </footer>
       <nav>
         <button class="small" data-rules>Regeln</button>
+        <button class="small" id="nextStyle">Stil</button>
         <button class="small" id="mute">Ton aus</button>
       </nav>
     </section>
@@ -75,10 +77,10 @@
       <li>Wer die Runde verliert, verliert ein Herz. Gleichstand kostet nichts.</li>
       <li><b>Karte:</b> Du ziehst eine weitere.</li>
       <li><b>Halten:</b> Dein Gegner ist dran. Er zieht bis 16 und steht ab 17.</li>
-      <li><b>Doppelschlag:</b> Nur mit den ersten zwei Karten. Du bekommst genau eine Karte, und die Hand zählt zwei Herzen. Kostet deinen Einsatz noch einmal.</li>
+      <li><b><span data-text="doubleName"></span>:</b> Nur mit den ersten zwei Karten. Du bekommst genau eine Karte, und die Hand zählt zwei Herzen. Kostet deinen Einsatz noch einmal.</li>
       <li><b>Teilen:</b> Nur bei zwei gleich hohen Karten. Daraus werden zwei Hände, die einzeln zählen. Gewonnene und verlorene Herzen werden verrechnet. Einmal pro Runde, kostet den Einsatz noch einmal.</li>
       <li><b>Blackjack:</b> Ass und Zehnerkarte auf Anhieb nehmen deinem Gegner zwei Herzen und zahlen 3 zu 2.</li>
-      <li><b>Gold:</b> Du startest mit 100. Ein Sieg zahlt deinen Einsatz noch einmal obendrauf, besiegte Gegner lassen Beute da. Ist der Beutel leer, spielst du um die Ehre: Jeder Sieg bringt 10 Gold. Dein Gold am Ende ist dein Ergebnis.</li>
+      <li><b><span data-text="money"></span>:</b> Du startest mit 100. Ein Sieg zahlt deinen Einsatz noch einmal obendrauf, besiegte Gegner lassen etwas da. Ist alles weg, spielst du um die Ehre: Jeder Sieg bringt 10. Dein Stand am Ende ist dein Ergebnis.</li>
     </ul>
     <form method="dialog"><button class="btn gold">Verstanden</button></form>
   </dialog>
@@ -89,6 +91,8 @@
   <script src="js/rivals.js"></script>
   <script src="js/cards.js"></script>
   <script src="js/scene.js"></script>
+  <script src="js/styles/mittelalter.js"></script>
+  <script src="js/styles/casino.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/main.js"></script>
 </body>

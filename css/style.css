@@ -131,7 +131,7 @@ body:not(.narrow) #message { position: fixed; left: 50%; bottom: calc(100% - var
 .narrow #bets .btn { padding-inline: calc(4 * var(--u)); }
 nav { position: absolute; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; }
 .small { min-height: 32px; padding: calc(1 * var(--u)) 0; background: none; color: #d8bf98; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink); }
-.narrow nav { left: auto; right: calc(6 * var(--u)); bottom: auto; top: calc((var(--horizon) - 40) * var(--u)); align-items: flex-end; }
+.narrow nav { left: auto; right: calc(6 * var(--u)); bottom: auto; top: calc((var(--horizon) - 54) * var(--u)); align-items: flex-end; }
 .small:hover { color: #fff6dc; }
 .narrow footer { bottom: 0; flex-direction: column; padding-bottom: max(calc(10 * var(--u)), env(safe-area-inset-bottom)); }
 .narrow footer .row { gap: calc(4 * var(--u)); flex-wrap: nowrap; }
@@ -156,3 +156,24 @@ dialog b { font-weight: 400; color: #84202c; }
 dialog li { margin-bottom: 0.3em; }
 dialog form { text-align: center; }
 @media (prefers-reduced-motion: reduce) { .heart.lost { animation: none; } }
+
+/* Stilwahl */
+#styles { position: absolute; left: calc(8 * var(--u)); bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom)); display: flex; gap: calc(8 * var(--u)); align-items: center; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink); }
+#styles .small { padding: 0; min-height: 44px; }
+#styles [aria-pressed='true'] { color: var(--gold); text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: max(1px, var(--u)); }
+.narrow #styles { flex-direction: column; align-items: flex-start; gap: 0; }
+
+/* Agenten-Casino */
+@font-face { font-family: 'Jersey Titel'; src: url(../fonts/jersey-25-latin-400-normal.woff2) format('woff2'); }
+[data-style='casino'] { --ink: #07080d; --parchment: #f4f2ec; --gold: #e0b450; background: #07080d; }
+[data-style='casino'] :is(h1, h2) { font-family: 'Jersey Titel', sans-serif; }
+[data-style='casino'] h1 { text-shadow: 0 calc(-1 * var(--u)) #fff0b0, 0 calc(2 * var(--u)) #6b4a1c, 0 calc(4 * var(--u)) var(--ink), var(--u) calc(4 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(4 * var(--u)) var(--ink); }
+[data-style='casino'] .btn { --face: #1b2030; --hi: #4a5470; --lo: #0a0c14; color: #f4f2ec; }
+[data-style='casino'] .btn.gold { --face: #b3202f; --hi: #ee7a70; --lo: #5c0f1a; color: #fff8ec; }
+[data-style='casino'] .btn:disabled { --face: #22242c; --hi: #33363f; --lo: #14151a; color: #7d8290; }
+[data-style='casino'] .panel { color: #16161e; box-shadow: inset 0 0 0 calc(2 * var(--u)) #11141f, inset 0 0 0 calc(3 * var(--u)) #c9a24a, 0 0 0 var(--u) var(--ink), 0 calc(3 * var(--u)) 0 var(--u) rgb(4 5 9 / 0.6); }
+[data-style='casino'] :is(.panel h2, dialog b) { color: #a51a2a; }
+[data-style='casino'] .total { box-shadow: inset 0 0 0 var(--u) #c9a24a; }
+[data-style='casino'] .total.active { background: #b3202f; color: #fff8ec; box-shadow: inset 0 0 0 var(--u) #ee7a70, 0 0 0 var(--u) var(--ink); }
+[data-style='casino'] #message { box-shadow: inset 0 0 0 var(--u) #8a6a2c; }
+[data-style='casino'] .small { color: #c3c7d2; }
