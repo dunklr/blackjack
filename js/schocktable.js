@@ -139,7 +139,7 @@ globalThis.BJ = globalThis.BJ || {};
       const seen = !places[0].over;
       const covered = !seen && phase !== 'call' && phase !== 'idle' && table.players[0].used > 0 && table.blind(0);
       $('sHand').hidden = !seen && !covered;
-      $('sHand').textContent = covered ? 'Verdeckt' : seen ? rateDice(places[0].dice.map((d) => d.v)).name : '';
+      $('sHand').textContent = covered ? 'Verdeckt' : seen ? rateDice(places[0].dice.map((d) => d.v), table.whole(0)).name : '';
       place($('sHand'), L.handX, rowY() - (L.u < 1.6 ? 24 : L.wide ? 13 : 16));
       showControls();
     }
@@ -282,7 +282,7 @@ globalThis.BJ = globalThis.BJ || {};
           arrange();
           show();
           game.setBusy(false);
-          $(me.used && rateDice(me.dice).value > 800 ? 'sStay' : 'sRoll').focus({ preventScroll: true });
+          $(me.used && rateDice(me.dice, table.whole(0)).value > 800 ? 'sStay' : 'sRoll').focus({ preventScroll: true });
           return;
         }
         await rivalTurn(seat);

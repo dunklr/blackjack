@@ -54,8 +54,8 @@ Das Würfelspiel aus der Kneipe gegen alle vier Gegner: drei Würfel, ein Becher
 |---|---|
 | Schock aus (1-1-1) | alle 13, die Hälfte ist sofort verloren |
 | Schock (1-1 und eine Zahl) | so viele wie die Zahl |
-| General (drei Gleiche) | 3 |
-| Straße | 2 |
+| General (drei Gleiche, aus einem Wurf) | 3 |
+| Straße (aus einem Wurf) | 2 |
 | Alles andere | 1 |
 
 Der Erste gibt mit seinen Würfen vor, wie oft die anderen höchstens dürfen. Vor jedem weiteren Wurf wählt man frei, welche Würfel offen liegen bleiben und welche neu geworfen werden. Der dritte Wurf bleibt auch für den Werfer verdeckt, bis alle aufdecken. Von zwei Sechsen darf eine zur Eins gedreht werden, wenn man danach noch einmal würfelt. Bei gleichem Wurf ist schlechter dran, wer später dran war. **Dunkel im Ersten** darf ansagen, wer beginnt: ein Wurf für jeden, niemand schaut nach, aufgedeckt wird nacheinander, und die Deckel zählen doppelt. Ist der Stapel leer, gibt der Beste seine Deckel an den Schlechtesten ab, und wer keine hat, ist raus. Die Gegner sehen nur ihre eigenen Würfel und die offen liegenden, auch das prüft ein Test.

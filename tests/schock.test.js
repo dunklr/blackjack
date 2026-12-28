@@ -110,6 +110,31 @@ test('Von zwei Sechsen darf eine zur Eins werden, wenn noch ein Wurf folgt', () 
   assert.throws(() => g.roll([], 0));
 });
 
+test('General und Straße nur aus einem Wurf, Schock auch zusammengesetzt', () => {
+  assert.deepEqual([rateDice([4, 4, 4], false).name, rateDice([4, 4, 4], false).lids], ['4-4-4', 1]);
+  assert.deepEqual([rateDice([5, 4, 6], false).value, rateDice([5, 4, 6], false).lids], [654, 1]);
+  assert.equal(rateDice([1, 1, 5], false).lids, 5);
+  assert.equal(rateDice([1, 1, 1], false).lids, 13);
+  // 0 baut einen General zusammen, 1 wirft ihn im zweiten Wurf am Stück, 2 baut eine Straße, 3 einen Schock
+  const g = table({}, [4, 4, 2], [4], [5, 3, 1], [2, 2, 2], [3, 4, 1], [5], [1, 6, 5], [1], [6, 5, 3]);
+  g.call(false);
+  g.roll(); g.roll([0, 1]); g.stay();
+  g.roll(); g.roll(); g.stay();
+  g.roll(); g.roll([0, 1]); g.stay();
+  g.roll(); g.roll([0, 1]); g.stay();
+  g.roll(); g.stay();
+  const r = g.settle();
+  assert.deepEqual(r.rated.map((x) => x.name), ['4-4-4', 'General 2', '5-4-3', 'Schock 6', '6-5-3']);
+  assert.deepEqual([r.best, r.worst, r.moved], [3, 0, 6]);
+});
+
+test('Gegner halten nichts für einen zusammengesetzten General', () => {
+  const at = (dice, whole) => decideSchock({ dice, whole, used: 1, limit: 2, first: false, pile: 5, lids: 0, others: Array(4).fill({ used: 1, out: [] }) }, SCHOCK_TEMPERS[3]);
+  for (const dice of [[2, 2, 3], [3, 3, 2], [4, 4, 2]]) assert.notDeepEqual(at(dice, true).hold?.length, 2);
+  assert.equal(at([2, 2, 2], true).move, 'stay');
+  assert.equal(at([2, 2, 2], false).move, 'roll');
+});
+
 test('Der dritte Wurf bleibt auch für den Werfer verdeckt', () => {
   const g = table({}, [6, 4, 1], [3, 2], [5, 5]);
   g.call(false);
@@ -132,7 +157,7 @@ test('Gegner sehen fremde Würfel nicht', () => {
 });
 
 test('Gegner spielen vernünftig', () => {
-  const at = (dice, used, limit, first = false) => decideSchock({ dice, used, limit, first, pile: 5, lids: 0, others: Array(4).fill({ used: 1, out: [] }) }, SCHOCK_TEMPERS[3]);
+  const at = (dice, used, limit, first = false) => decideSchock({ dice, whole: true, used, limit, first, pile: 5, lids: 0, others: Array(4).fill({ used: 1, out: [] }) }, SCHOCK_TEMPERS[3]);
   assert.equal(at([1, 1, 1], 1, 3).move, 'stay');
   assert.equal(at([1, 1, 6], 1, 1).move, 'stay');
   assert.equal(at([2, 2, 1], 1, 3).move, 'roll');
