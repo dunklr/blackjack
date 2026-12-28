@@ -1,4 +1,4 @@
-// Spielregeln ohne Grafik. Kein Einsatz, kein Geld: Wer eine Runde verliert, verliert Herzen.
+// Spielregeln ohne Grafik. Herzen entscheiden das Duell, gesetzt wird Spielgold ohne Bezug zu echtem Geld.
 // Klassisches Skript statt Modul, damit index.html auch per Doppelklick (file://) läuft.
 globalThis.BJ = globalThis.BJ || {};
 {
@@ -7,11 +7,14 @@ globalThis.BJ = globalThis.BJ || {};
 
   const PLAYER_HEARTS = 5;
   const RIVALS = [
-    { id: 'wirt', name: 'Wirt Kunibert', short: 'Wirt', hearts: 3 },
-    { id: 'moench', name: 'Bruder Anselm', short: 'Anselm', hearts: 3 },
-    { id: 'ritter', name: 'Der Schwarze Ritter', short: 'Ritter', hearts: 4 },
-    { id: 'tod', name: 'Gevatter Tod', short: 'Tod', hearts: 5 },
+    { id: 'wirt', name: 'Wirt Kunibert', short: 'Wirt', hearts: 3, prize: 50 },
+    { id: 'moench', name: 'Bruder Anselm', short: 'Anselm', hearts: 3, prize: 75 },
+    { id: 'ritter', name: 'Der Schwarze Ritter', short: 'Ritter', hearts: 4, prize: 100 },
+    { id: 'tod', name: 'Gevatter Tod', short: 'Tod', hearts: 5, prize: 150 },
   ];
+
+  const START_GOLD = 100;
+  const HONOR_GOLD = 10; // Lohn für einen Sieg ohne Einsatz, wenn der Beutel leer ist
 
   function newDeck(rng = Math.random) {
     const deck = SUITS.flatMap((suit) => RANKS.map((rank) => ({ suit, rank })));
@@ -38,13 +41,15 @@ globalThis.BJ = globalThis.BJ || {};
   // Ein Duell gegen einen Gegner. phase: 'idle' | 'player' | 'dealer' | 'settled'
   // hands enthält eine Hand, nach dem Teilen zwei; active ist die Hand, die gerade gespielt wird.
   class Duel {
-    constructor(rivalIndex, rng = Math.random) {
+    constructor(rivalIndex, rng = Math.random, gold = START_GOLD) {
       this.rng = rng;
       this.rival = RIVALS[rivalIndex];
       this.playerHearts = PLAYER_HEARTS;
       this.rivalHearts = this.rival.hearts;
+      this.gold = gold;
+      this.payout = null; // { net, back, prize } der letzten Runde
       this.deck = newDeck(rng);
-      this.hands = [{ cards: [], doubled: false }];
+      this.hands = [{ cards: [], doubled: false, bet: 0 }];
       this.active = 0;
       this.dealer = [];
       this.phase = 'idle';
@@ -72,12 +77,15 @@ globalThis.BJ = globalThis.BJ || {};
       this.deck = newDeck(this.rng).filter((c) => !onTable.has(key(c)));
     }
 
-    // Teilt aus und gibt zurück, ob neu gemischt wurde.
-    deal() {
+    // Teilt aus und gibt zurück, ob neu gemischt wurde. Ohne Gold wird mit Einsatz 0 um die Ehre gespielt.
+    deal(bet = Math.min(10, this.gold)) {
       if (this.over || (this.phase !== 'idle' && this.phase !== 'settled')) throw new Error('Austeilen nicht möglich');
+      if (!Number.isInteger(bet) || bet > this.gold || bet < Math.min(1, this.gold)) throw new Error('Einsatz nicht möglich');
+      this.gold -= bet;
+      this.payout = null;
       const reshuffled = this.deck.length < 20;
       if (reshuffled) this.deck = newDeck(this.rng);
-      this.hands = [{ cards: [], doubled: false }];
+      this.hands = [{ cards: [], doubled: false, bet }];
       this.active = 0;
       this.dealer = [];
       this.result = null;
@@ -99,27 +107,36 @@ globalThis.BJ = globalThis.BJ || {};
       this.endHand();
     }
 
-    get canDouble() { return this.phase === 'player' && this.player.length === 2; }
+    get staked() { return this.hands.reduce((sum, h) => sum + h.bet, 0); }
 
-    // Doppelschlag: genau eine Karte, danach zählt diese Hand zwei Herzen.
+    // Doppelschlag und Teilen kosten den Einsatz der Hand noch einmal.
+    get canCover() { return this.gold >= this.hands[this.active].bet; }
+
+    get canDouble() { return this.phase === 'player' && this.player.length === 2 && this.canCover; }
+
+    // Doppelschlag: doppelter Einsatz, genau eine Karte, danach zählt diese Hand zwei Herzen.
     double() {
       if (!this.canDouble) throw new Error('Doppelschlag nicht möglich');
-      this.hands[this.active].doubled = true;
+      const hand = this.hands[this.active];
+      hand.doubled = true;
+      this.gold -= hand.bet;
+      hand.bet *= 2;
       const card = this.draw(this.player);
       this.endHand();
       return card;
     }
 
     get canSplit() {
-      return this.phase === 'player' && !this.split && this.player.length === 2
+      return this.phase === 'player' && !this.split && this.player.length === 2 && this.canCover
         && handValue([this.player[0]]).total === handValue([this.player[1]]).total;
     }
 
     // Teilen: Aus einem Paar werden zwei Hände, jede bekommt eine neue zweite Karte.
     splitPair() {
       if (!this.canSplit) throw new Error('Teilen nicht möglich');
-      const [first, second] = this.player;
-      this.hands = [first, second].map((card) => ({ cards: [card], doubled: false }));
+      const { cards: pair, bet } = this.hands[0];
+      this.gold -= bet;
+      this.hands = pair.map((card) => ({ cards: [card], doubled: false, bet }));
       const drawn = this.hands.map((h) => this.draw(h.cards));
       if (handValue(this.player).total === 21) this.endHand();
       return drawn;
@@ -175,8 +192,24 @@ globalThis.BJ = globalThis.BJ || {};
       if (r.winner === 'rival') this.playerHearts = Math.max(0, this.playerHearts - r.damage);
       this.result = r;
       this.phase = 'settled';
+      this.pay(each);
+    }
+
+    // Sieg zahlt 1:1, Blackjack 3:2 (aufgerundet), Gleichstand gibt den Einsatz zurück.
+    pay(each) {
+      const staked = this.staked;
+      let back = 0;
+      this.hands.forEach(({ bet }, i) => {
+        const { winner, reason } = each[i];
+        if (winner === null) back += bet;
+        else if (winner === 'player') back += bet + (reason === 'blackjack' ? Math.ceil(bet * 1.5) : bet);
+      });
+      if (staked === 0 && this.result.winner === 'player') back = HONOR_GOLD;
+      const prize = this.rivalHearts === 0 ? this.rival.prize : 0;
+      this.gold += back + prize;
+      this.payout = { net: back - staked, back, prize };
     }
   }
 
-  Object.assign(BJ, { SUITS, RANKS, PLAYER_HEARTS, RIVALS, newDeck, handValue, isBlackjack, Duel });
+  Object.assign(BJ, { SUITS, RANKS, PLAYER_HEARTS, RIVALS, START_GOLD, HONOR_GOLD, newDeck, handValue, isBlackjack, Duel });
 }

@@ -41,6 +41,15 @@ globalThis.BJ = globalThis.BJ || {};
     return { x: x0 + index * step, y: who === 'player' ? L.playerY : L.dealerY };
   }
 
+  // Einsatz auf dem Tisch: bis zu vier Stapel mit je sechs Münzen.
+  const MAX_COINS = 24;
+  function coinSpot(L, i) {
+    const [dx, dy] = [[0, 0], [11, 1], [5, 5], [16, 6]][Math.floor(i / 6) % 4];
+    const x = L.wide ? L.cx - 126 : 8;
+    const y = L.wide ? L.playerY + 14 : L.playerY - 14;
+    return { x: x + dx, y: y + dy - (i % 6) * 2 };
+  }
+
   function dithered(ramp, value, x, y) {
     const t = value + (((x & 1) ^ (y & 1)) ? 0.22 : -0.22);
     return ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(t)))];
@@ -260,6 +269,8 @@ globalThis.BJ = globalThis.BJ || {};
       this.art = BJ.makeCards();
       this.rivals = {};
       this.rivalHands = {};
+      this.coin = BJ.makeCoin();
+      this.coins = [];
       this.cards = [];
       this.deckCount = 52;
       this.hand = { x: 0, y: 0, pose: 'rest', card: null };
@@ -355,6 +366,8 @@ globalThis.BJ = globalThis.BJ || {};
       const held = [this.hand.card, this.rivalHand.card];
       for (const c of this.cards) if (!held.includes(c)) this.drawCard(c);
 
+      for (const c of this.coins) g.drawImage(this.coin, Math.round(c.x), Math.round(c.y));
+
       const rh = this.rivalHand;
       if (rh.visible) {
         if (rh.card) this.drawCard(rh.card);
@@ -400,5 +413,5 @@ globalThis.BJ = globalThis.BJ || {};
     }
   }
 
-  Object.assign(BJ, { Scene, slot });
+  Object.assign(BJ, { Scene, slot, coinSpot, MAX_COINS });
 }

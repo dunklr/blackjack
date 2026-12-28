@@ -1,12 +1,12 @@
 // Ablauf: verbindet Regeln, Bühne, Klang und Bedienung.
 {
-  const { Duel, RIVALS, PLAYER_HEARTS, handValue, Scene, slot, Pix, sound, CARD_W, CARD_H } = BJ;
+  const { Duel, RIVALS, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, CARD_W, CARD_H } = BJ;
   const $ = (id) => document.getElementById(id);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const LINES = {
     wirt: {
-      start: ['Setz dich. Um Geld spiel ich nicht mehr.', 'Hände auf den Tisch, Blechmann!'],
+      start: ['Setz dich. Und zeig mir dein Gold.', 'Hände auf den Tisch, Blechmann!'],
       win: ['Ha! Das Haus gewinnt.', 'Noch einen Krug auf den Schreck?', 'Mit Handschuhen spielt sichs schlecht, was?'],
       lose: ['Beim Barte meiner Frau!', 'Das kostet mich Nerven.', 'Hast du Karten im Ärmel?'],
       push: ['Unentschieden. Wie langweilig.'],
@@ -34,10 +34,12 @@
 
   // Spielstand
   const KEY = 'siebzehn-und-vier';
-  const fresh = () => ({ rival: 0, rounds: 0, defeats: 0, muted: false });
+  const fresh = () => ({ rival: 0, rounds: 0, defeats: 0, gold: START_GOLD, lastBet: 10, best: 0, muted: false });
+  const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best });
   let save = fresh();
   try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
   if (!RIVALS[save.rival]) save.rival = 0;
+  if (!Number.isInteger(save.gold) || save.gold < 0) save.gold = START_GOLD;
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
   sound.muted = save.muted;
 
@@ -163,6 +165,55 @@
     sprites = { player: [[]], dealer: [] };
   }
 
+  // --- Gold: Münzen wandern zwischen Beutel (oben links), Tisch und Gegner ---
+  const coinsFor = (gold) => (gold > 0 ? Math.min(MAX_COINS, Math.max(2, Math.ceil(gold / 5))) : 0);
+  const purse = () => ({ x: 22, y: 4 });
+  const rivalChest = () => ({ x: scene.L.cx - 5, y: scene.L.horizon - 14 });
+  async function slide(coin, to, delay) {
+    await wait(delay);
+    await tween(coin, to, 300);
+  }
+  async function addCoins(count, from) {
+    const start = scene.coins.length;
+    const fresh = Array.from({ length: Math.max(0, count - start) }, () => ({ ...from }));
+    if (!fresh.length) return;
+    scene.coins.push(...fresh);
+    sound.coin();
+    await Promise.all(fresh.map((c, i) => slide(c, coinSpot(scene.L, start + i), i * 18)));
+  }
+  async function removeCoins(keep, to) {
+    const gone = scene.coins.slice(keep).reverse();
+    if (!gone.length) return;
+    sound.coin();
+    await Promise.all(gone.map((c, i) => slide(c, to, i * 18)));
+    scene.coins.length = keep;
+  }
+  function showGold() {
+    save.gold = duel.gold;
+    store();
+    $('gold').textContent = duel.gold;
+    const open = duel.phase === 'player' || duel.phase === 'dealer' || scene.coins.length > 0;
+    $('bet').hidden = !(open && duel.staked);
+    $('bet').textContent = `Einsatz ${duel.staked}`;
+    const s = coinSpot(scene.L, 0);
+    if (scene.L.wide) place($('bet'), Math.max(6, s.x - 8), s.y + 17);
+    else $('bet').removeAttribute('style');
+  }
+  // Einsatz (auch der zusätzliche beim Doppelschlag oder Teilen) kommt auf den Tisch.
+  async function stake() {
+    const coins = addCoins(coinsFor(duel.staked), purse());
+    showGold();
+    await coins;
+  }
+  async function settleGold() {
+    const { back } = duel.payout;
+    const target = coinsFor(back);
+    if (target < scene.coins.length) await removeCoins(target, rivalChest());
+    else await addCoins(target, rivalChest());
+    await removeCoins(0, purse());
+    showGold();
+  }
+
   // --- Anzeige ---
   function iconUrl(rows, pal) {
     const p = new Pix(rows[0].length, rows.length);
@@ -173,6 +224,9 @@
   const root = document.documentElement.style;
   root.setProperty('--heart', iconUrl(HEART, { k: '#1a0a12', r: '#d8403c', h: '#ffc9a8', d: '#8a1c2c' }));
   root.setProperty('--heart-empty', iconUrl(HEART, { k: '#1a0a12', r: '#3b2a35', h: '#4c3844', d: '#2c1e28' }));
+
+  const coinPx = scene.coin.toDataURL();
+  root.setProperty('--coin', `url(${coinPx})`);
 
   function hearts(el, have, max, label) {
     const before = Number(el.dataset.have ?? have);
@@ -203,14 +257,15 @@
       if (!open.length) continue;
       const v = handValue(open);
       const hidden = open.length < list.length;
-      el.textContent = hidden ? `${v.total}+?` : v.soft && v.total < 21 ? `${v.total - 10}/${v.total}` : v.total;
+      el.textContent = hidden ? `${v.total}+?` : v.soft && v.total < 21 && who === 'player' && playing ? `${v.total - 10}/${v.total}` : v.total;
       el.classList.toggle('bust', v.total > 21);
       const s = spot(who, 0, list.length, h);
       const pair = who === 'player' && isSplit();
-      // Bei zwei Händen ist daneben kein Platz, dann liegt der Wert unten auf den Karten.
-      el.classList.toggle('on-card', pair);
+      // Ist links kein Platz (zwei Hände oder viele Karten), liegt der Wert unten auf den Karten.
+      const onCard = pair || s.x < 32;
+      el.classList.toggle('on-card', onCard);
       el.classList.toggle('active', pair && playing && duel.active === h);
-      if (pair) place(el, s.x - 2, s.y + CARD_H - 5);
+      if (onCard) place(el, s.x - 2, s.y + CARD_H - 5);
       else place(el, s.x - 4, s.y + CARD_H / 2);
     }
   }
@@ -229,12 +284,30 @@
 
   function controls(mode, message = '') {
     $('moves').hidden = mode !== 'player';
-    $('next').hidden = mode !== 'next';
+    $('bets').hidden = mode !== 'bet';
     $('double').disabled = !(duel && duel.canDouble);
     $('split').hidden = !(duel && duel.canSplit);
     $('message').textContent = message;
     $('message').hidden = !message;
-    if (mode === 'next') $('next').focus({ preventScroll: true });
+    if (mode === 'bet') showBets();
+  }
+
+  // Ein Tipp auf den Einsatz startet die Runde. Ohne Gold bleibt nur das Spiel um die Ehre.
+  function showBets() {
+    const { gold } = duel;
+    let focus = $('honor');
+    for (const b of document.querySelectorAll('#bets [data-bet]')) {
+      const amount = b.dataset.bet === 'all' ? gold : Number(b.dataset.bet);
+      b.hidden = !gold;
+      b.disabled = amount > gold;
+      if (gold && !b.disabled && (amount <= save.lastBet || focus === $('honor'))) focus = b;
+    }
+    $('honor').hidden = gold > 0;
+    focus.focus({ preventScroll: true });
+  }
+  function goldText({ net }) {
+    if (net) return net > 0 ? ` +${net} Gold.` : ` −${-net} Gold.`;
+    return duel.staked ? ' Dein Einsatz kommt zurück.' : '';
   }
 
   function splitText(r, name, h) {
@@ -277,7 +350,7 @@
   async function startDuel() {
     busy = true;
     document.body.dataset.view = 'game';
-    duel = new Duel(save.rival);
+    duel = new Duel(save.rival, Math.random, save.gold);
     scene.showRival = true;
     scene.setRival(duel.rival.id);
     scene.deckCount = 52;
@@ -285,25 +358,28 @@
     delete $('playerHearts').dataset.have;
     delete $('rivalHearts').dataset.have;
     showHearts();
+    showGold();
     controls('none');
     showTotals();
     await sweep();
     showTotals();
     await handHome();
     say('start');
-    await wait(900);
-    await playRound();
+    controls('bet', 'Wie viel setzt du?');
+    busy = false;
   }
 
-  async function playRound() {
+  async function playRound(bet) {
+    if (busy || !duel || duel.over) return;
     busy = true;
     controls('none');
-    if (duel.phase === 'settled') hush();
+    hush();
     $('playerTotal').hidden = $('splitTotal').hidden = $('rivalTotal').hidden = true;
     await sweep();
-    if (duel.deal()) scene.deckCount = 52;
+    if (duel.deal(bet)) scene.deckCount = 52;
     save.rounds++;
-    store();
+    if (bet) save.lastBet = bet;
+    await stake();
     await knightDraws(duel.player[0]);
     await rivalDraws(duel.dealer[0], true);
     await knightDraws(duel.player[1]);
@@ -329,6 +405,7 @@
     hand.pose = 'pinch';
     await tween(hand, grip(b), 140);
     const drawn = duel.splitPair();
+    stake();
     sprites.player = [[a], [b]];
     for (const id of ['playerTotal', 'splitTotal']) $(id).hidden = true;
     hand.card = b;
@@ -362,7 +439,8 @@
   async function finishRound() {
     const r = duel.result;
     const { hand } = scene;
-    controls('none', resultText(r));
+    const text = resultText(r) + goldText(duel.payout);
+    controls('none', text);
     showHearts();
     if (r.winner === 'player') {
       sound[r.reason === 'blackjack' ? 'blackjack' : 'win']();
@@ -381,9 +459,9 @@
       sound.push();
       say('push');
     }
-    await handHome();
+    await Promise.all([handHome(), settleGold()]);
     if (!duel.over) {
-      controls('next', resultText(r));
+      controls('bet', text);
       busy = false;
       return;
     }
@@ -400,7 +478,7 @@
       store();
       sheet({
         title: 'Geschlagen',
-        text: `${duel.rival.name} hat dir das letzte Herz genommen. Die Revanche beginnt mit vollen Herzen.`,
+        text: `${duel.rival.name} hat dir das letzte Herz genommen. Die Revanche beginnt mit vollen Herzen und deinen ${duel.gold} Gold.`,
         primary: 'Revanche', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
       });
       return;
@@ -411,17 +489,19 @@
       store();
       sheet({
         title: 'Sieg!',
-        text: `${duel.rival.name} räumt den Platz. Als Nächstes setzt sich ${RIVALS[save.rival].name} an den Tisch. Deine Herzen sind wieder voll.`,
+        text: `${duel.rival.name} räumt den Platz und lässt ${duel.payout.prize} Gold Beute da. Du hast jetzt ${duel.gold} Gold und wieder volle Herzen. Als Nächstes kommt ${RIVALS[save.rival].name}.`,
         primary: 'Weiterspielen', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
       });
       return;
     }
-    const { rounds, defeats } = save;
-    save = { ...fresh(), muted: save.muted };
+    const { rounds, defeats, best } = save;
+    const { gold } = duel;
+    save.best = Math.max(best, gold);
+    save = newRun();
     store();
     sheet({
       title: 'Dem Tod entwischt',
-      text: `Alle vier Gegner sind besiegt, in ${rounds} Runden und mit ${defeats === 1 ? 'einer Niederlage' : `${defeats} Niederlagen`}.`,
+      text: `Du gehst mit ${gold} Gold nach Hause. ${gold > best ? 'Das ist dein neuer Rekord!' : `Dein Rekord bleibt bei ${best}.`} Gebraucht hast du ${rounds} Runden und ${defeats === 1 ? 'eine Revanche' : `${defeats} Revanchen`}.`,
       primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Zum Anfang', onSecondary: showTitle,
     });
   }
@@ -456,6 +536,7 @@
       await tween(hand, { x: mid + 30 }, 170);
     } else {
       const card = duel.double();
+      stake();
       hand.pose = 'fist';
       await tween(hand, { y: hand.y - 26 }, 200);
       await tween(hand, { y: hand.y + 34 }, 70);
@@ -469,6 +550,7 @@
 
   function titleCards() {
     sprites = { player: [[]], dealer: [] };
+    scene.coins = [];
     scene.cards = ['herzA', 'schellenK'].map((key, i) => ({ key, ...slot(scene.L, 'player', i, 2), faceUp: true, flip: 1 }));
   }
   function showTitle() {
@@ -482,7 +564,9 @@
     showTotals();
     titleCards();
     Object.assign(scene.hand, scene.restSpot(2), { pose: 'rest', card: null });
-    const running = save.rival > 0;
+    const running = save.rival > 0 || save.rounds > 0;
+    $('best').hidden = !save.best;
+    $('best').textContent = `Rekord: ${save.best} Gold`;
     $('play').textContent = running ? `Weiter gegen ${RIVALS[save.rival].short}` : 'An den Tisch';
     $('restart').hidden = !running;
     $('play').focus({ preventScroll: true });
@@ -490,12 +574,14 @@
 
   // --- Bedienung ---
   $('play').onclick = startDuel;
-  $('restart').onclick = () => { save = { ...fresh(), muted: save.muted }; store(); startDuel(); };
+  $('restart').onclick = () => { save = newRun(); store(); startDuel(); };
   $('hit').onclick = () => act('hit');
   $('stand').onclick = () => act('stand');
   $('split').onclick = () => act('split');
   $('double').onclick = () => act('double');
-  $('next').onclick = () => { if (!busy) playRound(); };
+  for (const b of document.querySelectorAll('#bets button')) {
+    b.onclick = () => { if (!busy && duel) playRound(b.dataset.bet === 'all' ? duel.gold : Number(b.dataset.bet || 0)); };
+  }
   const rules = $('rules');
   for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => rules.showModal();
   function showMute() {
@@ -510,6 +596,8 @@
     if (rules.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const move = { k: 'hit', h: 'stand', d: 'double', t: 'split' }[e.key.toLowerCase()];
     if (move) act(move);
+    const chip = $('bets').hidden ? null : document.querySelectorAll('#bets [data-bet]')[Number(e.key) - 1];
+    if (chip && !chip.hidden) chip.click();
   });
 
   function resize() {
@@ -525,7 +613,8 @@
     sprites.player.forEach((list, h) => list.forEach((c, i) => Object.assign(c, spot('player', i, list.length, h))));
     sprites.dealer.forEach((c, i) => Object.assign(c, spot('dealer', i, sprites.dealer.length)));
     if (!busy) Object.assign(scene.hand, rest());
-    if (duel) showTotals();
+    scene.coins.forEach((c, i) => Object.assign(c, coinSpot(L, i)));
+    if (duel) { showTotals(); showGold(); }
   }
   let resizeTimer = 0;
   addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });

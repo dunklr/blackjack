@@ -111,5 +111,12 @@ globalThis.BJ = globalThis.BJ || {};
     return { faces, back: back() };
   }
 
-  Object.assign(BJ, { makeCards, CARD_W: CW, CARD_H: CH });
+  function makeCoin() {
+    const p = new Pix(11, 7);
+    p.bitmap(0, 0, ['...kkkkk...', '.kkhhhyykk.', 'khhyYYYyyyk', 'khyyyyyyyYk', 'kYkkyyyYkkk', 'kbYYkkkYYbk', '.kkbbbbbkk.'],
+      { k: '#2b1410', h: '#fff0a8', y: '#e6b440', Y: '#a8692a', b: '#7a4620' });
+    return p.canvas();
+  }
+
+  Object.assign(BJ, { makeCards, makeCoin, CARD_W: CW, CARD_H: CH });
 }

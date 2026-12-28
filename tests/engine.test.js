@@ -6,10 +6,10 @@ const { Duel, newDeck, handValue, isBlackjack, RIVALS } = globalThis.BJ;
 
 const cards = (s) => s.split(' ').map((rank) => ({ rank, suit: 'herz' }));
 // Reihenfolge beim Austeilen: Spieler, Gegner, Spieler, Gegner, danach Nachziehkarten.
-function duel(order, rival = 0) {
-  const d = new Duel(rival);
+function duel(order, rival = 0, gold = 100, bet = 10) {
+  const d = new Duel(rival, Math.random, gold);
   d.deck = [...cards(Array(30).fill('2').join(' ')), ...cards(order).reverse()];
-  d.deal();
+  d.deal(bet);
   return d;
 }
 const finish = (d) => { while (d.phase === 'dealer') d.dealerStep(); return d.result; };
@@ -159,15 +159,64 @@ test('Leerer Stapel wird ohne die Karten auf dem Tisch neu gemischt', () => {
   assert.ok(!d.deck.some((c) => c.suit === 'herz' && 'A234'.includes(c.rank)));
 });
 
+test('Gold: Sieg zahlt den Einsatz, Niederlage kostet ihn, Gleichstand gibt ihn zurück', () => {
+  const play = (order) => { const d = duel(order, 0, 100, 25); assert.equal(d.gold, 75); d.stand(); finish(d); return d; };
+  assert.equal(play('K K 9 8').gold, 125);
+  assert.equal(play('K K 8 9').gold, 75);
+  assert.equal(play('K K 9 9').gold, 100);
+  assert.deepEqual(play('K K 9 8').payout, { net: 25, back: 50, prize: 0 });
+});
+
+test('Gold: Blackjack zahlt 3 zu 2, aufgerundet', () => {
+  assert.equal(duel('A 9 K 9', 0, 100, 10).gold, 115);
+  assert.equal(duel('A 9 K 9', 0, 100, 25).gold, 138);
+});
+
+test('Gold: Einsatz muss gedeckt sein', () => {
+  for (const bet of [0, -5, 101, 2.5, NaN]) assert.throws(() => duel('K K 9 8', 0, 100, bet));
+  assert.equal(duel('K K 9 8', 0, 100, 100).gold, 0);
+});
+
+test('Gold: Doppelschlag und Teilen kosten den Einsatz noch einmal', () => {
+  const d = duel('5 K 6 8 9', 0, 100, 40);
+  d.double(); finish(d);
+  assert.equal(d.gold, 180);
+  assert.ok(!duel('5 K 6 8 9', 0, 50, 40).canDouble);
+  assert.ok(!duel('8 K 8 8', 0, 50, 40).canSplit);
+  const s = duel('8 K 8 9 3 K K', 0, 100, 30);
+  s.splitPair();
+  assert.equal(s.gold, 40);
+  s.hit(); s.stand(); finish(s); // links gewonnen, rechts verloren
+  assert.equal(s.payout.net, 0);
+  assert.equal(s.gold, 100);
+});
+
+test('Gold: Mit leerem Beutel geht es um die Ehre weiter', () => {
+  const d = duel('K K 9 8', 0, 0, 0);
+  assert.ok(d.canDouble);
+  d.stand(); finish(d);
+  assert.equal(d.gold, 10);
+  assert.equal(d.rivalHearts, 2);
+});
+
+test('Gold: Wer den Gegner besiegt, bekommt seine Beute', () => {
+  const d = duel('K K 9 8', 1);
+  d.rivalHearts = 1;
+  d.stand(); finish(d);
+  assert.equal(d.payout.prize, 75);
+  assert.equal(d.gold, 185);
+});
+
 test('Zufällige Duelle laufen immer zu Ende', () => {
   for (let n = 0; n < 2000; n++) {
     const d = new Duel(n % RIVALS.length);
     while (!d.over) {
-      d.deal();
+      d.deal(Math.min(d.gold, 1 + Math.floor(Math.random() * 60)));
       if (d.canSplit) d.splitPair();
       while (d.phase === 'player') handValue(d.player).total < 16 ? d.hit() : d.stand();
       finish(d);
       assert.ok(d.result);
+      assert.ok(Number.isInteger(d.gold) && d.gold >= 0);
     }
   }
 });
