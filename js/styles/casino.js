@@ -1,7 +1,7 @@
 // Stil "Agenten-Casino": Smoking, Filz und Jetons. Alle Figuren sind frei erfunden.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Pix, RAMPS, raster, ell, cap, plate, poly, textured, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
+  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, textured, head, torso, wear, both, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
 
   Object.assign(RAMPS, {
     tux: ['#040509', '#0c0e16', '#161925', '#242938', '#383f52', '#596179'],
@@ -282,96 +282,134 @@ globalThis.BJ = globalThis.BJ || {};
     ell(0, y, 2.4, 2.8, ramp, { bias: 0.9 }),
   ];
 
+  const sleeves = (f, amp) => (u, v) => ({ bias: folds(f, amp)(u, v) });
+  const strands = (f, amp, slope = 0) => (u, v) => Math.sin(u * f + v * slope) * amp;
+
   function marcel() {
+    const face = head('rose', { w: 15.5, top: -80, jaw: 10, chin: -39, nose: 2.8, noseY: -53, cheek: 1.8 });
+    const hair = blob([[0, -66, 0, -63, 17, 17], [-2, -77, 6, -76, 7, 7]], [], 'raven', { bevel: 14, melt: 5 });
+    const body = torso('shirt', { y: -16, half: 28, r: 10, neck: 8, belly: 23, arm: 10, detail: sleeves(0.45, 0.6) });
+    const vest = (u, v) => Math.abs(u) < 19 + (v + 20) * 0.12 && v > -34 && Math.abs(u) > (-8 - v) * 0.42;
     const s = [
-      textured(ell(0, 8, 40, 45, 'shirt', { bias: -0.6 }), folds(0.4, 0.5)),
-      cap(-34, -13, -38, 8, 9, 10, 'shirt', { bias: -0.6 }), cap(34, -13, 38, 8, 9, 10, 'shirt', { bias: -0.6 }),
-      poly([[-19, -33], [-8, -34], [0, -10], [8, -34], [19, -33], [25, 6], [-25, 6]], 'tux', { span: 30, bias: 0.8 }),
-      ell(0, -5, 1.4, 1.4, 'brass', { soft: true, bias: 1 }), ell(0, 0, 1.4, 1.4, 'brass', { soft: true, bias: 1 }),
-      plate(0, -44, -32, 16, 18, 'rose', { open: true, lip: false, bias: -1 }),
-      poly([[-10, -39], [0, -32], [-9, -29]], 'shirt', { bias: 0.6 }), poly([[10, -39], [0, -32], [9, -29]], 'shirt', { bias: 0.2 }),
-      ...bowtie('red', -31),
-      ell(-16, -57, 3.4, 5, 'rose'), ell(16, -57, 3.4, 5, 'rose'),
-      ell(0, -58, 16, 21, 'rose'),
-      ell(0, -66, 17.5, 15, 'raven', { clip: (u, v) => v < -66 + Math.abs(u + 5) * 0.32 || (Math.abs(u) > 14 && v < -57) }),
-      cap(-5, -80, -12, -69, 1, 1, 'raven', { soft: true, bias: 1.6 }), cap(-3, -80, 10, -72, 1.2, 1, 'raven', { soft: true, bias: 1.8 }),
-      cap(0, -59, 0.5, -52, 1.6, 2.4, 'rose', { bias: 0.6 }),
-      cap(-10, -65, -4, -64, 1.1, 1, 'raven', { soft: true }), cap(4, -65, 10, -67, 1, 1.1, 'raven', { soft: true }),
-      cap(-1, -48.5, -8, -47, 1.2, 0.6, 'raven', { soft: true }), cap(1, -48.5, 8, -47, 1.2, 0.6, 'raven', { soft: true }),
+      body,
+      wear(body, vest, 'tux', { bias: 1, detail: folds(0.3, 0.4) }),
+      // Revers der Weste
+      ...both((k) => poly([[k * 9, -32], [k * 15, -29], [k * 13, -19], [k * 1, -5], [k * 1, -9]], 'tux', { cx: k * 8, span: 14, bias: k < 0 ? 2 : 1.3 })),
+      ...[-3, 2].map((y) => ell(0, y, 1.5, 1.5, 'brass', { soft: true, bias: 1 })),
+      // Einstecktuch
+      poly([[12, -13], [14, -17], [16, -14], [18, -17], [19, -12]], 'red', { cx: 15, span: 6, bias: 0.8 }),
+      cap(0, -42, 0, -36, 7.5, 7.5, 'rose', { bias: -1.4 }),
+      ...both((k) => poly([[k * 9, -38], [k * 1, -31], [k * 8, -27], [k * 11, -32]], 'shirt', { cx: k * 6, span: 14, bias: k < 0 ? 0.8 : 0.2 })),
+      ...bowtie('red', -30),
+      ...both((k) => ell(k * 15.8, -57, 3, 4.8, 'rose', { bias: k > 0 ? -0.6 : 0 })),
+      face,
+      // Nach hinten gekämmt, Scheitel links
+      wear(hair, (u, v) => v < -69 + Math.abs(u + 6) * 0.34 || (Math.abs(u) > 13.2 && v < -57), 'raven', { line: -0.8, bias: 0.7, detail: (u, v) => strands(1.1, 0.8, u < -6 ? 0.8 : -0.8)(u, v) + (Math.abs(v + 78 - Math.abs(u) * 0.2) < 1.3 && Math.abs(u) < 11 ? 1.6 : 0) }),
+      cap(-6, -80, -7, -70, 0.5, 0.5, 'raven', { soft: true, bias: -3 }),
+      cap(-11, -64.5, -5, -65.5, 0.9, 1.1, 'raven', { soft: true }), cap(5, -65.5, 11, -66.8, 1.1, 0.9, 'raven', { soft: true }),
+      // Gezwirbelter Schnurrbart
+      ...both((k) => cap(k * 1, -48.6, k * 6, -47.6, 1.4, 1, 'raven', { soft: true, bias: -1.2 })), ...both((k) => cap(k * 6, -47.6, k * 9, -49.6, 0.9, 0.5, 'raven', { soft: true })),
     ];
-    return { s, eyes: [[-8, -59], [6, -59]], eye: '#2a1a24', lid: '#e09a80', mouth: [0, -44, 6, '#8a3440'] };
+    return { s, eyes: [[-8, -59], [6, -59]], eye: '#1c1218', iris: '#4a3040', lid: '#d98f78', mouth: [0, -45, 6, '#7a2c38', '#d07a70'] };
   }
 
   function valentina() {
+    const face = head('rose', { w: 15, top: -79, jaw: 9.5, chin: -38, nose: 1.8, noseY: -52, cheek: 1.6, brow: 0.6, socket: 1.2 });
+    const wave = (k, bias) => blob([[k * 4, -72, k * 18, -61, 13, 9.5], [k * 19, -62, k * 19, -46, 8, 8], [k * 19, -46, k * 25, -34, 8, 8], [k * 25, -34, k * 20, -22, 8, 5], [k * 20, -22, k * 25, -15, 5, 1.5]], [], 'raven', { bevel: 9, melt: 5, detail: (u, v) => ({ bias: bias + Math.sin(u * 0.9 * k + Math.sin(v * 0.16) * 3.2) * 0.9 }) });
+    const crown = blob([[0, -66, 0, -64, 19, 18.5]], [], 'raven', { bevel: 15 });
+    const body = torso('rose', { y: -20, half: 23, r: 8, neck: 7, belly: 20, arm: 7.5 });
+    const top = (u) => -13 - 5.5 * Math.exp(-(((Math.abs(u) - 11) / 7) ** 2));
     const s = [
-      ell(0, -56, 27, 31, 'raven', { bias: 0.4 }),
-      ell(-20, -38, 12, 17, 'raven', { bias: 0.6 }), ell(20, -38, 12, 17, 'raven', { bias: 0.2 }),
-      ell(0, 4, 36, 35, 'rose', { bias: -0.2 }),
-      textured(poly([[-31, -10], [-14, -14], [0, -6], [14, -14], [31, -10], [36, 6], [-36, 6]], 'red', { span: 36, bias: 0.8 }), folds(0.5, 0.6)),
-      cap(-31, -11, -18, -28, 2, 1.6, 'red', { bias: 0.8 }), cap(31, -11, 18, -28, 2, 1.6, 'red', { bias: 0.4 }),
-      plate(0, -44, -26, 13, 17, 'rose', { open: true, lip: false, bias: -0.8 }),
-      ...[-10, -6, -2, 2, 6, 10].map((x) => ell(x, -24 + (100 - x * x) * 0.05, 2.1, 2.1, 'silver', { bias: 0.8 })),
-      ell(0, -17, 2.6, 3.4, 'petrol', { bias: 1.8 }),
-      ell(0, -56, 15, 20, 'rose', { bias: 0.3 }),
-      ell(0, -70, 19, 13, 'raven', { bias: 0.8, clip: (u, v) => v < -69 + Math.abs(u - 5) * 0.75 }),
-      cap(-14, -66, -17, -46, 4, 5, 'raven', { bias: 0.8 }), cap(15, -65, 18, -46, 4, 5, 'raven', { bias: 0.3 }),
-      cap(5, -80, -13, -68, 1.4, 1, 'raven', { soft: true, bias: 2 }),
-      cap(-14, -45, -14, -39, 1.4, 2.2, 'petrol', { bias: 1.8 }), cap(14, -45, 14, -39, 1.4, 2.2, 'petrol', { bias: 1.2 }),
-      cap(0, -57, 0.3, -51, 1.1, 1.7, 'rose', { bias: 0.9 }),
-      cap(-10, -64, -4, -64, 0.8, 0.8, 'raven', { soft: true }), cap(4, -64, 10, -65, 0.8, 0.8, 'raven', { soft: true }),
-      ell(0, -44.5, 4.6, 2.3, 'red', { bias: 1.4, soft: true }),
-      ell(-9, -50, 3.4, 2.4, 'red', { bias: 2, soft: true, clip: (u, v) => (Math.floor(u) + Math.floor(v)) & 1 }),
+      ell(0, -48, 21, 32, 'raven', { bias: -1 }),
+      body,
+      // Schlüsselbeine
+      ...both((k) => cap(k * 4, -25, k * 14, -27.5, 0.6, 0.6, 'rose', { soft: true, bias: k < 0 ? 0.4 : -1.4 })),
+      wear(body, (u, v) => v > top(u) && Math.abs(u) < 21 + v * 0.1, 'red', { bias: 0.4, detail: (u, v) => folds(0.5, 0.7)(u, v) + (v - top(u) < 2.2 ? 1.2 : 0) }),
+      ...both((k) => cap(k * 17, -15, k * 14, -29, 1.3, 1.1, 'red', { bias: k < 0 ? 1 : 0.4 })),
+      cap(0, -43, 0, -35, 6.8, 7.4, 'rose', { soft: true, bias: -1.3 }),
+      ...[-10, -6, -2, 2, 6, 10].map((x) => ell(x, -27 + (100 - x * x) * 0.045, 1.9, 1.9, 'silver', { bias: 0.8 })),
+      ell(0, -20, 2.6, 3.4, 'petrol', { bias: 2 }),
+      wave(-1, 0.7), wave(1, 0.2),
+      face,
+      // Seitenscheitel, Strähnen fallen zu beiden Seiten
+      wear(crown, (u, v) => v < -70 + (u < 5 ? (5 - u) * 0.62 : (u - 5) * 1.1) && v < -54, 'raven', { line: -1, bias: 0.8, detail: (u, v) => strands(0.75, 0.9, u < 5 ? 0.9 : -0.9)(u, v) + (Math.abs(v + 77 - Math.abs(u) * 0.3) < 1.4 ? 1.3 : 0) }),
+      ...both((k) => cap(k * 13.5, -47, k * 13.5, -40, 1.2, 2, 'petrol', { bias: k < 0 ? 2.2 : 1.6 })),
+      cap(-10, -63.5, -6, -65, 0.5, 0.8, 'raven', { soft: true }), cap(-6, -65, -3, -64, 0.8, 0.5, 'raven', { soft: true }),
+      cap(5, -64, 8, -65, 0.5, 0.8, 'raven', { soft: true }), cap(8, -65, 12, -63.5, 0.8, 0.5, 'raven', { soft: true }),
+      ell(0, -44.8, 4.6, 2.1, 'red', { bias: 1, soft: true }), ell(-0.6, -44, 1.6, 0.8, 'red', { bias: 2.4, soft: true }),
     ];
-    return { s, eyes: [[-8, -58], [6, -58]], eye: '#1c3a30', lid: '#8a4a5a', mouth: [0, -45, 7, '#470f1c'] };
+    return { s, eyes: [[-8, -58], [6, -58]], eye: '#170f18', iris: '#2f7a5c', lid: '#a8586a', lash: true, mouth: [0, -46, 7, '#5c1220'], smile: true };
   }
 
   function krall() {
-    const s = [
-      textured(ell(0, 6, 43, 44, 'uniform'), folds(0.3, 0.4)),
-      ell(-33, -17, 13, 8, 'uniform', { bias: 0.4 }), ell(33, -17, 13, 8, 'uniform', { bias: 0.2 }),
-      cap(-42, -19, -24, -25, 3, 3, 'brass', { bias: 0.6 }), cap(42, -19, 24, -25, 3, 3, 'brass', { bias: 0.2 }),
-      ...lapels('uniform'),
-      poly([[-8, -35], [0, -30], [8, -35], [4, -8], [-4, -8]], 'shirt', { bias: -0.4 }),
-      poly([[-2.6, -31], [2.6, -31], [3.6, -10], [0, -6], [-3.6, -10]], 'tux', { bias: 0.8 }),
-      // Ordensspange und Orden
-      ...[0, 1, 2].map((i) => poly([[13 + i * 5, -18], [17 + i * 5, -18], [17 + i * 5, -14], [13 + i * 5, -14]], ['red', 'brass', 'petrol'][i], { cx: 15 + i * 5, span: 8, bias: 1.4 })),
-      ...[0, 1, 2].map((i) => ell(15 + i * 5, -10, 2.4, 2.4, i === 1 ? 'silver' : 'brass', { bias: 1 })),
-      plate(0, -44, -32, 22, 25, 'rose', { open: true, lip: false, bias: -1.2 }),
-      ell(-18, -56, 3.6, 5.5, 'rose', { bias: -0.4 }), ell(18, -56, 3.6, 5.5, 'rose', { bias: -0.6 }),
-      ell(0, -58, 18, 21, 'rose', { bias: -0.4 }), plate(0, -52, -38, 34, 25, 'rose', { lip: false, open: true, bias: -0.5 }),
-      ell(-16.5, -62, 3, 7, 'silver', { bias: -1, clip: (u) => u < -14 }), ell(16.5, -62, 3, 7, 'silver', { bias: -1, clip: (u) => u > 14 }),
-      // Schirmmütze
-      ell(0, -80, 25, 10, 'uniform', { bias: 0.5 }), plate(0, -76, -69, 35, 34, 'red', { lip: false }),
-      ell(0, -68, 19, 4, 'tux', { bias: 1 }), ell(0, -77, 4.5, 5, 'brass', { bias: 0.8 }), ell(0, -77, 1.8, 2, 'red', { soft: true, bias: 1 }),
-      cap(0, -59, 0.5, -51, 2, 3.2, 'rose', { bias: 0.4 }),
-      cap(5, -62, 11, -62, 1.4, 1.2, 'silver', { soft: true, bias: -0.8 }),
-      // Augenklappe und Narbe
-      cap(-17, -65, 16, -55, 0.9, 0.9, 'tux', { soft: true, bias: -1 }), ell(-7.5, -59, 5.6, 5, 'tux', { bias: 0.6 }),
-      cap(-9, -53, -12, -45, 0.8, 0.6, 'red', { soft: true, bias: 1.2 }),
-      cap(-7, -47.5, 7, -47.5, 1.9, 1.9, 'silver', { bias: -0.6 }),
+    const face = head('rose', { w: 17.5, top: -80, jaw: 14.5, chin: -36, nose: 3.4, noseY: -52.5, cheek: 2.4, brow: 2, detail: (u, v) => (v > -44 && Math.abs(v + 58) > 4 && (Math.floor(u) + Math.floor(v)) & 1 ? { bias: -0.6 } : null) });
+    const body = torso('uniform', { y: -17, half: 31, r: 11, neck: 13, belly: 27, arm: 11.5, detail: sleeves(0.33, 0.6) });
+    // Schulterstück mit Fransen
+    const board = (k) => [
+      ...Array.from({ length: 7 }, (_, i) => cap(k * (30 + i * 2.1), -17 + i * 0.7, k * (31 + i * 2.2), -10 + i * 1.1, 1.1, 1, 'brass', { soft: true, bias: (i & 1 ? -1.4 : 0.2) + (k < 0 ? 0.3 : 0) })),
+      blob([[k * 21, -25, k * 36, -19, 3.4, 5]], [], 'brass', { bevel: 4, detail: (u, v) => ({ bias: (k < 0 ? 0.6 : 0.1) + Math.sin(u * 2.1) * 0.5 }) }),
     ];
-    return { s, eyes: [[6, -59]], eye: '#1a2a3a', lid: '#b8685c', mouth: [0, -43, 9, '#5e2a33'] };
+    const s = [
+      body,
+      ...lapels('uniform'),
+      poly([[-9, -35], [0, -30], [9, -35], [4, -8], [-4, -8]], 'shirt', { bias: -0.4 }),
+      poly([[-2.6, -31], [2.6, -31], [3.6, -10], [0, -6], [-3.6, -10]], 'tux', { bias: 1 }),
+      ...both((k) => poly([[k * 13, -30], [k * 17, -28], [k * 14, -22], [k * 10, -25]], 'red', { cx: k * 13, span: 8, bias: k < 0 ? 0.8 : 0.2 })),
+      ...board(-1), ...board(1),
+      // Ordensspange und Orden
+      ...[0, 1, 2].map((i) => poly([[11 + i * 5, -16], [15 + i * 5, -16], [15 + i * 5, -12], [11 + i * 5, -12]], ['red', 'brass', 'petrol'][i], { cx: 13 + i * 5, span: 8, bias: 1.4 })),
+      ...[0, 1, 2].map((i) => ell(13 + i * 5, -8, 2.5, 2.5, i === 1 ? 'silver' : 'brass', { bias: 1 })),
+      cap(0, -44, 0, -40, 11, 11, 'rose', { bias: -1.6 }),
+      ...both((k) => poly([[k * 13, -37], [k * 1, -30], [k * 9, -27], [k * 15, -31]], 'shirt', { cx: k * 9, span: 16, bias: k < 0 ? 0.2 : -0.6 })),
+      ...both((k) => ell(k * 18, -56, 3.4, 5.2, 'rose', { bias: k < 0 ? -0.2 : -0.6 })),
+      face,
+      ...both((k) => cap(k * 16.8, -67, k * 16.6, -57, 2, 1.4, 'silver', { soft: true, bias: k < 0 ? -0.8 : -1.6 })),
+      // Schirmmütze: Teller, Band, Schirm, Abzeichen
+      blob([[-17, -82, 17, -82, 7, 7], [0, -85, 0, -80, 11, 9]], [], 'uniform', { bevel: 9, melt: 8, detail: (u, v) => ({ bias: 0.6 + (Math.abs(v + 78 - (u / 24) ** 2 * -3) < 0.6 ? -1.2 : 0) }) }),
+      plate(0, -76, -69, 35, 34, 'red', { lip: false, bias: 0.2 }),
+      cap(-16, -70, 16, -70, 0.9, 0.9, 'brass', { soft: true, bias: 0.6 }),
+      ell(0, -67, 19, 4.2, 'tux', { bias: 1 }), cap(-11, -68.5, 1, -69, 0.7, 0.6, 'tux', { soft: true, bias: 3 }),
+      ell(0, -77, 4.5, 5, 'brass', { bias: 0.8 }), ell(0, -77, 1.9, 2.2, 'red', { soft: true, bias: 1 }),
+      ...both((k) => cap(k * 4, -76, k * 9, -79, 1, 0.6, 'brass', { soft: true, bias: 0.6 })),
+      cap(4, -61.5, 12, -62.5, 1.3, 1, 'silver', { soft: true, bias: -0.8 }),
+      // Augenklappe und Narbe
+      cap(-17, -64, 17, -57, 0.6, 0.6, 'tux', { soft: true, bias: -1 }),
+      poly([[-13.5, -62.5], [-2, -61], [-2.6, -56], [-7, -52.5], [-12, -55]], 'tux', { cx: -8, span: 9, bias: 1.2 }),
+      cap(-9.5, -51, -12, -44, 0.7, 0.5, 'red', { soft: true, bias: 0.6 }), cap(-12, -49, -9, -47.6, 0.4, 0.4, 'red', { soft: true, bias: 0.4 }),
+      // Borstiger Schnurrbart
+      blob([[-8, -45.6, 0, -47, 1.8, 2.4], [0, -47, 8, -45.6, 2.4, 1.8]], [], 'silver', { bevel: 3, melt: 1, detail: (u) => ({ bias: -0.4 + Math.sin(u * 2.4) * 0.9 }) }),
+    ];
+    return { s, eyes: [[6, -58]], eye: '#141822', iris: '#3a6484', lid: '#a85e54', mouth: [0, -42, 9, '#5e2a33', '#b8685c'] };
   }
 
   function zero() {
-    const lens = (x) => [ell(x, -58, 6.2, 5.8, 'silver', { bias: 0.6 }), ell(x, -58, 4.8, 4.4, 'night', { bias: 0.2 })];
+    const face = head('pale', { w: 14.8, top: -80, jaw: 9.5, chin: -37.5, nose: 3, noseY: -51.5, cheek: 2.8, brow: 1, detail: (u, v) => (v > -52 && (Math.abs(u) > 3 || v > -47) ? { bias: 0.9 } : null) });
+    const hair = blob([[0, -66, 0, -64, 16.5, 16.5], [-6, -79, 8, -79, 4, 4]], [], 'silver', { bevel: 14, melt: 5 });
+    const lens = (x) => [
+      ell(x, -58, 6.2, 5.6, 'silver', { bias: 0.4 }), ell(x, -58, 5, 4.4, 'night', { bias: 0.4 }),
+      cap(x - 3, -56.5, x, -60.5, 0.7, 0.7, 'petrol', { soft: true, bias: 2 }),
+    ];
+    const body = torso('shirt', { y: -16, half: 28, r: 10, neck: 7, belly: 24, arm: 10.5, detail: (u, v) => ({ bias: folds(0.3, 0.5)(u, v) - 0.3 }) });
     const s = [
-      textured(ell(0, 8, 42, 46, 'shirt', { bias: -0.5 }), folds(0.3, 0.35)),
-      poly([[-9, -37], [9, -37], [5, 4], [-5, 4]], 'tux', { bias: 0.4 }),
+      body,
+      poly([[-9, -35], [9, -35], [4.5, -4], [-4.5, -4]], 'tux', { bias: 1 }),
       ...lapels('shirt'),
-      ell(15, -17, 3, 3, 'red', { bias: 1 }), ell(13, -19, 2, 2, 'red', { bias: 1.8, soft: true }),
-      plate(0, -44, -33, 16, 18, 'pale', { open: true, lip: false, bias: -1 }),
-      poly([[-10, -40], [0, -32], [-9, -29]], 'tux', { bias: 1.4 }), poly([[10, -40], [0, -32], [9, -29]], 'tux', { bias: 1 }),
-      plate(0, -33, 4, 4, 6, 'silver', { lip: false, bias: 0.2 }),
-      ell(-15.5, -57, 3.2, 5, 'pale', { bias: 0.3 }), ell(15.5, -57, 3.2, 5, 'pale'),
-      ell(0, -58, 15.5, 22, 'pale', { bias: 0.5 }), plate(0, -50, -37, 25, 13, 'pale', { lip: false, open: true, bias: 0.2 }),
-      textured(ell(0, -67, 17, 15.5, 'silver', { clip: (u, v) => v < -70 + Math.abs(u) * 0.45 }), (u, v) => Math.sin(u * 1.1 + v * 0.1) * 0.7),
-      cap(0, -57, 0.3, -50, 1.2, 1.8, 'pale', { bias: 0.8 }),
+      ell(0, 0, 1.6, 1.6, 'silver', { bias: 0.4 }),
+      // Rose im Knopfloch
+      cap(14, -14, 13, -9, 0.8, 0.6, 'uniform', { soft: true, bias: 0.6 }), ell(15, -17, 3.6, 3.4, 'red', { bias: 0.6 }), ell(14, -18, 1.8, 1.6, 'red', { bias: 2.2, soft: true }), cap(14, -15.6, 17, -17, 0.5, 0.5, 'red', { soft: true, bias: -1.6 }),
+      cap(0, -42, 0, -37, 7, 7, 'pale', { bias: -1.4 }),
+      ...both((k) => poly([[k * 9.5, -39], [k * 1, -31], [k * 8, -27], [k * 11, -32]], 'tux', { cx: k * 6, span: 14, bias: k < 0 ? 2 : 1.3 })),
+      cap(0, -30, 0, -8, 1.4, 2.2, 'silver', { bias: -0.4 }),
+      ...both((k) => ell(k * 15, -56, 2.9, 4.8, 'pale', { bias: k < 0 ? 0.2 : -0.4 })),
+      face,
+      // Streng zurückgekämmtes Silberhaar mit Spitze in der Stirn
+      wear(hair, (u, v) => v < -69 - 3 * Math.min(1, Math.abs(u) / 7) + Math.max(0, Math.abs(u) - 7) * 1.1 && v < -59, 'silver', { line: -1.6, detail: (u, v) => strands(1.15, 0.9, 0)(u + u * (v + 80) * -0.012, v) }),
+      cap(-15, -59, -12, -58.6, 0.7, 0.7, 'silver', { soft: true }), cap(12, -58.6, 15, -59, 0.7, 0.7, 'silver', { soft: true, bias: -1 }),
       ...lens(-7), ...lens(7),
       cap(-1.5, -59, 1.5, -59, 0.9, 0.9, 'silver', { soft: true, bias: 1 }),
-      cap(-6, -44.5, 5, -45.5, 0.8, 0.8, 'red', { soft: true, bias: -0.2 }),
+      ...both((k) => cap(k * 4, -65.4, k * 11, -65.8, 0.9, 0.6, 'silver', { soft: true, bias: -0.6 })),
     ];
-    return { s, glow: [[-9, -60], [5, -60]], glowColors: ['#4fa8d0', '#e8fbff'], mouth: [0, -43, 6, '#5e2a33'] };
+    return { s, glow: [[-9, -60], [5, -60]], glowColors: ['#4fa8d0', '#e8fbff'], mouth: [0, -45, 7, '#6a2f38', '#c98a7c'] };
   }
 
   // --- Karten und Jetons ---

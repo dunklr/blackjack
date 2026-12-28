@@ -1,7 +1,7 @@
 // Stil "Mittelalter": Tavernen und Burgen, Panzerhand, altdeutsche Karten, Goldmünzen.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, textured, mail, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
+  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, textured, mail, seeded, head, torso, wear, both, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
 
   // --- Räume und Tisch ---
   const THEMES = [
@@ -216,55 +216,85 @@ globalThis.BJ = globalThis.BJ || {};
   const folds = (f, amp) => (u, v) => Math.sin(u * f + Math.sin(v * 0.12) * 1.5) * amp;
 
   function wirt() {
+    const face = head('skin', {
+      w: 19.5, top: -82, jaw: 15.5, chin: -35, nose: 1.5, cheek: 2.6, brow: 1.8,
+      detail(u, v) {
+        const c = Math.hypot((Math.abs(u) - 12) / 5.6, (v + 51.5) / 4);
+        return c < 0.75 || (c < 1 && (Math.floor(u) + Math.floor(v)) & 1) ? { ramp: 'blush', bias: 0.4 } : null;
+      },
+    });
+    const body = torso('linen', { y: -17, half: 31, r: 11, neck: 12, belly: 27, arm: 11.5, detail: (u, v) => ({ bias: folds(0.42, 0.55)(u, v) }) });
+    const bib = (u, v) => v > -21 - Math.max(0, Math.abs(u) - 11) * 1.6 && Math.abs(u) < 18 + (v + 20) * 0.28 && !(v < -21 && Math.abs(u) < 11);
     const s = [
-      textured(ell(0, 6, 44, 46, 'linen'), folds(0.45, 0.6)),
-      cap(-37, -14, -41, 8, 10, 11, 'linen'), cap(37, -14, 41, 8, 10, 11, 'linen'),
-      poly([[-20, -36], [-13, -36], [-10, -22], [10, -22], [13, -36], [20, -36], [27, 4], [-27, 4]], 'leather', { span: 34, bias: 0.3 }),
-      plate(0, -44, -32, 24, 28, 'skin', { open: true, lip: false, bias: -0.8 }),
-      ell(-20, -56, 4, 6, 'skin'), ell(20, -56, 4, 6, 'skin'),
-      ell(0, -58, 20, 23, 'skin'),
-      ell(-18, -61, 4.5, 8, 'hair', { clip: (u) => u < -15 }), ell(18, -61, 4.5, 8, 'hair', { clip: (u) => u > 15 }),
-      ell(0, -41, 13, 7, 'skin', { bias: -0.2, soft: true }),
-      ell(-10, -52, 5, 4, 'red', { soft: true, bias: 1.6 }), ell(11, -52, 5, 4, 'red', { soft: true, bias: 1.6 }),
-      cap(-3, -47, -15, -43, 4.4, 2, 'hair', { bias: 0.4 }), cap(3, -47, 15, -43, 4.4, 2, 'hair', { bias: 0.4 }),
-      cap(-15, -43, -18, -47, 2, 1.3, 'hair', { bias: 0.4 }), cap(15, -43, 18, -47, 2, 1.3, 'hair', { bias: 0.4 }),
-      ell(0, -53, 5, 5, 'red', { bias: 1.7 }),
-      cap(-12, -67, -5, -66, 1.8, 1.4, 'hair', { soft: true }), cap(5, -66, 12, -67, 1.4, 1.8, 'hair', { soft: true }),
+      // Haarkranz hinter den Ohren
+...both((k) => blob([[k * 17, -65, k * 19.5, -56, 2.6, 4], [k * 19.5, -56, k * 15, -45, 4, 2.4]], [], 'hair', { bevel: 5, detail: (u, v) => ({ bias: (k < 0 ? 0.5 : 0) + Math.sin(v * 1.2 + u * 0.7 * k) * 0.9 }) })),
+      body,
+      cap(0, -42, 0, -29, 12, 12, 'skin', { bias: -1.6 }),
+      wear(body, (u, v) => v > -33 && v < -20 && Math.abs(u) < (-20 - v) * 0.7, 'skin', { bias: -0.2 }),
+      // Offener Kragen
+      ...both((k) => poly([[k * 11, -36], [k * 1.5, -21], [k * 11, -23], [k * 17, -32]], 'linen', { cx: k * 9, span: 16, bias: k < 0 ? 1 : 0.2 })),
+      wear(body, bib, 'leather', { bias: 0.3, detail: (u, v) => (Math.abs(v + 18) < 0.6 && Math.floor(u) & 1 ? 1.2 : 0) }),
+      ...both((k) => ell(k * 15, -19, 1.7, 1.7, 'brass', { bias: 0.8 })),
+      wear(body, (u, v) => v > -8 && Math.abs(u) < 11, 'leather', { bias: -0.3 }),
+      // Geschirrtuch über der Schulter
+      wear(body, (u, v) => u > 21 + v * 0.12 && u < 31 + v * 0.05 && v < -2, 'foam', { bias: 0.3, detail: (u, v) => (v > -8 && v < -5 ? -1.6 : Math.floor(u) % 4 === 0 ? -0.5 : 0) }),
+      ...both((k) => ell(k * 19.5, -56, 3.6, 5.4, 'skin')), ...both((k) => ell(k * 19.8, -56, 1.6, 3, 'blush', { soft: true, bias: -0.6 })),
+      face,
+      // Kräftige Nase und Schnauzbart
+      blob([[0, -45, -9, -42, 3, 3.8], [-9, -42, -18, -45.5, 3.4, 1]], [], 'hair', { bevel: 4, melt: 2, detail: (u, v) => ({ bias: Math.sin(u * 1.1 + v * 1.4) * 0.7 + 0.5 }) }),
+      blob([[0, -45, 9, -42, 3, 3.8], [9, -42, 18, -45.5, 3.4, 1]], [], 'hair', { bevel: 4, melt: 2, detail: (u, v) => ({ bias: Math.sin(u * 1.1 - v * 1.4) * 0.7 + 0.3 }) }),
+      ell(-4, -50.5, 2.6, 2.4, 'blush', { soft: true }), ell(4, -50.5, 2.6, 2.4, 'blush', { soft: true }),
+      ell(0, -51.5, 4.8, 4.4, 'blush', { soft: true, bias: 0.9 }), cap(-3, -47.6, 3, -47.6, 0.6, 0.6, 'blush', { soft: true, bias: -2.4 }),
+      cap(-13, -66.5, -5, -66, 1.7, 1.9, 'hair', { soft: true, bias: 0.4 }), cap(5, -66, 13, -68, 1.9, 1.7, 'hair', { soft: true }),
+      // Glanz und Stirnfalte
+      cap(-7, -70.5, 6, -70.5, 0.6, 0.6, 'skin', { soft: true, bias: -1 }),
     ];
-    return { s, eyes: [[-9, -61], [7, -61]], eye: '#1a1016', lid: '#d98f67', mouth: [0, -40, 5, '#471520'] };
+    return { s, eyes: [[-9, -60], [7, -60]], eye: '#1a1016', iris: '#5a3420', lid: '#d98f67', mouth: [0, -39, 7, '#471520', '#c9675a'] };
   }
 
   function moench() {
+    const face = head('pale', { w: 15, top: -81, jaw: 9, chin: -40, nose: 3, noseY: -52, cheek: 1.8, brow: 1 });
+    const crown = blob([[0, -65, 0, -62, 16.5, 16.5]], [], 'hair', { bevel: 15 });
+    const body = torso('habit', { y: -15, half: 28, r: 11, neck: 9, belly: 25, arm: 12, detail: (u, v) => ({ bias: folds(0.34, 0.9)(u, v) }) });
     const s = [
-      textured(ell(0, 8, 42, 46, 'habit'), folds(0.35, 0.9)),
-      textured(ell(0, -30, 29, 14, 'habit', { bias: 0.6 }), folds(0.5, 0.6)),
-      ell(0, -36, 18, 8, 'habit', { bias: -2 }),
-      plate(0, -46, -32, 17, 19, 'pale', { open: true, lip: false, bias: -0.9 }),
-      ell(-16, -57, 3.4, 5, 'pale'), ell(16, -57, 3.4, 5, 'pale'),
-      ell(0, -59, 16.5, 21, 'pale'),
-      textured(ell(0, -65, 18.5, 13, 'hair', { clip: (u, v) => v < -61 + Math.abs(u) * 0.16 && !(v < -70 && Math.abs(u) < 13) && !(v > -68 + ((u * u) % 7) * 0.3 && Math.abs(u) < 13) }), (u) => Math.sin(u * 2.2) * 0.9),
-      ell(0, -73, 12, 5.5, 'pale', { bias: 0.8, soft: true }),
-      cap(0, -60, 0.5, -52, 1.8, 2.8, 'pale', { bias: 0.5 }),
-      cap(-10, -64, -4, -65, 1.1, 1, 'hair', { soft: true }), cap(4, -65, 10, -64, 1, 1.1, 'hair', { soft: true }),
-      cap(-12, -24, 0, -8, 1.2, 1.2, 'brass', { soft: true }), cap(12, -24, 0, -8, 1.2, 1.2, 'brass', { soft: true }),
-      cap(0, -9, 0, 3, 1.9, 1.9, 'brass'), cap(-4, -5, 4, -5, 1.9, 1.9, 'brass'),
+      ell(0, -38, 23, 10, 'habit', { bias: -0.6 }),
+      body,
+      ell(0, -36, 15, 8, 'habit', { bias: -3 }),
+      cap(0, -44, 0, -32, 7.5, 8, 'pale', { bias: -1 }),
+      // Kapuze liegt als weicher Kragen auf den Schultern
+      blob([[-22, -36, -15, -27, 6, 7], [-15, -27, 0, -22, 7, 7], [0, -22, 15, -27, 7, 7], [15, -27, 22, -36, 7, 6]], [], 'habit', { bevel: 7, melt: 3, detail: (u, v) => ({ bias: 0.7 + folds(0.55, 0.6)(u, v) }) }),
+      ...both((k) => ell(k * 15.5, -56, 3, 4.6, 'pale')),
+      face,
+      // Tonsur: Haarkranz mit Fransen
+      wear(crown, (u, v) => v < -63 + Math.abs(u) * 0.55 - (Math.abs(u) < 13 ? 4.5 + (Math.floor(Math.abs(u) / 2) % 2) * 1.6 : 0) && Math.hypot(u / 13, (v + 77) / 6.5) > 1, 'hair', { line: -1.2, bias: 0.4, detail: (u, v) => Math.sin(u * 1.7 + v * 0.2) * 0.9 }),
+      cap(-12, -65.2, -5, -66.4, 0.9, 1.1, 'hair', { soft: true }), cap(5, -66.4, 12, -65.2, 1.1, 0.9, 'hair', { soft: true }),
+      // Kordel mit Holzkreuz
+      ...both((k) => cap(k * 11, -19, 0, -7, 1.1, 1.1, 'brass', { soft: true })),
+      cap(0, -8, 0, 4, 2, 2, 'wood', { bias: 1.4 }), cap(-4.5, -4, 4.5, -4, 2, 2, 'wood', { bias: 1.4 }),
+      ell(0, -7.5, 1.6, 1.6, 'brass', { bias: 1 }),
     ];
-    return { s, eyes: [[-8, -60], [6, -60]], eye: '#2a1a24', lid: '#cf9d7e', mouth: [0, -47, 6, '#5e2a33'] };
+    return { s, eyes: [[-8, -58], [6, -58]], eye: '#2a1a24', iris: '#4a5a50', lid: '#cf9d7e', heavy: true, mouth: [0, -46, 7, '#6e3438', '#d99a86'], smile: true };
   }
 
   function ritter() {
     const slit = (u, v) => Math.abs(v + 58) < 2 && Math.abs(u) < 14 && Math.abs(u) > 1.6;
-    const helm = plate(0, -78, -36, 33, 37, 'black', { bow: 5, bias: 0.4 });
+    const helm = plate(0, -80, -36, 31, 37, 'black', { bow: 5, bias: 0.4 });
+    const body = torso('black', { y: -15, half: 27, r: 11, neck: 11, belly: 25, arm: 10, detail: (u, v) => ({ bias: mail(u, v) }) });
+    // Schulterplatten aus drei überlappenden Schienen
+    const pauldron = (k) => [2, 1, 0].map((i) => blob([[k * (18 + i * 4), -20 + i * 6, k * (31 + i * 2.6), -14 + i * 7, 7.5 - i * 0.4, 9.5 - i * 0.6]], [], 'black', {
+      bevel: 9,
+      detail: (u, v, d) => (d > 1 && d < 2.6 ? { ramp: i ? 'black' : 'brass', bias: i ? 1.2 : 0.2 } : { bias: 0.6 - i * 0.2 }),
+    }));
     const s = [
-      // Helmbusch
-      ...[0, 1, 2, 3, 4, 5].map((i) => cap(2 + i * 1.5, -80, 14 + i * 4, -90 + i * i * 1.4, 4, 5 - i * 0.3, 'red', { bias: 0.8 - i * 0.15 })),
-      textured(ell(0, 10, 38, 48, 'black'), mail),
-      ell(-32, -14, 15, 17, 'black', { bias: 0.4 }), ell(32, -14, 15, 17, 'black', { bias: 0.4 }),
-      ell(-34, -8, 14, 12, 'black', { bias: 0.2 }), ell(34, -8, 14, 12, 'black', { bias: 0.2 }),
-      poly([[-20, -30], [20, -30], [25, 6], [-25, 6]], 'red', { span: 36, bias: 0.2 }),
-      // Wappen: schwarzer Turm
-      poly([[-8, -21], [-4, -21], [-4, -18], [-2, -18], [-2, -21], [2, -21], [2, -18], [4, -18], [4, -21], [8, -21], [6, -14], [6, 2], [-6, 2], [-6, -14]], 'black', { bias: -0.5 }),
-      textured(plate(0, -40, -28, 40, 48, 'black', { bow: 3 }), mail),
+      // Helmbusch aus drei geschwungenen Federn
+      ...[[2, 0], [1, 0.3], [0, 0.6]].map(([i, bias]) => blob([[2, -80, 10 + i * 4, -91 + i * 3, 2.5, 5], [10 + i * 4, -91 + i * 3, 21 + i * 6, -86 + i * 9, 5, 4.5], [21 + i * 6, -86 + i * 9, 24 + i * 7, -76 + i * 11, 4.5, 1.6]], [], 'red', { bevel: 6, melt: 2, detail: (u, v) => ({ bias: bias + Math.sin(u * 0.5 - v * 1.3) * 0.5 }) })),
+      body,
+      wear(body, (u, v) => v > -31 && Math.abs(u) < 19 + (v + 30) * 0.1, 'red', { bias: 0.2, detail: folds(0.33, 0.5) }),
+      // Wappen: schwarzer Turm mit hellem Rand
+      ...[['brass', 1.2, -0.4], ['black', 0, -0.6]].map(([ramp, g, bias]) => poly([[-8 - g, -20 - g], [-4 + g, -20 - g], [-4 + g, -17 - g], [-2 - g, -17 - g], [-2 - g, -20 - g], [2 + g, -20 - g], [2 + g, -17 - g], [4 - g, -17 - g], [4 - g, -20 - g], [8 + g, -20 - g], [6 + g, -13], [6 + g, 4], [-6 - g, 4], [-6 - g, -13]], ramp, { bias, soft: ramp === 'brass' })),
+      poly([[-1.6, 4], [-1.6, -4], [0, -6], [1.6, -4], [1.6, 4]], 'red', { soft: true, bias: 0.8 }),
+      ...both(pauldron).flat(),
+      textured(plate(0, -41, -28, 38, 50, 'black', { bow: 4 }), mail),
       {
         ramp: 'black',
         at(u, v, px) {
@@ -272,30 +302,46 @@ globalThis.BJ = globalThis.BJ || {};
           if (!h) return null;
           if (slit(u, v)) return { ...h, edge: true };
           if (Math.abs(v + 58) < 4 && !h.edge) return { ...h, ramp: 'brass', edge: Math.abs(v + 58) > 3.2 };
-          if (Math.abs(u) < 1.8 && v > -76 && !h.edge) return { ...h, ramp: 'brass', bias: 0.4 };
+          if (Math.abs(u) < 1.8 && v > -77 && !h.edge) return { ...h, ramp: 'brass', bias: 0.4 };
+          // Kanten des Topfhelms, Nieten und Luftlöcher
+          if (Math.abs(v + 71 + (1 - (u / 17) ** 2) * 4) < 0.6 && !h.edge) return { ...h, bias: -1.6 };
+          if (Math.abs(v + 70 + (1 - (u / 17) ** 2) * 4) < 0.6 && !h.edge) return { ...h, bias: 1.4 };
           if (v > -52 && v < -41 && Math.abs(u) > 4 && Math.abs(u) < 13 && Math.floor(u) % 3 === 0 && Math.floor(v) % 3 === 0) return { ...h, edge: true };
+          // Schein der Fackel an der linken Kante, Beule rechts
+          if (u < -12 && u > -14.5 && !h.edge) return { ...h, bias: 1.5 };
           return h;
         },
       },
+      ...[-13, 13].flatMap((x) => [-66, -39].map((y) => ell(x, y, 1.3, 1.3, 'brass', { soft: true, bias: 0.6 }))),
     ];
     return { s, glow: [[-8, -59], [7, -59]], glowColors: ['#ff5a3c', '#ffd08a'] };
   }
 
   function tod() {
+    const body = torso('shroud', { y: -15, half: 28, r: 12, neck: 12, belly: 26, arm: 13, detail: (u, v) => ({ bias: folds(0.3, 1.1)(u, v) }) });
+    const skull = blob([[0, -66, 0, -62, 14.5, 14.5], [0, -56, 0, -46, 10, 7]], [
+      ...both((k) => [k * 7, -59, 4.2, -7]), ...both((k) => [k * 10.5, -52.5, 3.6, 2.6]), ...both((k) => [k * 8, -47, 3, -2.6]), ...both((k) => [k * 7, -66, 4, 1.4]), [0, -53, 2, -2.5],
+    ], 'bone', { bevel: 13, melt: 4 });
+    const hood = [[1, -98], [12, -92], [22, -77], [26, -56], [22, -36], [11, -27], [0, -24], [-11, -27], [-22, -36], [-26, -56], [-22, -77], [-9, -93]];
     const s = [
-      textured(ell(0, 12, 44, 52, 'shroud'), folds(0.3, 1)),
-      textured(ell(0, -30, 32, 18, 'shroud', { bias: 0.5 }), folds(0.4, 0.8)),
-      textured(poly([[0, -97], [12, -91], [22, -76], [26, -54], [21, -34], [0, -26], [-21, -34], [-26, -54], [-22, -76], [-10, -92]], 'shroud', { span: 27, bias: 0.7 }), folds(0.28, 0.6)),
-      ell(0, -57, 19, 25, 'shroud', { bias: -4 }),
-      ell(0, -39, 9.5, 7.5, 'bone', { bias: -0.4 }),
-      ell(0, -61, 16, 16, 'bone'),
-      ell(-10, -52, 5, 4, 'bone', { soft: true, bias: 0.4 }), ell(10, -52, 5, 4, 'bone', { soft: true, bias: 0.1 }),
-      plate(0, -52, -44, 17, 15, 'bone', { lip: false, open: true }),
-      ell(-7, -59, 5, 5.3, 'shroud', { bias: -4 }), ell(7, -59, 5, 5.3, 'shroud', { bias: -4 }),
-      poly([[0, -55], [2.8, -49], [-2.8, -49]], 'shroud', { bias: -4 }),
-      { ramp: 'bone', at: (u, v) => (v > -47 && v < -40 && Math.abs(u) < 7.5 && (Math.floor(v) === -44 || ((Math.floor(u) % 3) + 3) % 3 === 0) ? { nx: 0, ny: 0, edge: true } : null) },
+      // Sense hinter der Schulter
+      cap(39, 6, 33, -88, 1.7, 1.7, 'wood', { bias: 0.9 }),
+      { ramp: 'steel', at: (u, v, px) => { const a = Math.hypot((u - 24) / 30, (v + 62) / 34); const b = Math.hypot((u - 25) / 30, (v + 55) / 34); return a < 1 && b > 1 && u < 34 && u > -14 && v < -70 ? { nx: 0.1, ny: b < 1.05 ? -0.9 : -0.2, edge: a > 1 - px / 30, bias: 0.6 } : null; } },
+      body,
+      textured(poly(hood, 'shroud', { span: 27, bias: 0.6 }), (u, v) => folds(0.3, 0.7)(u, v) + (Math.abs(Math.hypot(u / 21, (v + 57) / 28) - 1) < 0.05 ? 1.3 : 0)),
+      // Das Dunkel in der Kapuze
+      { ramp: 'shroud', at: (u, v) => (Math.hypot(u / 18.5, (v + 58) / 25.5) < 1 ? { nx: 0, ny: 0, edge: true } : null) },
+      skull,
+      ...both((k) => ell(k * 6.8, -58.6, 4.8, 4.9, 'shroud', { bias: -4 })),
+      poly([[0, -55], [2.6, -50], [0, -51], [-2.6, -50]], 'shroud', { bias: -4 }),
+      // Zähne
+      { ramp: 'bone', at: (u, v) => (v > -48 && v < -41 && Math.abs(u) < 6.5 - (v + 48) * 0.2 ? { nx: 0, ny: 0, edge: Math.floor(v) === -45 || ((Math.floor(u) % 3) + 3) % 3 === 0, bias: v < -45 ? 0.8 : 0.2 } : null) },
+      // Sprung im Schädel
+      cap(5, -78, 8, -72, 0.5, 0.5, 'bone', { soft: true, bias: -4 }), cap(8, -72, 6.5, -68, 0.5, 0.5, 'bone', { soft: true, bias: -4 }),
+      // Schließe
+      ell(0, -21, 4, 4, 'steel', { bias: 0.4 }), ell(0, -21, 1.8, 1.8, 'red', { soft: true, bias: 1 }),
     ];
-    return { s, glow: [[-8, -60], [6, -60]], glowColors: ['#4fb8a0', '#d4ffe6'] };
+    return { s, glow: [[-8, -59], [6, -59]], glowColors: ['#4fb8a0', '#d4ffe6'] };
   }
 
   // --- Karten und Münzen ---
