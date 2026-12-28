@@ -116,7 +116,7 @@ header { display: flex; justify-content: space-between; gap: calc(6 * var(--u));
 #speech {
   position: fixed;
   left: calc(50% + 34 * var(--u)); top: calc((var(--horizon) - 82) * var(--u));
-  max-width: calc(110 * var(--u));
+  max-width: min(calc(110 * var(--u)), calc(50vw - 97 * var(--u))); /* rechts bleiben die Herzen frei */
   padding: calc(3 * var(--u)) calc(5 * var(--u));
   background: var(--parchment); color: #2a1a22;
   box-shadow: 0 calc(-1 * var(--u)) var(--ink), 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink);
