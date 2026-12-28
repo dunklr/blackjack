@@ -619,7 +619,10 @@
     b.onclick = () => applyStyle(s);
     return b;
   }));
-  $('nextStyle').onclick = () => applyStyle(STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]);
+  $('nextStyle').onclick = () => {
+    applyStyle(STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]);
+    if (duel && !$('bets').hidden) showBets(); // Fokus zurück, damit Enter die Runde startet
+  };
   const rules = $('rules');
   for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => rules.showModal();
   function showMute() {

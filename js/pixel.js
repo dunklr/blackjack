@@ -59,7 +59,7 @@ globalThis.BJ = globalThis.BJ || {};
 
   // Zeichnet Formen in lokalen Koordinaten. (ox, oy) ist der Ursprung im Bild, angle die Drehung.
   // Jede Form liefert pro Punkt null oder { nx, ny, edge, bias }.
-  function raster(pix, shapes, { ox, oy, angle = 0, scale = 1, halfWidth = Infinity }) {
+  function raster(pix, shapes, { ox, oy, angle = 0, scale = 1, halfWidth = Infinity, grain = 0.28 }) {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const lx = LIGHT[0] * cos + LIGHT[1] * sin;
@@ -79,7 +79,7 @@ globalThis.BJ = globalThis.BJ || {};
           if (!hit.edge) {
             const nz = Math.sqrt(Math.max(0, 1 - hit.nx * hit.nx - hit.ny * hit.ny));
             const l = hit.nx * lx + hit.ny * ly + nz * LIGHT[2];
-            const dither = ((x + y) & 1) * 0.28;
+            const dither = ((x + y) & 1) * grain;
             k = 1 + Math.floor(Math.max(0, l) * 4.5 + (hit.bias || 0) + dither);
             k = Math.max(1, Math.min(5, k));
           }
@@ -141,6 +141,87 @@ globalThis.BJ = globalThis.BJ || {};
     },
   });
 
+  // Weich verschmolzene Glieder [ax, ay, bx, by, ra, rb] mit Buckeln [x, y, Radius, Höhe] obendrauf.
+  // detail(u, v, tiefe) darf Kante, Helligkeit oder Farbreihe überschreiben.
+  const blob = (limbs, bumps, ramp, { bevel = 9, melt = 5, detail } = {}) => {
+    const depth = (u, v) => {
+      let sum = 0;
+      for (const [ax, ay, bx, by, ra, rb] of limbs) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const t = Math.max(0, Math.min(1, ((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy)));
+        sum += Math.exp((ra + (rb - ra) * t - Math.hypot(u - ax - dx * t, v - ay - dy * t)) * (4 / melt));
+      }
+      return Math.log(sum) / (4 / melt);
+    };
+    const height = (u, v) => {
+      const e = 1 - Math.max(0, Math.min(1, depth(u, v) / bevel));
+      let h = bevel * Math.sqrt(1 - e * e);
+      for (const [x, y, size, up] of bumps) h += up * Math.exp(-((u - x) ** 2 + (v - y) ** 2) / (size * size));
+      return h;
+    };
+    const normal = (u, v) => {
+      const gx = height(u - 0.6, v) - height(u + 0.6, v);
+      const gy = height(u, v - 0.6) - height(u, v + 0.6);
+      const len = Math.hypot(gx, gy, 1.2);
+      return [gx / len, gy / len];
+    };
+    return {
+      ramp, depth, normal,
+      at(u, v, px) {
+        const d = depth(u, v);
+        if (d <= 0) return null;
+        const [nx, ny] = normal(u, v);
+        const hit = { nx, ny, edge: d < px, bias: 0 };
+        return hit.edge || !detail ? hit : Object.assign(hit, detail(u, v, d));
+      },
+    };
+  };
+
+  // Gebogener Finger entlang von Punkten. Die Wurzel geht ohne Kante in die Form root über.
+  // detail(länge, quer) liefert Zusätze; länge in Pixeln ab Wurzel, quer von -1 bis 1.
+  const finger = (pts, radius, ramp, { root, blend = 9, detail } = {}) => {
+    const total = pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+    const pad = radius(0) + 2;
+    const box = [0, 1].map((k) => [Math.min(...pts.map((p) => p[k])) - pad, Math.max(...pts.map((p) => p[k])) + pad]);
+    return {
+      ramp,
+      at(u, v, px) {
+        if (u < box[0][0] || u > box[0][1] || v < box[1][0] || v > box[1][1]) return null;
+        let best = Infinity;
+        let along = 0;
+        let run = 0;
+        let ex = 0;
+        let ey = 0;
+        let side = 0;
+        for (let i = 1; i < pts.length; i++) {
+          const [ax, ay] = pts[i - 1];
+          const dx = pts[i][0] - ax;
+          const dy = pts[i][1] - ay;
+          const len = Math.hypot(dx, dy);
+          const t = Math.max(0, Math.min(1, ((u - ax) * dx + (v - ay) * dy) / (len * len)));
+          const qx = u - ax - dx * t;
+          const qy = v - ay - dy * t;
+          const d = Math.hypot(qx, qy);
+          if (d < best) { best = d; along = run + len * t; ex = qx; ey = qy; side = (dx * qy - dy * qx) / len; }
+          run += len;
+        }
+        const r = radius(along / total);
+        if (best > r) return null;
+        const over = root ? root.depth(u, v) : 0;
+        const m = over > 0 ? Math.min(1, along / blend) : 1;
+        if (over > 0 && along < 0.5) return null;
+        const hit = { nx: (ex / r) * 0.93, ny: (ey / r) * 0.93, edge: r - best < px && (over <= 0 || along > blend * 0.8), bias: 0 };
+        if (m < 1) {
+          const [bx, by] = root.normal(u, v);
+          hit.nx = bx + (hit.nx - bx) * m;
+          hit.ny = by + (hit.ny - by) * m;
+        }
+        return hit.edge || !detail ? hit : Object.assign(hit, detail(along, side / r, total));
+      },
+    };
+  };
+
   const poly = (pts, ramp, o = {}) => ({
     ramp,
     at(u, v, px) {
@@ -184,5 +265,5 @@ globalThis.BJ = globalThis.BJ || {};
     };
   }
 
-  Object.assign(BJ, { RAMPS, Pix, raster, ell, cap, plate, poly, textured, mail, seeded });
+  Object.assign(BJ, { RAMPS, Pix, raster, ell, cap, plate, blob, finger, poly, textured, mail, seeded });
 }

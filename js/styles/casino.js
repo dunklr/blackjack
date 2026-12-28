@@ -442,7 +442,7 @@ globalThis.BJ = globalThis.BJ || {};
         },
       },
       {
-        name: 'Contessa Valentina', short: 'Valentina', draw: valentina, hand: { main: 'red', sleeve: 'rose', r: 4 },
+        name: 'Contessa Valentina', short: 'Valentina', draw: valentina, hand: { main: 'red', sleeve: 'rose', glove: true, r: 4.3 },
         lines: {
           start: ['Sie bluffen schlecht, Darling.', 'Ihr Drink ist übrigens nicht vergiftet.'],
           win: ['Wie charmant Sie verlieren.', 'Ich nehme die Jetons. Und Ihren Zimmerschlüssel.', 'Zu leicht, Darling.'],
@@ -460,7 +460,7 @@ globalThis.BJ = globalThis.BJ || {};
         },
       },
       {
-        name: 'Monsieur Zéro', short: 'Zéro', draw: zero, hand: { main: 'leather2', sleeve: 'shirt', r: 4.3 },
+        name: 'Monsieur Zéro', short: 'Zéro', draw: zero, hand: { main: 'leather2', sleeve: 'shirt', glove: true, r: 4.6 },
         lines: {
           start: ['Ich habe Sie erwartet.', 'Der Hai hat heute noch nichts gegessen.'],
           win: ['Alles läuft nach Plan.', 'Sie enttäuschen mich.', 'Noch dreißig Sekunden.'],
