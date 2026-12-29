@@ -83,11 +83,15 @@
     if (hand.card) { hand.card.x = hand.x - CARD_W + 6; hand.card.y = hand.y - CARD_H + 16; }
     if (rivalHand.card) { rivalHand.card.x = rivalHand.x - CARD_W / 2; rivalHand.card.y = rivalHand.y - 10; }
   }
+  // Größe geändert, während sich etwas bewegte: Diese Bewegungen enden noch an den alten Plätzen.
+  // Danach und noch einmal am Ende des Zuges rückt arrange alles zurecht.
+  let moved = null; // die alten Bewegungen
   let lastDraw = 0;
   let drumAt = 6000;
   function frame(now) {
     if (life.signal.aborted) return;
     if (swappedOut()) { restart(); return; }
+    if (moved && (moved.length || !busy) && !moved.some((tw) => tweens.has(tw))) { moved = busy ? [] : null; arrange(); }
     step(now);
     roulette.tick(now);
     if (leaving && !busy) leave();
@@ -210,10 +214,16 @@
     scene.coins.length = keep;
   }
   function showGold() {
+    keepGold();
+    drawGold();
+  }
+  function keepGold() {
     // Ein offener Einsatz gehört noch dir, falls die Seite mitten in der Runde neu lädt.
     save.gold = duel.gold + (duel.playing ? duel.staked : 0);
     if (duel.rivalHearts) Object.assign(save, { hearts: duel.playerHearts, golden: duel.goldenHearts, rivalHearts: duel.rivalHearts });
     store();
+  }
+  function drawGold() {
     $('gold').textContent = duel.gold;
     const open = duel.playing || scene.coins.length > 0;
     $('bet').hidden = !(open && duel.staked);
@@ -764,11 +774,17 @@
     document.body.classList.toggle('narrow', !L.wide);
     document.body.classList.toggle('low', L.wide ? L.horizon < 130 : L.horizon - 97 < $('clearTop').offsetHeight / L.u + 46); // zu wenig Platz über dem Kopf
     if (old && document.body.dataset.view === 'title') titleCards();
+    arrange();
+    moved = [...tweens];
+  }
+  // Legt alles an die Plätze des jetzigen Layouts.
+  function arrange() {
+    const { L } = scene;
     sprites.player.forEach((list, h) => list.forEach((c, i) => Object.assign(c, spot('player', i, list.length, h))));
     sprites.dealer.forEach((c, i) => Object.assign(c, spot('dealer', i, sprites.dealer.length)));
     if (!busy && !roulette.active && !poker.active && !schock.active) Object.assign(scene.hand, rest());
     scene.coins.forEach((c, i) => Object.assign(c, coinSpot(L, i)));
-    if (duel) { showTotals(); showGold(); }
+    if (duel) { showTotals(); drawGold(); } // nur zeigen: Nach dem Ende steht im Spielstand schon das neue Spiel
     roulette.refresh(true);
     poker.refresh(true);
     schock.refresh(true);

@@ -409,7 +409,7 @@ globalThis.BJ = globalThis.BJ || {};
         // Weiter mit der Runde, die beim Gang ins Menü offen blieb
         table = paused;
         paused = null;
-        Object.assign(scene, { cards, coins, deckCount: 0 });
+        Object.assign(scene, { cards: [...cards], coins, deckCount: 0 }); // eigene Liste, sonst kommt jede neue Karte doppelt
         $('pMessage').hidden = $('pAfter').hidden = true;
         Object.assign(scene.hand, { pose: 'rest', card: null });
         refresh(true);

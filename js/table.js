@@ -278,8 +278,9 @@ globalThis.BJ = globalThis.BJ || {};
       // Nach Stilwechsel oder neuer Fenstergröße
       refresh(moveHand) {
         if (!round) return;
-        if (moveHand && phase !== 'spin') Object.assign(scene.hand, park());
+        if (moveHand) Object.assign(scene.hand, park());
         show();
+        if (scene.covered) hush(); // die Sprechblase läge auf dem Setzfeld
       },
     };
   }
