@@ -1,7 +1,7 @@
 // Pokertisch: Ablauf, Bewegung und Bedienung. Hat eine eigene Kasse und einen eigenen Rekord.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Poker, POKER_START, TEMPERS, bestHand, decide, CARD_W, CARD_H, MAX_COINS, sound, upper, called } = BJ;
+  const { Poker, POKER_START, TEMPERS, POKER_EXAMPLES, bestHand, decide, CARD_W, CARD_H, MAX_COINS, sound, upper, called } = BJ;
   const KEY = 'siebzehn-und-vier-poker';
   const RIVALS = [1, 2, 3, 4];
   // Blätter im Satz: "gewinnt mit …"
@@ -456,6 +456,43 @@ globalThis.BJ = globalThis.BJ || {};
         showControls();
       };
     }
+
+    // --- Übersicht aller Blätter ---
+    // Von jeder Karte ist nur der obere Teil mit Wert und Farbe zu sehen, damit alle zehn Reihen Platz haben.
+    const PEEK = 27;
+    const STEP = 17;
+    function fan({ cards: list, counts }) {
+      const c = Object.assign(document.createElement('canvas'), { width: STEP * 4 + CARD_W, height: PEEK });
+      const g = c.getContext('2d');
+      const { faces } = scene.kit.art;
+      list.forEach(({ suit, rank }, i) => {
+        const x = i * STEP;
+        g.drawImage(faces[suit + rank], x, 0);
+        if (i >= counts) { g.fillStyle = 'rgba(20,6,14,.55)'; g.fillRect(x, 0, CARD_W, PEEK); }
+      });
+      return c;
+    }
+    function showRanks() {
+      const now = table && !$('pHand').hidden ? $('pHand').textContent : '';
+      const { L } = scene;
+      const dot = devicePixelRatio || 1;
+      // ganze Bildpunkte, damit die Karten scharf bleiben
+      const size = L.wide ? max(Math.round(1.8 * dot), Math.ceil(L.u * dot * 0.5)) / dot : L.u;
+      $('rankList').replaceChildren(...POKER_EXAMPLES.map((hand) => {
+        const row = document.createElement('li');
+        const text = document.createElement('div');
+        const mine = hand.name === now;
+        row.classList.toggle('mine', mine);
+        text.append(Object.assign(document.createElement('b'), { textContent: hand.name }), Object.assign(document.createElement('span'), { textContent: mine ? 'Das hast du gerade' : hand.text }));
+        const pic = fan(hand);
+        pic.style.width = `${pic.width * size}px`;
+        row.append(text, pic);
+        return row;
+      }));
+      $('ranks').showModal();
+      $('ranks').scrollTop = 0;
+    }
+    $('showRanks').onclick = showRanks;
 
     // Nach Stilwechsel oder neuer Fenstergröße
     function refresh(moved) {

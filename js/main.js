@@ -756,7 +756,7 @@
   listen('pointerdown', () => document.body.classList.remove('keys'));
   listen('keydown', (e) => {
     document.body.classList.add('keys');
-    if (rules.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (rules.open || $('ranks').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const move = { k: 'hit', h: 'stand', d: 'double', t: 'split' }[e.key.toLowerCase()];
     if (move) act(move);
     const chip = $('bets').hidden ? null : document.querySelectorAll('#bets [data-bet]')[Number(e.key) - 1];

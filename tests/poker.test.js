@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import '../js/engine.js';
 import '../js/poker.js';
 
-const { Poker, bestHand, decide, equity, TEMPERS, newDeck } = globalThis.BJ;
+const { Poker, bestHand, decide, equity, TEMPERS, POKER_EXAMPLES, newDeck } = globalThis.BJ;
 const SUIT = { e: 'eichel', l: 'laub', h: 'herz', s: 'schellen' };
 const cards = (text) => text.split(' ').map((c) => ({ rank: c.slice(0, -1), suit: SUIT[c.at(-1)] }));
 const hand = (text) => bestHand(cards(text));
@@ -19,6 +19,17 @@ test('Blätter werden richtig erkannt', () => {
     '9h 9e 4s 4l 2h 2e Ds': 'Zwei Paare', '9h 9e 4s 3l 2h Ke Ds': 'Paar', 'Ah 9e 4s 3l 2h Ke Ds': 'Höchste Karte', 'Kh Ae 2s 3l 4h 9e Bs': 'Höchste Karte', '9h 9e': 'Paar',
   };
   for (const [text, name] of Object.entries(names)) assert.equal(hand(text).name, name, text);
+});
+
+test('Beispiele der Übersicht stimmen und stehen nach Stärke', () => {
+  assert.equal(new Set(POKER_EXAMPLES.map((e) => e.name)).size, 10);
+  const values = POKER_EXAMPLES.map(({ name, cards }) => {
+    const hand = bestHand(cards);
+    assert.equal(hand.name, name);
+    assert.equal(new Set(cards.map((c) => c.suit + c.rank)).size, 5);
+    return hand.value;
+  });
+  assert.deepEqual(values, [...values].sort((a, b) => b - a));
 });
 
 test('Gleiche Blätter vergleichen Höhe und Beikarten', () => {

@@ -83,6 +83,20 @@ globalThis.BJ = globalThis.BJ || {};
     return { value, name, five };
   }
 
+  // Beispiele für die Übersicht, das stärkste zuerst: Name, Karten, wie viele davon das Blatt ausmachen, Erklärung
+  const EXAMPLES = [
+    ['Royal Flush', 'herzA herzK herzD herzB herz10', 5, 'Zehn bis Ass in einer Farbe'],
+    ['Straight Flush', 'laub9 laub8 laub7 laub6 laub5', 5, 'Straße in einer Farbe'],
+    ['Vierling', 'eichelD laubD herzD schellenD eichel4', 4, 'Vier gleiche Werte'],
+    ['Full House', 'eichelK herzK schellenK laub7 herz7', 5, 'Drilling und Paar'],
+    ['Flush', 'schellenA schellenB schellen8 schellen6 schellen3', 5, 'Fünf Karten einer Farbe'],
+    ['Straße', 'eichel8 herz7 laub6 schellen5 herz4', 5, 'Fünf in Folge, Ass auch als Eins'],
+    ['Drilling', 'laub9 herz9 schellen9 eichelK herz2', 3, 'Drei gleiche Werte'],
+    ['Zwei Paare', 'eichelB herzB laub5 schellen5 herzA', 4, 'Zweimal zwei gleiche Werte'],
+    ['Paar', 'herz10 laub10 eichelA schellen7 laub3', 2, 'Zwei gleiche Werte'],
+    ['Höchste Karte', 'eichelA herzD laub9 schellen6 herz3', 1, 'Wenn sonst nichts passt'],
+  ].map(([name, cards, counts, text]) => ({ name, counts, text, cards: cards.split(' ').map((c) => { const [, suit, rank] = /^([a-z]+)(.+)$/.exec(c); return { suit, rank }; }) }));
+
   // --- Blinds: steigen alle sechs Runden, damit der Tisch ein Ende findet ---
   const LEVELS = [2, 4, 6, 10, 16, 24, 40, 60, 100, 150, 200];
   const LEVEL_HANDS = 6;
@@ -344,5 +358,5 @@ globalThis.BJ = globalThis.BJ || {};
     return raises < 2 && rng() < temper.bluff * 0.5 ? raise(current + (pot + toCall) * size) : { move: 'fold' };
   }
 
-  Object.assign(BJ, { Poker, POKER_START, bestHand, decide, equity, TEMPERS });
+  Object.assign(BJ, { Poker, POKER_START, bestHand, decide, equity, TEMPERS, POKER_EXAMPLES: EXAMPLES });
 }

@@ -44,6 +44,8 @@ Texas Hold'em ohne Limit gegen alle vier Gegner zugleich, wieder mit eigener Kas
 
 Bei ungleichen All-ins gibt es Haupttopf und Nebentöpfe, ungedeckter Einsatz kommt zurück. Marken am Platz zeigen Geber (D), Small Blind (SB) und Big Blind (BB).
 
+**Blätter** (am PC unten rechts, am Handy in der Leiste unten) zeigt alle Pokerblätter nach Stärke und hebt deins hervor.
+
 Die Gegner entscheiden nur nach ihren eigenen und den offenen Karten. Mehr reicht ihnen `view()` in `js/poker.js` nicht heraus, ein Test prüft das. Sie schätzen ihre Gewinnchance durch Auslosen und spielen verschieden: Der erste geht gern mit, der zweite wartet auf gute Karten, der dritte greift an und blufft, der vierte rechnet.
 
 ### Schocken
