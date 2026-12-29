@@ -224,6 +224,12 @@ body:is([data-view='poker'], [data-view='schock']) #speech { left: calc(var(--at
 .seat.active { box-shadow: inset 0 0 0 2px #fbe59a; }
 .seat.folded > * { opacity: 0.45; }
 .note { padding: 2px 5px 3px; background: var(--parchment); color: #2a1a22; box-shadow: 0 0 0 1px var(--ink); font-size: max(16px, calc(8 * var(--u))); }
+.put { position: absolute; transform: translateX(-50%); padding: 2px 5px 3px; white-space: nowrap; line-height: 1; background: var(--ink); color: #f7d777; box-shadow: 0 0 0 1px #a8692a; font-size: max(16px, calc(8 * var(--u))); font-variant-numeric: tabular-nums; }
+.put b { font-weight: 400; }
+.put .coin { width: max(11px, calc(7 * var(--u))); height: max(7px, calc(4.5 * var(--u))); margin: 0 4px 0 0; }
+.put.folded { opacity: 0.6; }
+#put0 { transform: none; }
+#put0 .coin { margin-left: 5px; }
 #pPot { transform: none; color: #f7d777; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
 #pHand { background: var(--ink); color: #fff6dc; }
 body:not(.narrow) #pHand { transform: translateX(-100%); }

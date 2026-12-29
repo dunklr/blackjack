@@ -61,6 +61,28 @@ globalThis.BJ = globalThis.BJ || {};
       const note = Object.assign(document.createElement('div'), { className: 'note', id: `note${seat}` });
       $('seats').append(plate, note);
     }
+    // Was jeder in dieser Setzrunde gesetzt hat, bei den Gegnern oben auf ihren Karten, bei dir neben deinen
+    const stakes = [0, ...RIVALS].map((seat) => {
+      const tag = Object.assign(document.createElement('div'), { className: 'put', id: `put${seat}`, hidden: true });
+      tag.append(Object.assign(document.createElement('i'), { className: 'coin' }), document.createElement('b'));
+      if (!seat) tag.prepend('Du');
+      $('seats').append(tag);
+      return tag;
+    });
+    function showStakes() {
+      const { L } = scene;
+      const open = table.phase === 'bet' || table.phase === 'deal';
+      stakes.forEach((tag, seat) => {
+        const { bet, folded: out } = table.players[seat];
+        // Aufgedeckte Karten bleiben frei.
+        tag.hidden = !open || !bet || (seat > 0 && cards.some((c) => c.seat === seat && c.faceUp));
+        tag.lastChild.textContent = bet;
+        tag.classList.toggle('folded', out);
+        if (seat) place(tag, seatX(seat), L.dealerY + 4);
+        else if (L.wide) place(tag, L.handX + 38, L.playerY + 1);
+        else place(tag, 4, L.playerY - 16);
+      });
+    }
 
     const stackOf = (seat) => table.players[seat].stack - (paid || !table.result ? 0 : table.result.won[seat]);
     // Marken am Platz: D gibt, SB und BB zahlen den kleinen und den großen Blind.
@@ -99,6 +121,7 @@ globalThis.BJ = globalThis.BJ || {};
         note.textContent = notes[seat] || '';
         place(note, seatX(seat), min(L.boardY - 15, L.dealerY + CARD_H - 9));
       }
+      showStakes();
       $('pMarks').replaceChildren(...marks(0));
       // Dein Blatt in Worten, sobald du deine Karten kennst
       const known = cards.filter((c) => c.faceUp && (c.seat === 0 || c.seat === 'board'));
@@ -322,6 +345,7 @@ globalThis.BJ = globalThis.BJ || {};
     async function reveal() {
       const hidden = cards.filter((c) => c.seat !== 'board' && !c.faceUp && !table.players[c.seat].folded);
       if (!hidden.length) return;
+      for (const tag of stakes) tag.hidden = true;
       await turnUp(hidden);
       await wait(350);
     }
