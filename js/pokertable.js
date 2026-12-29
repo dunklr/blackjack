@@ -32,7 +32,8 @@ globalThis.BJ = globalThis.BJ || {};
     const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
 
     // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
-    const keepRound = () => { save.round = table.pack(); store(); };
+    // Dazu gehört auch, was zu sehen ist: die Ansagen der Gegner und die Größe des Münzhaufens.
+    const keepRound = () => { save.round = { ...table.pack(), notes: { ...notes }, coins: scene.coins.length }; store(); };
 
     // --- Plätze ---
     const { max, min, round } = Math;
@@ -162,6 +163,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (start >= MAX_COINS) add.length = 0;
       sound.coin();
       scene.coins.push(...add);
+      keepRound();
       await Promise.all(add.map((c, i) => tween(c, potSpot(start + i), 260)));
     }
     async function handOver(winners) {
@@ -198,12 +200,12 @@ globalThis.BJ = globalThis.BJ || {};
       scene.cards = [];
       scene.coins = [];
       table.start();
-      keepRound();
       seatGuests();
       paid = false;
       const { players, small, big } = table;
       notes[small] = `Blind ${players[small].bet}`;
       notes[big] = `Blind ${players[big].bet}`;
+      keepRound();
       show();
       toPot(small);
       await toPot(big);
@@ -234,9 +236,9 @@ globalThis.BJ = globalThis.BJ || {};
           if (table.players.filter((p) => !p.folded && p.stack > 0).length <= 1) await reveal();
           const start = table.board.length;
           const dealt = table.deal();
-          keepRound();
           notes = {};
           for (const seat of RIVALS) if (!table.players[seat].folded && !table.players[seat].stack) notes[seat] = 'All-in';
+          keepRound();
           show();
           for (let i = 0; i < dealt.length; i++) await lay('board', start + i, dealt[i]);
           await turnUp(cardsOf('board').filter((c) => !c.faceUp));
@@ -261,17 +263,18 @@ globalThis.BJ = globalThis.BJ || {};
       const { move, to } = decide(view, TEMPERS[seat - 1]);
       const paidNow = move === 'raise' || view.toCall > 0;
       table.act(move, to);
-      keepRound();
       scene.speaker = seat - 1;
       scene.talkUntil = performance.now() + 420;
       if (move === 'fold') {
         notes[seat] = 'Passt';
+        keepRound();
         show();
         await drop(cardsOf(seat));
       } else {
         const bet = move === 'raise' ? to : view.bet + view.toCall;
         const allIn = bet === view.max;
         notes[seat] = allIn ? `All-in ${bet}` : move === 'raise' ? `${view.current ? 'Auf' : 'Setzt'} ${bet}` : view.toCall ? 'Geht mit' : 'Checkt';
+        keepRound();
         show();
         if (paidNow) await toPot(seat);
         else sound.tap();
@@ -442,12 +445,14 @@ globalThis.BJ = globalThis.BJ || {};
       const put = (seat) => (data, i) => ({ seat, i, data, key: data.suit + data.rank, x: 0, y: 0, faceUp: seat === 0 || seat === 'board', flip: 1, lift: 0 });
       cards = [...players.flatMap((p, seat) => (p.folded ? [] : p.cards.map(put(seat)))), ...board.map(put('board'))];
       notes = {};
-      for (const seat of RIVALS) if (players[seat].cards.length && (players[seat].folded || !players[seat].stack)) notes[seat] = players[seat].folded ? 'Passt' : 'All-in';
+      const said = save.round.notes || {};
+      for (const seat of RIVALS) if (typeof said[seat] === 'string') notes[seat] = said[seat].slice(0, 20);
       mine = false;
       paid = false;
       folded = players[0].folded;
       const pot = table.phase === 'done' ? table.finalPot : table.pot;
-      const count = min(MAX_COINS, max(2, Math.ceil(pot / (5 * table.unit))));
+      const seen = save.round.coins;
+      const count = whole(seen, 1) ? min(MAX_COINS, seen) : min(MAX_COINS, max(2, Math.ceil(pot / (5 * table.unit))));
       Object.assign(scene, { cards: [...cards], coins: Array.from({ length: count }, () => ({ x: 0, y: 0 })), deckCount: 0 });
       Object.assign(scene.hand, { pose: 'rest', card: null });
       $('pMessage').hidden = $('pAfter').hidden = true;
