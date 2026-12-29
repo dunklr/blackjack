@@ -1,7 +1,7 @@
 // Pokerregeln ohne Grafik: Texas Hold'em ohne Limit, Platz 0 bist du, 1 bis 4 sind die Gegner.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { newDeck, RANKS } = BJ;
+  const { newDeck, RANKS, packCards, readCards, need, whole, allDifferent } = BJ;
   const POKER_START = 100;
   const HANDS = ['Höchste Karte', 'Paar', 'Zwei Paare', 'Drilling', 'Straße', 'Flush', 'Full House', 'Vierling', 'Straight Flush', 'Royal Flush'];
   const SUIT_NO = { eichel: 0, laub: 1, herz: 2, schellen: 3 };
@@ -113,6 +113,39 @@ globalThis.BJ = globalThis.BJ || {};
       this.phase = 'idle'; // idle | bet | deal | done
       this.turn = -1;
       this.result = null;
+    }
+
+    // Die laufende Runde zum Speichern. Ist sie schon abgerechnet, der Stand kurz davor, siehe Duel.pack.
+    pack(phase = this.phase) {
+      if (phase === 'done') return this.eve;
+      const { button, hands, unit, turn, bigBlind, small, big, current, minRaise, raises } = this;
+      return {
+        phase, button, hands, unit, turn, bigBlind, small, big, current, minRaise, raises,
+        deck: packCards(this.deck), board: packCards(this.board),
+        players: this.players.map(({ cards, ...p }) => ({ ...p, cards: packCards(cards) })),
+      };
+    }
+
+    // Setzt eine gespeicherte Runde fort. gold: So viel liegt am ganzen Tisch. Gibt null zurück, wenn etwas nicht stimmt.
+    static revive(saved, gold, rng = Math.random) {
+      try {
+        const { phase, button, hands, unit, turn, bigBlind, small, big, current, minRaise, raises } = saved;
+        const deck = readCards(saved.deck);
+        const board = readCards(saved.board);
+        const players = saved.players.map(({ stack, bet, total, folded, acted, actedAt, cards }) => ({ stack, bet, total, folded: !!folded, acted: !!acted, actedAt, cards: readCards(cards) }));
+        need(players.length === 5 && [button, small, big].every((s) => whole(s, 0, 4) && players[s].cards.length));
+        need(whole(hands, 1) && whole(unit, 1) && whole(bigBlind, 2) && whole(current) && whole(minRaise, 1) && whole(raises));
+        need(players.every((p) => [p.stack, p.bet, p.total, p.actedAt].every((n) => whole(n)) && p.bet <= p.total && (p.cards.length === 2 || (p.folded && !p.cards.length && !p.total))));
+        need(players.reduce((sum, p) => sum + p.stack + p.total, 0) === gold);
+        need([0, 3, 4, 5].includes(board.length) && allDifferent([...deck, ...board, ...players.flatMap((p) => p.cards)]) && deck.length >= 5 - board.length);
+        const live = players.filter((p) => !p.folded).length;
+        need(phase === 'bet' ? whole(turn, 0, 4) && !players[turn].folded && players[turn].stack && live > 1
+          : phase === 'deal' ? board.length < 5 && live > 1 : phase === 'showdown' && live && (live === 1 || board.length === 5));
+        const table = new Poker({ stacks: players.map((p) => p.stack), button, hands, unit }, rng);
+        Object.assign(table, { players, deck, board, phase, turn, bigBlind, small, big, current, minRaise, raises });
+        if (phase === 'showdown') table.finish();
+        return table;
+      } catch { return null; }
     }
 
     get blind() { return LEVELS[Math.min(LEVELS.length - 1, Math.floor(this.hands / LEVEL_HANDS))] * this.unit; }
@@ -229,6 +262,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // Abrechnung mit Nebentöpfen: Jeder gewinnt von jedem höchstens so viel, wie er selbst gesetzt hat.
     finish() {
+      this.eve = this.pack('showdown');
       const { players } = this;
       const live = players.filter((p) => !p.folded);
       const spent = players.map((p) => p.total);

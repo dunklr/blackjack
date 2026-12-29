@@ -4,6 +4,7 @@ globalThis.BJ = globalThis.BJ || {};
   const LIDS = 13;
   const SEATS = 5;
   const THROWS = 3;
+  const { need, whole } = BJ;
 
   // Wert eines Wurfs. value vergleicht, lids sind die Deckel, die der Verlierer der Runde dafür bekommt.
   // General und Straße zählen nur, wenn alle drei Würfel aus einem Wurf stammen (whole). Ein Schock darf zusammengesetzt sein.
@@ -29,6 +30,37 @@ globalThis.BJ = globalThis.BJ || {};
       this.phase = 'idle'; // idle, call, roll, show, done
       this.turn = -1;
       this.result = null;
+    }
+
+    // Die laufende Runde zum Speichern. Deckel und verlorene Hälften stehen im Spielstand der Partie.
+    pack() {
+      const { phase, turn, order, begin, dark, limit, players } = this;
+      return { phase, turn, order: [...order], begin, dark, limit, players: players.map(({ dice, from, out, held, used }) => ({ dice: [...dice], from: [...from], out: [...out], held: [...held], used })) };
+    }
+
+    // Setzt eine gespeicherte Runde dieser Partie fort. Gibt zurück, ob das ging.
+    revive(saved) {
+      try {
+        const { phase, turn, order, begin, dark, limit } = saved;
+        const { field } = this;
+        need(['call', 'roll', 'show'].includes(phase) && field.includes(begin) && whole(limit, 1, THROWS));
+        const at = field.indexOf(begin);
+        need([...field.slice(at), ...field.slice(0, at)].join() === order.join() && order.includes(0));
+        need(phase === 'show' ? turn === -1 : phase === 'call' ? turn === begin : order.includes(turn));
+        const players = saved.players.map(({ dice, from, out, held, used }) => ({ dice: [...dice], from: [...from], out: [...out], held: held.map(Boolean), used }));
+        need(players.length === SEATS);
+        players.forEach((p, seat) => {
+          // Wer vor dem Platz am Zug sitzt, hat gewürfelt, wer danach kommt, noch nicht.
+          const place = order.indexOf(seat);
+          const now = phase === 'show' ? SEATS : order.indexOf(turn);
+          need(whole(p.used, place >= 0 && place < now ? 1 : 0, place < 0 || place > now || phase === 'call' ? 0 : limit));
+          const n = p.used ? 3 : 0;
+          need(p.dice.length === n && p.from.length === n && p.held.length === n && p.dice.every((d) => whole(d, 1, 6)) && p.from.every((f) => whole(f, 1, p.used)));
+          need(p.out.join() === p.dice.filter((_, i) => p.held[i]).join() && p.out.length < 3);
+        });
+        Object.assign(this, { phase, turn, order: [...order], begin, dark: !!dark, limit, players, result: null });
+        return true;
+      } catch { return false; }
     }
 
     get final() { return this.lost.length === 2; }

@@ -38,6 +38,18 @@ globalThis.BJ = globalThis.BJ || {};
 
   const isBlackjack = (cards) => cards.length === 2 && handValue(cards).total === 21;
 
+  // --- Laufende Runde speichern: Karten als „herzA“, beim Lesen wird alles geprüft ---
+  const packCards = (cards) => cards.map((c) => c.suit + c.rank);
+  const CARD = new RegExp(`^(${SUITS.join('|')})(${RANKS.join('|')})$`);
+  const readCards = (list) => list.map((text) => {
+    const [, suit, rank] = CARD.exec(text);
+    return { suit, rank };
+  });
+  // Bricht ab, wenn ein gespeicherter Wert nicht stimmt. Die Runde gilt dann als nicht gespeichert.
+  const need = (ok) => { if (!ok) throw new Error('Gespeicherte Runde ist ungültig'); };
+  const whole = (n, min = 0, max = Infinity) => Number.isInteger(n) && n >= min && n <= max;
+  const allDifferent = (cards) => new Set(packCards(cards)).size === cards.length;
+
   // Ein Duell gegen einen Gegner. phase: 'idle' | 'player' | 'dealer' | 'settled'
   // hands enthält eine Hand, nach dem Teilen zwei; active ist die Hand, die gerade gespielt wird.
   class Duel {
@@ -56,6 +68,36 @@ globalThis.BJ = globalThis.BJ || {};
       this.dealer = [];
       this.phase = 'idle';
       this.result = null;
+    }
+
+    // Die laufende Runde zum Speichern. Ist sie schon abgerechnet, der Stand kurz davor:
+    // Die Abrechnung enthält keinen Zufall und kommt beim Fortsetzen genauso heraus.
+    pack(phase = this.phase) {
+      if (phase === 'settled') return this.eve;
+      const { gold, playerHearts, goldenHearts, rivalHearts, active } = this;
+      return {
+        phase, gold, playerHearts, goldenHearts, rivalHearts, active,
+        deck: packCards(this.deck), dealer: packCards(this.dealer),
+        hands: this.hands.map(({ cards, doubled, bet }) => ({ cards: packCards(cards), doubled, bet })),
+      };
+    }
+
+    // Setzt eine gespeicherte Runde fort. Gibt null zurück, wenn sie nicht stimmt.
+    static revive(rivalIndex, saved, rng = Math.random) {
+      try {
+        const { phase, gold, playerHearts, goldenHearts, rivalHearts, active } = saved;
+        const duel = new Duel(rivalIndex, rng, gold, { player: playerHearts, golden: goldenHearts, rival: rivalHearts });
+        need(['player', 'dealer', 'settle'].includes(phase) && whole(gold) && whole(goldenHearts, 0, rivalIndex));
+        need(whole(playerHearts - goldenHearts, 1, PLAYER_HEARTS) && whole(rivalHearts, 1, duel.rival.hearts));
+        const hands = saved.hands.map(({ cards, doubled, bet }) => ({ cards: readCards(cards), doubled: !!doubled, bet }));
+        const deck = readCards(saved.deck);
+        const dealer = readCards(saved.dealer);
+        need(whole(hands.length, 1, 2) && whole(active, 0, hands.length - 1) && dealer.length === 2);
+        need(hands.every((h) => h.cards.length > 1 && whole(h.bet, 1)) && allDifferent([...deck, ...dealer, ...hands.flatMap((h) => h.cards)]));
+        Object.assign(duel, { deck, dealer, hands, active, phase });
+        if (phase === 'settle') duel.settle();
+        return duel;
+      } catch { return null; }
     }
 
     get playing() { return this.phase === 'player' || this.phase === 'dealer'; }
@@ -188,6 +230,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     settle() {
+      this.eve = this.pack('settle');
       const each = this.hands.map((h) => this.judge(h));
       let r = each[0];
       if (this.split) {
@@ -223,5 +266,5 @@ globalThis.BJ = globalThis.BJ || {};
     }
   }
 
-  Object.assign(BJ, { SUITS, RANKS, PLAYER_HEARTS, RIVALS, START_GOLD, newDeck, handValue, isBlackjack, Duel });
+  Object.assign(BJ, { SUITS, RANKS, PLAYER_HEARTS, RIVALS, START_GOLD, newDeck, handValue, isBlackjack, Duel, packCards, readCards, need, whole, allDifferent });
 }

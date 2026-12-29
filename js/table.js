@@ -17,17 +17,22 @@ globalThis.BJ = globalThis.BJ || {};
     let shownBest = PURSE;
 
     // --- Kasse ---
-    let save = { gold: PURSE, best: PURSE, last: [], history: [] };
+    // stack: Einsätze auf dem Feld, sie zählen in gold noch mit. spun: Wurf, dessen Ergebnis noch nicht zu sehen war.
+    const fresh = () => ({ gold: PURSE, last: [], history: [], stack: [], spun: null });
+    let save = { ...fresh(), best: PURSE };
     try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
-    if (!Number.isInteger(save.gold) || save.gold < 1) Object.assign(save, { gold: PURSE, last: [], history: [] }); // Pleite: neue Partie
+    const { spun } = save;
+    if (!spun || !WHEEL.includes(spun.number) || ![spun.staked, spun.back].every((n) => Number.isInteger(n) && n >= 0) || !spun.staked) save.spun = null;
+    if (!Number.isInteger(save.gold) || save.gold < (save.spun ? 0 : 1)) Object.assign(save, fresh()); // Pleite: neue Partie
     if (!Number.isInteger(save.best) || save.best < PURSE) save.best = PURSE;
     if (!Array.isArray(save.last)) save.last = [];
     if (!Array.isArray(save.history)) save.history = [];
-    save.last = save.last.filter((b) => Array.isArray(b) && FIELDS[b[0]] && Number.isInteger(b[1]) && b[1] > 0);
+    if (!Array.isArray(save.stack)) save.stack = [];
+    for (const key of ['last', 'stack']) save[key] = save[key].filter((b) => Array.isArray(b) && FIELDS[b[0]] && Number.isInteger(b[1]) && b[1] > 0);
     save.history = save.history.filter((n) => WHEEL.includes(n));
     function store() {
       // Was noch auf dem Feld liegt, gehört dir.
-      if (round) Object.assign(save, { gold: round.gold + round.staked, last: round.last });
+      if (round) Object.assign(save, { gold: round.gold + round.staked, last: round.last, stack: [...round.stack] });
       try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ }
     }
 
@@ -153,6 +158,7 @@ globalThis.BJ = globalThis.BJ || {};
       save.history = [result.number, ...save.history].slice(0, 5);
       const record = round.gold > save.best;
       save.best = Math.max(save.best, round.gold);
+      save.spun = { number: result.number, staked: result.staked, back: result.back, record };
       store();
       const { hand } = scene;
       const time = calm ? 0.3 : 4.8;
@@ -175,8 +181,16 @@ globalThis.BJ = globalThis.BJ || {};
       await landed;
       sound.tap();
       await wait(350);
+      await outcome(result, record);
+    }
+
+    // Die Kugel liegt: Ergebnis zeigen und abrechnen.
+    async function outcome(result, record) {
+      const { hand } = scene;
       phase = 'result';
+      save.spun = null;
       shownBest = save.best;
+      if (round.gold) store(); // bei 0 speichert erst broke die neue Partie
       live('rMessage', () => {
         const { money } = game.style().text;
         const what = result.number ? `${result.number}, ${COLOR_NAMES[result.color]}.` : 'Null!';
@@ -217,6 +231,7 @@ globalThis.BJ = globalThis.BJ || {};
       hush();
       round = new Roulette(PURSE);
       save.history = [];
+      save.spun = null;
       store();
       sheet({
         title: () => game.style().text.broke,
@@ -232,20 +247,29 @@ globalThis.BJ = globalThis.BJ || {};
       show();
     }
 
+    // Wurde das Spiel geschlossen, während die Kugel lief, liegt sie jetzt im Fach.
+    function land({ number, staked, back, record }) {
+      flight = { number, staked, back, t0: 0, time: 0, turns: 0, hop: 0, rot: scene.wheel.rot, landed: null };
+      game.setBusy(true);
+      hush();
+      outcome({ number, color: colorOf(number), staked, back, net: back - staked }, !!record);
+    }
+
     function open() {
       round = new Roulette(save.gold);
       round.last = save.last;
       shownBest = save.best;
       scene.wheel = { rot: Math.random() * 6, ball: null, win: null };
       Object.assign(scene.hand, park(), { pose: 'rest', card: null });
+      if (save.spun) { land(save.spun); return; }
+      for (const [field, amount] of save.stack) round.place(field, amount);
       bets();
       if (scene.L.wide) say('start', game.style().roulette);
     }
 
-    // Beim Verlassen gehen offene Einsätze zurück in die Kasse.
+    // Offene Einsätze bleiben gespeichert und liegen beim nächsten Mal wieder auf dem Feld.
     function close() {
       if (!round) return;
-      round.clear();
       store();
       round = null;
       flight = null;
@@ -267,10 +291,10 @@ globalThis.BJ = globalThis.BJ || {};
       tick,
       // Die Kugel liegt sofort in ihrem Fach. Gefallen ist die Zahl schon beim Wurf.
       hurry() { if (flight && phase === 'spin') flight.time = 0; },
-      get running() { return save.gold !== PURSE || save.history.length > 0; },
+      get running() { return save.gold !== PURSE || save.history.length > 0 || save.stack.length > 0; },
       // Neue Partie, der Rekord bleibt
       reset() {
-        Object.assign(save, { gold: PURSE, last: [], history: [] });
+        Object.assign(save, fresh());
         store();
       },
       get best() { return save.best > PURSE ? save.best : 0; },

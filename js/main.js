@@ -28,12 +28,14 @@
   // Spielstand
   const KEY = 'siebzehn-und-vier';
   // hearts nimmst du von Gegner zu Gegner mit. rivalHearts 0 heißt: Der Gegner beginnt mit vollen Herzen.
-  const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, golden: 0, rivalHearts: 0, lastBet: 10, best: 0, muted: false, style: STYLES[0].id });
+  const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, golden: 0, rivalHearts: 0, lastBet: 10, best: 0, round: null, muted: false, style: STYLES[0].id });
   const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style });
   let save = fresh();
   try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
   if (!RIVALS[save.rival]) save.rival = 0;
-  if (save.gold === 0 || save.hearts === 0) save = newRun(); // Das Spiel war schon vorbei
+  let open = save.round ? Duel.revive(save.rival, save.round) : null; // beim Schließen offene Runde
+  if (!open) save.round = null;
+  if (!open && (save.gold === 0 || save.hearts === 0)) save = newRun(); // Das Spiel war schon vorbei
   const within = (n, max) => Number.isInteger(n) && n > 0 && n <= max;
   if (!within(save.golden, save.rival)) save.golden = 0; // höchstens eins je besiegtem Gegner
   if (!within(save.hearts - save.golden, PLAYER_HEARTS)) Object.assign(save, { hearts: PLAYER_HEARTS, golden: 0 });
@@ -213,12 +215,18 @@
     await Promise.all(gone.map((c, i) => slide(c, to, i * 18)));
     scene.coins.length = keep;
   }
+  // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
+  // So geht sie weiter, auch wenn jemand das Spiel ganz schließt.
+  function keepRound() {
+    save.round = duel.pack();
+    keepGold();
+  }
   function showGold() {
     keepGold();
     drawGold();
   }
   function keepGold() {
-    // Ein offener Einsatz gehört noch dir, falls die Seite mitten in der Runde neu lädt.
+    // Ein offener Einsatz zählt noch als deiner, falls sich die gespeicherte Runde nicht lesen lässt.
     save.gold = duel.gold + (duel.playing ? duel.staked : 0);
     if (duel.rivalHearts) Object.assign(save, { hearts: duel.playerHearts, golden: duel.goldenHearts, rivalHearts: duel.rivalHearts });
     store();
@@ -244,6 +252,7 @@
     if (target < scene.coins.length) await removeCoins(target, rivalChest());
     else await addCoins(target, rivalChest());
     await removeCoins(0, purse());
+    if (!duel.over) save.round = null; // sonst erst mit dem neuen Stand in endDuel
     showGold();
   }
 
@@ -379,6 +388,19 @@
 
   // --- Spielablauf ---
   let paused = null; // offene Runde, während du im Menü bist
+  // Baut die Runde wieder auf, die beim Schließen des Spiels offen war.
+  function reviveDuel() {
+    const old = open;
+    open = null;
+    if (!old) return;
+    const card = (faceUp) => (c) => ({ key: c.suit + c.rank, x: 0, y: 0, faceUp, flip: 1 });
+    const player = old.hands.map((h) => h.cards.map(card(true)));
+    const dealer = old.dealer.map((c, i) => card(i === 0)(c));
+    paused = {
+      duel: old, sprites: { player, dealer }, cards: [...player.flat(), ...dealer], deckCount: Math.max(1, old.deck.length),
+      coins: Array.from({ length: coinsFor(old.staked) }, () => ({ x: 0, y: 0 })),
+    };
+  }
   function resumeDuel() {
     ({ duel, sprites } = paused);
     document.body.dataset.view = 'game';
@@ -388,6 +410,9 @@
     showHearts();
     controls('player');
     resize();
+    markActive();
+    // Beim Schließen war dein Zug schon gemacht: Der Gegner ist dran, oder die Runde ist entschieden.
+    if (duel.phase !== 'player') { busy = true; proceed(); }
   }
 
   async function startDuel() {
@@ -422,6 +447,7 @@
     if (duel.deal(bet)) scene.deckCount = 52;
     save.rounds++;
     save.lastBet = bet;
+    keepRound();
     await stake();
     await knightDraws(duel.player[0]);
     await rivalDraws(duel.dealer[0], true);
@@ -448,6 +474,7 @@
     hand.pose = 'pinch';
     await tween(hand, grip(b), 140);
     const drawn = duel.splitPair();
+    keepRound();
     stake();
     sprites.player = [[a], [b]];
     for (const id of ['playerTotal', 'splitTotal']) $(id).hidden = true;
@@ -538,7 +565,7 @@
     if (save.rival < RIVALS.length - 1) {
       save.rival++;
       const left = duel.playerHearts;
-      Object.assign(save, { hearts: left, golden: duel.goldenHearts, rivalHearts: 0 });
+      Object.assign(save, { hearts: left, golden: duel.goldenHearts, rivalHearts: 0, round: null });
       store();
       sheet({
         title: 'Sieg!',
@@ -577,9 +604,12 @@
     if (move === 'split') {
       await splitMove();
     } else if (move === 'hit') {
-      await knightDraws(duel.hit(), h);
+      const card = duel.hit();
+      keepRound();
+      await knightDraws(card, h);
     } else if (move === 'stand') {
       duel.stand();
+      keepRound();
       // Flache Hand über die Karten: "Ich halte."
       hand.pose = 'flat';
       const mid = isSplit() ? spot('player', 0, 1, h).x + CARD_W / 2 : L.handX;
@@ -588,6 +618,7 @@
       await tween(hand, { x: mid + 30 }, 170);
     } else {
       const card = duel.double();
+      keepRound();
       stake();
       hand.pose = 'fist';
       await tween(hand, { y: hand.y - 26 }, 200);
@@ -827,6 +858,7 @@
 
   measured = measure();
   resize();
+  reviveDuel();
   applyStyle(style);
   showTitle();
   requestAnimationFrame(frame);

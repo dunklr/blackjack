@@ -23,7 +23,7 @@ globalThis.BJ = globalThis.BJ || {};
     let next = null; // Was der Knopf nach der Runde tut
 
     // --- Spielstand ---
-    const fresh = () => ({ lids: null, pile: SCHOCK_LIDS, lost: [], begin: null, rounds: 0 });
+    const fresh = () => ({ lids: null, pile: SCHOCK_LIDS, lost: [], begin: null, rounds: 0, round: null });
     let save = { ...fresh(), streak: 0, best: 0 };
     try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
     const whole = (n, max = Infinity) => Number.isInteger(n) && n >= 0 && n <= max;
@@ -35,7 +35,9 @@ globalThis.BJ = globalThis.BJ || {};
     if (!whole(save.streak)) save.streak = 0;
     if (!whole(save.best) || save.best < save.streak) save.best = save.streak;
     const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
-    const keep = () => { Object.assign(save, { lids: [...table.lids], pile: table.pile, lost: [...table.lost], begin: table.begin }); store(); };
+    const keep = () => { Object.assign(save, { lids: [...table.lids], pile: table.pile, lost: [...table.lost], begin: table.begin, round: null }); store(); };
+    // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
+    const keepRound = () => { save.round = table.pack(); store(); };
 
     // --- Plätze auf dem Tisch ---
     const { round, min, max } = Math;
@@ -255,6 +257,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('sMessage').hidden = $('sAfter').hidden = true;
       if (!table.field.includes(0)) { await playOut(); return; }
       table.start();
+      keepRound();
       seatGuests();
       setPlaces();
       show();
@@ -291,6 +294,7 @@ globalThis.BJ = globalThis.BJ || {};
         await wait(350);
         const dark = callsDark(table.view(seat), temper);
         table.call(dark);
+        keepRound();
         if (dark) { talk(seat, 'dark'); notes[seat] = 'Dunkel!'; show(); await wait(900); }
       }
       while (table.phase === 'roll' && table.turn === seat) {
@@ -298,8 +302,10 @@ globalThis.BJ = globalThis.BJ || {};
         const m = p.used ? decideSchock(table.view(seat), temper) : { move: 'roll' };
         if (m.move === 'stay') {
           table.stay();
+          keepRound();
         } else {
           table.roll(m.hold, m.six);
+          keepRound();
           // Was liegen bleibt, liegt offen neben dem Becher.
           const spot = places[seat];
           Object.assign(spot, { over: true, laid: p.out.length });
@@ -336,11 +342,13 @@ globalThis.BJ = globalThis.BJ || {};
         me.dice.forEach((v, i) => { places[0].dice[i].v = v; });
         arrange();
         table.stay();
+        keepRound();
         sound.tap();
         show();
         await wait(150);
       } else {
         table.roll([0, 1, 2].filter((i) => held[i]), turned);
+        keepRound();
         held = [];
         turned = -1;
         // Was liegen bleibt, wartet offen neben dem Becher.
@@ -410,7 +418,7 @@ globalThis.BJ = globalThis.BJ || {};
       const lost = [...table.lost];
       // Stehst du nicht im Finale, ist die Partie für dich gewonnen.
       if (match === null && (lost.length < 2 || lost.includes(0))) {
-        Object.assign(save, { lids: null, pile: SCHOCK_LIDS, lost, begin: table.begin });
+        Object.assign(save, { lids: null, pile: SCHOCK_LIDS, lost, begin: table.begin, round: null });
         store();
         return { match: false };
       }
@@ -508,7 +516,39 @@ globalThis.BJ = globalThis.BJ || {};
       table = new Schock(save);
       Object.assign(scene, { cards: [], coins: [], deckCount: 0 });
       Object.assign(scene.hand, park(), { pose: 'rest', card: null });
-      startRound();
+      if (save.round && table.revive(save.round)) carryOn(); else startRound();
+    }
+    // Baut die Runde wieder auf, die beim Schließen des Spiels offen war, und spielt weiter.
+    async function carryOn() {
+      game.setBusy(true);
+      mine = false;
+      held = [];
+      turned = -1;
+      notes = {};
+      shownLids = null;
+      $('sMessage').hidden = $('sAfter').hidden = true;
+      seatGuests();
+      setPlaces();
+      for (const seat of table.order) {
+        const p = table.players[seat];
+        if (!p.used) continue;
+        const spot = places[seat];
+        const seen = seat ? table.open(seat) : !table.blind(0);
+        spot.over = !seen;
+        if (seat) {
+          spot.laid = p.out.length;
+          spot.cup.show = !seen;
+          notes[seat] = seen ? rateDice(p.dice, table.whole(seat)).name : table.dark ? 'Dunkel' : throws(p.used);
+          spot.dice.forEach((d, i) => Object.assign(d, seen ? { v: p.dice[i], show: true } : { v: p.out[i] || 1, show: i < p.out.length }));
+        } else {
+          spot.waiting = [0, 1, 2].filter((i) => p.held[i]);
+          spot.dice.forEach((d, i) => Object.assign(d, { v: p.dice[i], show: seen || p.held[i] }));
+        }
+      }
+      arrange();
+      show();
+      await wait(250);
+      proceed();
     }
 
     // Gibt zurück, ob der Tisch offen war.
@@ -551,7 +591,7 @@ globalThis.BJ = globalThis.BJ || {};
     return {
       open,
       close,
-      get running() { return !!paused || save.rounds > 0; },
+      get running() { return !!paused || !!save.round || save.rounds > 0; },
       // Neue Partie. Eine abgebrochene beendet die Serie, sonst könnte man jeder Niederlage ausweichen.
       reset() {
         paused = null;

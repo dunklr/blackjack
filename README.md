@@ -64,7 +64,7 @@ Der Erste gibt mit seinen Würfen vor, wie oft die anderen höchstens dürfen. V
 
 ### Menü und neue Partie
 
-Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde beim Blackjack, Poker oder Schocken wartet dort, bis du das Spiel wieder öffnest.
+Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde wartet dort, bis du das Spiel wieder öffnest. Das gilt auch, wenn du die Seite ganz schließt: Jeder Zug wird sofort gespeichert, danach geht es mit denselben Karten, Würfeln und Einsätzen weiter.
 
 Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**. Der Knopf verwirft nur diese Partie und beginnt sofort eine neue. Die anderen Spiele und alle Rekorde bleiben. Beim Schocken endet damit auch die laufende Serie.
 

@@ -22,7 +22,7 @@ globalThis.BJ = globalThis.BJ || {};
     let folded = false; // Nach dem Passen läuft der Rest schneller
 
     // --- Kasse ---
-    const fresh = () => ({ stacks: Array(5).fill(POKER_START), button: -1, hands: 0, unit: 1, table: 1 });
+    const fresh = () => ({ stacks: Array(5).fill(POKER_START), button: -1, hands: 0, unit: 1, table: 1, round: null });
     let save = { ...fresh(), best: POKER_START };
     try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
     const whole = (n, min) => Number.isInteger(n) && n >= min;
@@ -30,6 +30,9 @@ globalThis.BJ = globalThis.BJ || {};
     if (!valid || !save.stacks[0] || !save.stacks.slice(1).some(Boolean) || !whole(save.button, -1) || save.button > 4 || !whole(save.hands, 0) || !whole(save.unit, 1) || !whole(save.table, 1)) Object.assign(save, fresh());
     if (!whole(save.best, POKER_START)) save.best = POKER_START;
     const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
+
+    // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
+    const keepRound = () => { save.round = table.pack(); store(); };
 
     // --- Plätze ---
     const { max, min, round } = Math;
@@ -195,6 +198,7 @@ globalThis.BJ = globalThis.BJ || {};
       scene.cards = [];
       scene.coins = [];
       table.start();
+      keepRound();
       seatGuests();
       paid = false;
       const { players, small, big } = table;
@@ -230,6 +234,7 @@ globalThis.BJ = globalThis.BJ || {};
           if (table.players.filter((p) => !p.folded && p.stack > 0).length <= 1) await reveal();
           const start = table.board.length;
           const dealt = table.deal();
+          keepRound();
           notes = {};
           for (const seat of RIVALS) if (!table.players[seat].folded && !table.players[seat].stack) notes[seat] = 'All-in';
           show();
@@ -256,6 +261,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { move, to } = decide(view, TEMPERS[seat - 1]);
       const paidNow = move === 'raise' || view.toCall > 0;
       table.act(move, to);
+      keepRound();
       scene.speaker = seat - 1;
       scene.talkUntil = performance.now() + 420;
       if (move === 'fold') {
@@ -284,6 +290,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { hand, L } = scene;
       const paying = move === 'raise' || o.toCall > 0;
       table.act(move, aim);
+      keepRound();
       show();
       if (move === 'fold') {
         folded = true;
@@ -337,7 +344,7 @@ globalThis.BJ = globalThis.BJ || {};
       const lastOne = players.filter((p) => p.stack > 0).length === 1;
       const busted = RIVALS.filter((s) => !players[s].stack && players[s].cards.length);
       const at = save.table;
-      Object.assign(save, { stacks: players.map((p) => p.stack), button: table.button, hands: table.hands });
+      Object.assign(save, { stacks: players.map((p) => p.stack), button: table.button, hands: table.hands, round: null });
       if (you && lastOne) {
         // Am nächsten Tisch bringen die Gegner halb so viel mit wie du.
         const bring = max(POKER_START, round(you / 2));
@@ -416,6 +423,8 @@ globalThis.BJ = globalThis.BJ || {};
         game.setBusy(false);
         return;
       }
+      const old = save.round && Poker.revive(save.round, save.stacks.reduce((a, b) => a + b, 0));
+      if (old) { carryOn(old); return; }
       table = new Poker(save);
       cards = [];
       notes = {};
@@ -425,6 +434,26 @@ globalThis.BJ = globalThis.BJ || {};
       seatGuests();
       Object.assign(scene.hand, park(), { pose: 'rest', card: null });
       startHand();
+    }
+    // Baut den Tisch wieder auf, der beim Schließen des Spiels offen war, und spielt weiter.
+    function carryOn(old) {
+      table = old;
+      const { players, board } = table;
+      const put = (seat) => (data, i) => ({ seat, i, data, key: data.suit + data.rank, x: 0, y: 0, faceUp: seat === 0 || seat === 'board', flip: 1, lift: 0 });
+      cards = [...players.flatMap((p, seat) => (p.folded ? [] : p.cards.map(put(seat)))), ...board.map(put('board'))];
+      notes = {};
+      for (const seat of RIVALS) if (players[seat].cards.length && (players[seat].folded || !players[seat].stack)) notes[seat] = players[seat].folded ? 'Passt' : 'All-in';
+      mine = false;
+      paid = false;
+      folded = players[0].folded;
+      const pot = table.phase === 'done' ? table.finalPot : table.pot;
+      const count = min(MAX_COINS, max(2, Math.ceil(pot / (5 * table.unit))));
+      Object.assign(scene, { cards: [...cards], coins: Array.from({ length: count }, () => ({ x: 0, y: 0 })), deckCount: 0 });
+      Object.assign(scene.hand, { pose: 'rest', card: null });
+      $('pMessage').hidden = $('pAfter').hidden = true;
+      game.setBusy(true);
+      refresh(true);
+      proceed();
     }
     function seatGuests() {
       scene.guests = RIVALS.filter((s) => table.players[s].stack || table.players[s].cards.length).map((s) => ({ index: s - 1, x: seatX(s) }));
@@ -509,7 +538,7 @@ globalThis.BJ = globalThis.BJ || {};
     return {
       open,
       close,
-      get running() { return !!paused || save.hands > 0 || save.table > 1; },
+      get running() { return !!paused || !!save.round || save.hands > 0 || save.table > 1; },
       // Neue Partie, der Rekord bleibt
       reset() {
         paused = null;
