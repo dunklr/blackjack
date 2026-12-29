@@ -75,8 +75,10 @@ globalThis.BJ = globalThis.BJ || {};
   }
 
   // Plätze der Wandlichter und des Tischlichts
-  const wallXs = (L) => (L.wide ? [L.cx - Math.min(150, L.cx - 24), L.cx + Math.min(150, L.W - L.cx - 24)] : [L.cx - 70, L.cx + 70]);
-  const wallY = (L) => (L.wide ? L.horizon - 40 : L.horizon - 78);
+  // Mit vier Gegnern am Tisch rücken die Wandlichter im Querformat nach außen, sonst hängen sie hinter den Köpfen.
+  const wallXs = (L) => (L.wide && L.seatStep ? [L.cx - Math.min(172, L.cx - 11), L.cx + Math.min(172, L.W - L.cx - 11)]
+    : L.wide ? [L.cx - Math.min(150, L.cx - 24), L.cx + Math.min(150, L.W - L.cx - 24)] : [L.cx - 70, L.cx + 70]);
+  const wallY = (L) => (L.wide ? L.horizon - (L.seatStep ? 34 : 40) : L.horizon - 78);
   const lampX = (L) => L.cx - 118;
   const lampY = (L) => L.lampY || L.dealerY + 10;
 
@@ -190,7 +192,7 @@ globalThis.BJ = globalThis.BJ || {};
       wallXs(L).forEach((x, i) => {
         const img = this.lights.wall[(f + i * 3) % this.lights.wall.length];
         this.drawGlow(this.lights.wallGlow, x, wallY(L) - 8, f + i * 2);
-        if (!this.guests) g.drawImage(img, x - (img.width >> 1), wallY(L) - img.height + 1); // sonst brennt es hinter den Köpfen
+        if (L.wide || !this.guests) g.drawImage(img, x - (img.width >> 1), wallY(L) - img.height + 1); // im Hochformat brennt es sonst hinter den Köpfen
       });
 
       for (const { index, x } of this.guests || []) {
