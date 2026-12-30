@@ -2,6 +2,8 @@
 
 Stand 30.12.2026. Ausgangspunkt ist `blackjack-spiel-korrigiert.zip` (SHA-256 beginnt mit c2dfa7757e9f), sie blieb unverändert. Spielregeln, Texte, Bedienung, Klang, Aussehen und Spielstände sind gleich geblieben. `PROTOKOLL.md` beschreibt weiter die Korrekturen aus Schritt 1.
 
+**Diese Fassung enthält zusätzlich den Blackjack-Stapel, der den Gang ins Menü übersteht (T2).** Das kam nach der Bereinigung dazu und steht im Nachtrag von `PROTOKOLL.md`. Alles hier Folgende beschreibt den Stand davor.
+
 ## 1. Entfernt
 
 | Datei | Was | Warum das gefahrlos geht |

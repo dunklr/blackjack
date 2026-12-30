@@ -21,12 +21,18 @@ Geprüft und korrigiert am 30.12.2026. Ausgangsstand ist `blackjack-spiel.zip` m
 | 11 | reproduziert | Die neue Marke 1/2 erschien, während noch Becher standen. | Sie erscheint erst nach dem letzten Becher. | js/schocktable.js |
 | 12 | Regelentscheidung | Bewusste Abkürzung. | Verhalten unverändert, in der Hilfe erklärt. | index.html, README.md |
 | T1 | reproduziert | Fehler beim Speichern wurden still verschluckt. | Ein Hinweis pro Sitzung, das Spiel läuft im Arbeitsspeicher weiter. Der Hinweis verschwindet, sobald Speichern klappt. Ein nicht lesbarer Stand wird nicht überschrieben. | js/main.js, die drei Tischdateien, index.html |
-| T2 | offen, unverändert | Zurück aus dem Menü wird zwischen zwei Runden neu gemischt. | Nichts geändert, siehe unten. | keine |
+| T2 | reproduziert, von Max entschieden | Zurück aus dem Menü wurde zwischen zwei Runden neu gemischt. | Der Reststapel steht jetzt im Spielstand und übersteht Menü und Neuladen. Unter 20 Karten und bei einem neuen Gegner wird wie bisher gemischt. Alte Spielstände bleiben lesbar. | js/engine.js, js/main.js, README.md |
 | T3 | bestätigt für die ZIP | In der ZIP fehlten Tests, im Projekt gab es 74. | Alle Tests liegen jetzt bei, dazu 22 neue Regeltests und 29 Browsertests. | tests/, package.json |
 
 Zusätzlich gefunden und behoben: Wer beim Roulette kurz vor Ende des Münzflugs ins Menü ging, löste einen Skriptfehler aus (gleiche Ursache wie 02). In der README stand noch, eine Pokerrunde werde beim Neuladen gestrichen; das stimmte nicht mehr.
 
-## Testergebnis
+## Nachtrag: Stapel (T2) und Testhilfe
+
+- **T2** kam nach der Bereinigung als eigener Schritt dazu, siehe Zeile T2. Tests: `tests/stapel.test.js` und `tests/browser/stapel.test.js`. Am Stand davor scheitern die Browsertests zu Menü und Neuladen, jetzt bestehen sie.
+- **Testhilfe** (`tests/browser/hilfe.js`): Spielstände werden jetzt gesetzt, bevor das Spiel lädt. Vorher verlor Chromium beim Neuladen manchmal Daten, und einzelne Tests scheiterten zufällig. Am Spiel lag das nicht.
+- **Ergebnis:** 99 von 99 Regeltests und 34 von 34 Browsertests.
+
+## Testergebnis (Schritt 1)
 
 - Syntax aller 19 Skripte: fehlerfrei.
 - `npm test`: 96 von 96 bestanden. Enthalten sind 1.813 Roulettefälle (49 Felder mal 37 Zahlen), 4.000 Pokerrunden mit All-ins gegen eine unabhängige Topfrechnung, Splits und Verdoppeln, 1.000 Schocken-Partien mit 13 Deckeln, Gleichstände, Dunkel, Finale sowie gespeicherte gegen ununterbrochene Partien.
@@ -39,10 +45,10 @@ Zusätzlich gefunden und behoben: Wer beim Roulette kurz vor Ende des Münzflugs
 - Klang und Musik.
 - Echter voller Speicher und echter privater Modus, beides wurde nachgestellt.
 
-## Offene Entscheidungen
+## Entscheidungen
 
-1. **T2, Kartenstapel beim Blackjack:** Soll der Stapel einen Menüwechsel überstehen? Zurzeit kann man zwischen zwei Runden über das Menü neu mischen lassen.
-2. **12, Gegnerfinale:** Bleibt die Abkürzung, oder soll es ausgespielt werden, damit es einen namentlichen Verlierer gibt?
+1. **T2, Kartenstapel beim Blackjack:** entschieden, der Stapel bleibt. Eingebaut nach der Bereinigung.
+2. **12, Gegnerfinale:** entschieden, die Abkürzung bleibt.
 3. **Hausregeln A bis F** (drei Sechsen, Restdeckel, zusammengesetzte 666, Würfel aufnehmen, Rang vor Deckelwert, 4-2-1 und 2-2-1): nicht angefasst.
 
 ## Verbleibende Risiken

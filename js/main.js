@@ -1,6 +1,6 @@
 // Ablauf: verbindet Regeln, Bühne, Klang und Bedienung.
 {
-  const { Duel, RIVALS, STYLES, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, called, whole, CARD_W, CARD_H } = BJ;
+  const { Duel, RIVALS, STYLES, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, called, whole, packCards, readDeck, CARD_W, CARD_H } = BJ;
   // Läuft das Skript ein zweites Mal, beendet es zuerst seinen Vorgänger.
   if (BJ.stop) BJ.stop();
   const life = new AbortController();
@@ -47,8 +47,9 @@
 
   // Spielstand
   const KEY = 'siebzehn-und-vier';
+  // deck: Reststapel zwischen zwei Runden gegen denselben Gegner. In der Runde steht er in round.
   // hearts nimmst du von Gegner zu Gegner mit. rivalHearts 0 heißt: Der Gegner beginnt mit vollen Herzen.
-  const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, golden: 0, rivalHearts: 0, lastBet: 10, best: 0, round: null, muted: false, style: STYLES[0].id });
+  const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, golden: 0, rivalHearts: 0, lastBet: 10, best: 0, round: null, deck: null, muted: false, style: STYLES[0].id });
   const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style });
   let save = fresh();
   save = { ...save, ...load(KEY) };
@@ -236,6 +237,7 @@
   // So geht sie weiter, auch wenn jemand das Spiel ganz schließt.
   function keepRound() {
     save.round = duel.pack();
+    save.deck = null;
     keepGold();
   }
   function showGold() {
@@ -269,7 +271,7 @@
     if (target < scene.coins.length) await removeCoins(target, rivalChest());
     else await addCoins(target, rivalChest());
     await removeCoins(0, purse());
-    if (!duel.over) save.round = null; // sonst erst mit dem neuen Stand in endDuel
+    if (!duel.over) Object.assign(save, { round: null, deck: packCards(duel.deck) }); // sonst erst mit dem neuen Stand in endDuel
     showGold();
   }
 
@@ -435,10 +437,10 @@
     if (paused) { resumeDuel(); return; }
     busy = true;
     document.body.dataset.view = 'game';
-    duel = new Duel(save.rival, Math.random, save.gold, { player: save.hearts, golden: save.golden, rival: save.rivalHearts });
+    duel = new Duel(save.rival, Math.random, save.gold, { player: save.hearts, golden: save.golden, rival: save.rivalHearts }, readDeck(save.deck));
     scene.showRival = true;
     scene.setRival(save.rival);
-    scene.deckCount = 52;
+    scene.deckCount = Math.max(1, duel.deck.length);
     delete $('playerHearts').dataset.have;
     delete $('rivalHearts').dataset.have;
     showHearts();

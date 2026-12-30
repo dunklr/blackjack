@@ -25,23 +25,23 @@ export async function start({ saves = {}, size = { width: 1280, height: 800 }, b
   const outside = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) outside.push(r.url()); });
+  // Spielstände vorab über eine Nachbardatei setzen. Greift erst das Init-Skript auf den Speicher zu, verliert Chromium beim Neuladen manchmal Daten.
+  await page.goto(new URL('css/style.css', URL_GAME).href);
+  await page.evaluate((entries) => { for (const [key, value] of entries) localStorage.setItem(key, value); },
+    Object.entries(saves).map(([game, value]) => [KEYS[game], typeof value === 'string' ? value : JSON.stringify(value)]));
   await page.clock.install({ time: new Date('2026-01-01T12:00:00') });
-  await page.addInitScript(({ entries, broken: how }) => {
+  await page.addInitScript((how) => {
     // Zufall: feste Folge, einzelne Werte lassen sich vorgeben
     let seed = 7;
     window.__next = [];
     Math.random = () => { if (window.__next.length) return window.__next.shift(); seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
-    if (!localStorage.getItem('__ready')) {
-      for (const [key, value] of entries) localStorage.setItem(key, value);
-      localStorage.setItem('__ready', '1');
-    }
     window.__storage = how;
     const { getItem, setItem } = Storage.prototype;
     window.__peek = (key) => JSON.parse(getItem.call(localStorage, key));
     window.__writes = 0;
     Storage.prototype.getItem = function get(key) { if (window.__storage.includes('read')) throw new DOMException('gesperrt', 'SecurityError'); return getItem.call(this, key); };
     Storage.prototype.setItem = function set(key, value) { if (window.__storage.includes('write')) throw new DOMException('voll', 'QuotaExceededError'); window.__writes++; return setItem.call(this, key, value); };
-  }, { entries: Object.entries(saves).map(([game, value]) => [KEYS[game], typeof value === 'string' ? value : JSON.stringify(value)]), broken });
+  }, broken);
   await page.goto(URL_GAME);
   await page.clock.pauseAt(new Date('2026-01-01T12:01:00')); // Ab hier vergeht Zeit nur noch mit run()
   const g = {
