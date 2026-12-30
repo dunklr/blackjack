@@ -92,7 +92,9 @@ globalThis.BJ = globalThis.BJ || {};
         const hands = saved.hands.map(({ cards, doubled, bet }) => ({ cards: readCards(cards), doubled: !!doubled, bet }));
         const deck = readCards(saved.deck);
         const dealer = readCards(saved.dealer);
-        need(whole(hands.length, 1, 2) && whole(active, 0, hands.length - 1) && dealer.length === 2);
+        need(whole(hands.length, 1, 2) && whole(active, 0, hands.length - 1));
+        // Zwei Karten, solange du dran bist. Danach darf der Gegner gezogen haben, aber nur bis er 17 erreicht.
+        need(dealer.length === 2 || (dealer.length > 2 && phase !== 'player' && handValue(dealer.slice(0, -1)).total < 17));
         need(hands.every((h) => h.cards.length > 1 && whole(h.bet, 1)) && allDifferent([...deck, ...dealer, ...hands.flatMap((h) => h.cards)]));
         Object.assign(duel, { deck, dealer, hands, active, phase });
         if (phase === 'settle') duel.settle();

@@ -25,13 +25,33 @@
 
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
+  // --- Speichern, für alle vier Spiele ---
+  // Klappt das nicht, läuft das Spiel im Arbeitsspeicher weiter, und ein Hinweis erscheint einmal.
+  const unread = new Set(); // Was sich nicht lesen ließ, wird auch nicht überschrieben.
+  let warned = false;
+  function warn() {
+    if (!warned) $('unsaved').showModal();
+    warned = true;
+  }
+  // Gibt null zurück, wenn der Spielstand kein lesbarer Text ist.
+  function load(key) {
+    let text;
+    try { text = localStorage.getItem(key); } catch { unread.add(key); warn(); return {}; }
+    try { return JSON.parse(text || '{}'); } catch { return null; }
+  }
+  function keep(key, data) {
+    if (unread.has(key)) return;
+    try { localStorage.setItem(key, JSON.stringify(data)); } catch { warn(); return; }
+    if (!unread.size && $('unsaved').open) $('unsaved').close();
+  }
+
   // Spielstand
   const KEY = 'siebzehn-und-vier';
   // hearts nimmst du von Gegner zu Gegner mit. rivalHearts 0 heißt: Der Gegner beginnt mit vollen Herzen.
   const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, golden: 0, rivalHearts: 0, lastBet: 10, best: 0, round: null, muted: false, style: STYLES[0].id });
   const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style });
   let save = fresh();
-  try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
+  save = { ...save, ...load(KEY) };
   if (!RIVALS[save.rival]) save.rival = 0;
   let open = save.round ? Duel.revive(save.rival, save.round) : null; // beim Schließen offene Runde
   if (!open) save.round = null;
@@ -41,7 +61,7 @@
   if (!within(save.hearts - save.golden, PLAYER_HEARTS)) Object.assign(save, { hearts: PLAYER_HEARTS, golden: 0 });
   if (!within(save.rivalHearts, RIVALS[save.rival].hearts)) save.rivalHearts = 0;
   if (!Number.isInteger(save.gold) || save.gold < 0) save.gold = START_GOLD;
-  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
+  const store = () => keep(KEY, save);
   sound.muted = save.muted;
   sound.power(!save.muted);
 
@@ -395,7 +415,7 @@
     if (!old) return;
     const card = (faceUp) => (c) => ({ key: c.suit + c.rank, x: 0, y: 0, faceUp, flip: 1 });
     const player = old.hands.map((h) => h.cards.map(card(true)));
-    const dealer = old.dealer.map((c, i) => card(i === 0)(c));
+    const dealer = old.dealer.map((c, i) => card(i === 0 || old.dealer.length > 2)(c)); // Hat er schon gezogen, liegt alles offen.
     paused = {
       duel: old, sprites: { player, dealer }, cards: [...player.flat(), ...dealer], deckCount: Math.max(1, old.deck.length),
       coins: Array.from({ length: coinsFor(old.staked) }, () => ({ x: 0, y: 0 })),
@@ -674,7 +694,7 @@
 
   // Was die anderen Spiele von hier brauchen
   const kit = {
-    scene, tween, wait, say, hush, live, sheet, calm, purse, place, quake, chest: rivalChest,
+    scene, tween, wait, say, hush, live, sheet, calm, purse, place, quake, load, keep, chest: rivalChest,
     style: () => style,
     setBusy: (on) => { busy = on; },
     leave: showTitle,
@@ -787,7 +807,7 @@
   listen('pointerdown', () => document.body.classList.remove('keys'));
   listen('keydown', (e) => {
     document.body.classList.add('keys');
-    if (rules.open || $('ranks').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (rules.open || $('ranks').open || $('unsaved').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const move = { k: 'hit', h: 'stand', d: 'double', t: 'split' }[e.key.toLowerCase()];
     if (move) act(move);
     const chip = $('bets').hidden ? null : document.querySelectorAll('#bets [data-bet]')[Number(e.key) - 1];

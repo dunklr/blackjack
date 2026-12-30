@@ -10,7 +10,7 @@ globalThis.BJ = globalThis.BJ || {};
 
   // game liefert Bühne, Bewegung und Anzeigen aus main.js.
   function pokerTable(game) {
-    const { scene, tween, wait, say, hush, live, sheet, purse, place } = game;
+    const { scene, tween, wait, say, hush, live, sheet, purse, place, load, keep } = game;
     let table = null; // laufender Tisch, null außerhalb
     let cards = []; // Karten auf dem Tisch: { seat: 0 bis 4 oder 'board', i, ... }
     let notes = {}; // letzte Ansage je Gegner
@@ -22,14 +22,15 @@ globalThis.BJ = globalThis.BJ || {};
     let folded = false; // Nach dem Passen läuft der Rest schneller
 
     // --- Kasse ---
-    const fresh = () => ({ stacks: Array(5).fill(POKER_START), button: -1, hands: 0, unit: 1, table: 1, round: null });
+    const fresh = () => ({ stacks: Array(5).fill(POKER_START), button: -1, big: -1, hands: 0, unit: 1, table: 1, round: null });
     let save = { ...fresh(), best: POKER_START };
-    try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
+    save = { ...save, ...load(KEY) };
     const whole = (n, min) => Number.isInteger(n) && n >= min;
     const valid = Array.isArray(save.stacks) && save.stacks.length === 5 && save.stacks.every((n) => whole(n, 0));
     if (!valid || !save.stacks[0] || !save.stacks.slice(1).some(Boolean) || !whole(save.button, -1) || save.button > 4 || !whole(save.hands, 0) || !whole(save.unit, 1) || !whole(save.table, 1)) Object.assign(save, fresh());
+    if (!whole(save.big, 0) || save.big > 4) save.big = -1; // fehlt in älteren Spielständen
     if (!whole(save.best, POKER_START)) save.best = POKER_START;
-    const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
+    const store = () => keep(KEY, save);
 
     // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
     // Dazu gehört auch, was zu sehen ist: die Ansagen der Gegner und die Größe des Münzhaufens.
@@ -347,11 +348,11 @@ globalThis.BJ = globalThis.BJ || {};
       const lastOne = players.filter((p) => p.stack > 0).length === 1;
       const busted = RIVALS.filter((s) => !players[s].stack && players[s].cards.length);
       const at = save.table;
-      Object.assign(save, { stacks: players.map((p) => p.stack), button: table.button, hands: table.hands, round: null });
+      Object.assign(save, { stacks: players.map((p) => p.stack), button: table.button, big: table.big, hands: table.hands, round: null });
       if (you && lastOne) {
         // Am nächsten Tisch bringen die Gegner halb so viel mit wie du.
         const bring = max(POKER_START, round(you / 2));
-        Object.assign(save, { stacks: [you, ...RIVALS.map(() => bring)], button: -1, hands: 0, unit: max(1, round(bring / 100)), table: at + 1 });
+        Object.assign(save, { stacks: [you, ...RIVALS.map(() => bring)], button: -1, big: -1, hands: 0, unit: max(1, round(bring / 100)), table: at + 1 });
       }
       if (!you) Object.assign(save, fresh());
       show();
@@ -370,7 +371,7 @@ globalThis.BJ = globalThis.BJ || {};
         else if (top === 0) line = shown ? `Du gewinnst ${won[0]} ${money}${hand}.` : `Alle passen. Der Topf mit ${won[0]} ${money} gehört dir.`;
         else line = `${upper(name(top))} gewinnt ${won[top]} ${money}${hand}.`;
         if (busted.length) line += ` ${upper(busted.map(name).join(' und '))} ${busted.length > 1 ? 'sind' : 'ist'} pleite.`;
-        if (shown && back.seat === 0 && back.amount) line += ` ${back.amount} ${money} waren nicht gedeckt und kommen zu dir zurück.`;
+        if (back.seat === 0 && back.amount) line += ` Nicht gedeckt und zurück an dich: ${back.amount} ${money}.`;
         return line + (record ? ' Neuer Rekord!' : '');
       });
       $('pMessage').hidden = false;

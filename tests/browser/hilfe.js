@@ -1,0 +1,69 @@
+// Öffnet das Spiel wie per Doppelklick (file://) mit steuerbarer Uhr und steuerbarem Zufall.
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch {
+  console.error('Für die Browsertests fehlt Playwright: npm install --no-save playwright && npx playwright install chromium');
+  process.exit(1);
+}
+const root = process.env.SPIEL ? path.resolve(process.env.SPIEL) : fileURLToPath(new URL('../..', import.meta.url));
+export const URL_GAME = pathToFileURL(path.join(root, 'index.html')).href;
+export const KEYS = { blackjack: 'siebzehn-und-vier', roulette: 'siebzehn-und-vier-roulette', poker: 'siebzehn-und-vier-poker', schock: 'siebzehn-und-vier-schocken' };
+
+let browser;
+export const close = async () => { if (browser) await browser.close(); browser = null; };
+
+// saves: Spielstände je Spiel. broken: 'read' oder 'write', dann scheitert der Speicher.
+export async function start({ saves = {}, size = { width: 1280, height: 800 }, broken = '', scale = 1 } = {}) {
+  browser ??= await chromium.launch();
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: scale });
+  const page = await context.newPage();
+  const errors = [];
+  const outside = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) outside.push(r.url()); });
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00') });
+  await page.addInitScript(({ entries, broken: how }) => {
+    // Zufall: feste Folge, einzelne Werte lassen sich vorgeben
+    let seed = 7;
+    window.__next = [];
+    Math.random = () => { if (window.__next.length) return window.__next.shift(); seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+    if (!localStorage.getItem('__ready')) {
+      for (const [key, value] of entries) localStorage.setItem(key, value);
+      localStorage.setItem('__ready', '1');
+    }
+    window.__storage = how;
+    const { getItem, setItem } = Storage.prototype;
+    window.__peek = (key) => JSON.parse(getItem.call(localStorage, key));
+    window.__writes = 0;
+    Storage.prototype.getItem = function get(key) { if (window.__storage.includes('read')) throw new DOMException('gesperrt', 'SecurityError'); return getItem.call(this, key); };
+    Storage.prototype.setItem = function set(key, value) { if (window.__storage.includes('write')) throw new DOMException('voll', 'QuotaExceededError'); window.__writes++; return setItem.call(this, key, value); };
+  }, { entries: Object.entries(saves).map(([game, value]) => [KEYS[game], typeof value === 'string' ? value : JSON.stringify(value)]), broken });
+  await page.goto(URL_GAME);
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00')); // Ab hier vergeht Zeit nur noch mit run()
+  const g = {
+    page, errors, outside,
+    run: (ms) => page.clock.runFor(ms),
+    // Klick direkt am Element, auch wenn es verdeckt oder gesperrt ist: So wird der Ereignishandler geprüft.
+    press: (id) => page.evaluate((i) => document.getElementById(i).click(), id),
+    // Wie press, aber der Handler wird auch bei disabled aufgerufen.
+    force: (id) => page.evaluate((i) => document.getElementById(i).onclick(new MouseEvent('click')), id),
+    roll: (id, ...values) => page.evaluate(([i, v]) => { window.__next = v; document.getElementById(i).click(); window.__next = []; }, [id, values]),
+    text: (id) => page.evaluate((i) => document.getElementById(i).textContent, id),
+    shown: (id) => page.evaluate((i) => { const b = document.getElementById(i).getBoundingClientRect(); return b.width > 0 && b.height > 0; }, id),
+    off: (id) => page.evaluate((i) => { const e = document.getElementById(i); return e.disabled || !e.getBoundingClientRect().width; }, id),
+    saved: (game) => page.evaluate((k) => window.__peek(k), KEYS[game]),
+    // Läuft in kleinen Schritten, bis die Bedingung gilt.
+    async until(check, max = 60000) {
+      for (let t = 0; t < max; t += 50) { if (await check()) return t; await page.clock.runFor(50); }
+      throw new Error('Zustand nicht erreicht: ' + check);
+    },
+    async reload() { await page.reload(); },
+    done: () => context.close(),
+  };
+  return g;
+}
+export const number = (n) => (n + 0.5) / 37; // Zufallswert für eine Roulettezahl

@@ -9,10 +9,10 @@ globalThis.BJ = globalThis.BJ || {};
 
   // game liefert Bühne, Bewegung und Anzeigen aus main.js.
   function rouletteTable(game) {
-    const { scene, tween, wait, say, hush, live, sheet, calm, purse, chest } = game;
+    const { scene, tween, wait, say, hush, live, sheet, calm, purse, chest, load, keep } = game;
     let round = null; // laufendes Roulette, null außerhalb des Tisches
-    let phase = 'bet'; // bet | spin | result
-    let flight = null;
+    let phase = 'bet'; // bet | spin | payout (Auszahlung läuft, alles gesperrt) | result
+    let flight = null; // der laufende Wurf. Alte Abläufe erkennen daran, dass sie nicht mehr dran sind.
     let chip = 10;
     let shownBest = PURSE;
 
@@ -20,7 +20,7 @@ globalThis.BJ = globalThis.BJ || {};
     // stack: Einsätze auf dem Feld, sie zählen in gold noch mit. spun: Wurf, dessen Ergebnis noch nicht zu sehen war.
     const fresh = () => ({ gold: PURSE, last: [], history: [], stack: [], spun: null });
     let save = { ...fresh(), best: PURSE };
-    try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
+    save = { ...save, ...load(KEY) };
     const { spun } = save;
     if (!spun || !WHEEL.includes(spun.number) || ![spun.staked, spun.back].every((n) => Number.isInteger(n) && n >= 0) || !spun.staked) save.spun = null;
     if (!Number.isInteger(save.gold) || save.gold < (save.spun ? 0 : 1)) Object.assign(save, fresh()); // Pleite: neue Partie
@@ -33,7 +33,7 @@ globalThis.BJ = globalThis.BJ || {};
     function store() {
       // Was noch auf dem Feld liegt, gehört dir.
       if (round) Object.assign(save, { gold: round.gold + round.staked, last: round.last, stack: [...round.stack] });
-      try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ }
+      keep(KEY, save);
     }
 
     // --- Setzfeld ---
@@ -97,8 +97,10 @@ globalThis.BJ = globalThis.BJ || {};
       const known = phase === 'spin' ? save.history.slice(1) : save.history;
       $('rHistory').replaceChildren(...known.slice(0, 5).map((n) => Object.assign(document.createElement('i'), { className: colorOf(n), textContent: n })));
       $('betting').hidden = !betting;
-      $('rAfter').hidden = phase !== 'result';
-      $('rMessage').hidden = phase !== 'result';
+      const landed = phase === 'payout' || phase === 'result';
+      $('rAfter').hidden = !landed || !flight.end; // bei Pleite geht es nur über die Tafel weiter
+      $('rNext').disabled = $('rAgain').disabled = phase !== 'result';
+      $('rMessage').hidden = !landed;
       for (const { b, tall, flat } of corners) b.style.gridArea = scene.L.wide ? flat : tall;
       // Im Hochformat füllt das Setzfeld die Seite, darunter soll nichts hervorschauen.
       scene.covered = betting && !scene.L.wide;
@@ -147,7 +149,7 @@ globalThis.BJ = globalThis.BJ || {};
         if (hop > flight.hop) { flight.hop = hop; sound.click(); }
       } else {
         wheel.ball = { a: wheel.rot + home, r: 0.54 };
-        wheel.win = phase === 'result' && Math.floor(now / 260) % 2 ? WHEEL.indexOf(flight.number) : null;
+        wheel.win = (phase === 'payout' || phase === 'result') && Math.floor(now / 260) % 2 ? WHEEL.indexOf(flight.number) : null;
         if (flight.landed) { flight.landed(); flight.landed = null; }
       }
     }
@@ -162,7 +164,8 @@ globalThis.BJ = globalThis.BJ || {};
       store();
       const { hand } = scene;
       const time = calm ? 0.3 : 4.8;
-      flight = { ...result, t0: Infinity, time, turns: 5, hop: 0, rot: scene.wheel.rot, landed: null };
+      const toss = { ...result, end: round.gold, t0: Infinity, time, turns: 5, hop: 0, rot: scene.wheel.rot, landed: null };
+      flight = toss;
       Object.assign(scene.wheel, { ball: null, win: null });
       phase = 'spin';
       game.setBusy(true);
@@ -171,6 +174,7 @@ globalThis.BJ = globalThis.BJ || {};
       // Die Hand wirft die Kugel am Rand ein.
       hand.pose = 'pinch';
       await tween(hand, { x: scene.L.cx + 52, y: wheelY() + 44 }, 320);
+      if (flight !== toss) return;
       hand.pose = 'flat';
       sound.tap();
       sound.roll(time);
@@ -181,16 +185,18 @@ globalThis.BJ = globalThis.BJ || {};
       await landed;
       sound.tap();
       await wait(350);
-      await outcome(result, record);
+      if (flight === toss) await outcome(result, record);
     }
 
     // Die Kugel liegt: Ergebnis zeigen und abrechnen.
     async function outcome(result, record) {
       const { hand } = scene;
-      phase = 'result';
+      const toss = flight;
+      let paying = null;
+      phase = 'payout';
       save.spun = null;
       shownBest = save.best;
-      if (round.gold) store(); // bei 0 speichert erst broke die neue Partie
+      if (toss.end) store(); // bei 0 speichert erst broke die neue Partie
       live('rMessage', () => {
         const { money } = game.style().text;
         const what = result.number ? `${result.number}, ${COLOR_NAMES[result.color]}.` : 'Null!';
@@ -201,7 +207,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (result.net > 0) {
         sound[result.net >= result.staked * 8 ? 'blackjack' : 'win']();
         say('win', game.style().roulette);
-        haul(Math.min(18, Math.max(3, Math.ceil(result.net / 5))));
+        paying = haul(Math.min(18, Math.max(3, Math.ceil(result.net / 5))));
         hand.pose = 'fist';
         for (let i = 0; i < 2; i++) { await tween(hand, { y: hand.y - 10 }, 110); await tween(hand, { y: hand.y + 10 }, 110); }
         hand.pose = 'rest';
@@ -209,11 +215,15 @@ globalThis.BJ = globalThis.BJ || {};
         sound.lose();
         say('lose', game.style().roulette);
       } else sound.push();
-      if (!round.gold) {
-        $('rAfter').hidden = true;
-        await wait(1900);
-        broke();
-      } else $('rNext').focus({ preventScroll: true });
+      // Ob du pleite bist, entscheidet der Stand nach diesem Wurf. Erst wenn alles ausgezahlt ist, geht es weiter.
+      if (toss.end) await paying;
+      else await wait(1900);
+      if (flight !== toss) return;
+      if (toss.end) {
+        phase = 'result';
+        show();
+        $('rNext').focus({ preventScroll: true });
+      } else broke();
       game.setBusy(false);
     }
 
@@ -249,7 +259,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // Wurde das Spiel geschlossen, während die Kugel lief, liegt sie jetzt im Fach.
     function land({ number, staked, back, record }) {
-      flight = { number, staked, back, t0: 0, time: 0, turns: 0, hop: 0, rot: scene.wheel.rot, landed: null };
+      flight = { number, staked, back, end: round.gold, t0: 0, time: 0, turns: 0, hop: 0, rot: scene.wheel.rot, landed: null };
       game.setBusy(true);
       hush();
       outcome({ number, color: colorOf(number), staked, back, net: back - staked }, !!record);
@@ -279,9 +289,11 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     $('rSpin').onclick = spin;
-    $('rUndo').onclick = () => { round.undo(); sound.tap(); store(); show(); };
-    $('rClear').onclick = () => { round.clear(); sound.tap(); store(); show(); };
-    $('rRepeat').onclick = () => { round.repeat(); sound.coin(); store(); show(); };
+    // Einsätze ändern geht nur, solange gesetzt wird.
+    const change = (step, noise) => () => { if (phase !== 'bet' || !round) return; round[step](); noise(); store(); show(); };
+    $('rUndo').onclick = change('undo', sound.tap);
+    $('rClear').onclick = change('clear', sound.tap);
+    $('rRepeat').onclick = change('repeat', sound.coin);
     $('rNext').onclick = () => { if (phase === 'result') bets(); };
     $('rAgain').onclick = () => { if (phase === 'result' && round.canRepeat) { bets(); round.repeat(); spin(); } };
 

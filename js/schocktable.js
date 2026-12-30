@@ -11,7 +11,7 @@ globalThis.BJ = globalThis.BJ || {};
 
   // game liefert Bühne, Bewegung und Anzeigen aus main.js.
   function schockTable(game) {
-    const { scene, tween, wait, say, hush, live, sheet, purse, place } = game;
+    const { scene, tween, wait, say, hush, live, sheet, purse, place, load, keep: write } = game;
     let table = null; // laufende Partie, null außerhalb
     let paused = null; // Partie mit offener Runde, während du im Menü bist
     let mine = false; // Du bist am Zug
@@ -20,21 +20,26 @@ globalThis.BJ = globalThis.BJ || {};
     let held = []; // welche deiner Würfel liegen bleiben
     let turned = -1; // diese Sechs wird zur Eins
     let shownLids = null; // Die Deckel zählen erst, wenn sie angekommen sind
+    let shownLost = null; // Verlorene Hälften erscheinen erst, wenn der letzte Becher aufgedeckt ist
     let next = null; // Was der Knopf nach der Runde tut
 
     // --- Spielstand ---
     const fresh = () => ({ lids: null, pile: SCHOCK_LIDS, lost: [], begin: null, rounds: 0, round: null });
     let save = { ...fresh(), streak: 0, best: 0 };
-    try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* ohne Speicher spielen */ }
+    const stored = load(KEY);
+    save = { ...save, ...stored };
     const whole = (n, max = Infinity) => Number.isInteger(n) && n >= 0 && n <= max;
     const valid = whole(save.rounds) && whole(save.pile, SCHOCK_LIDS) && (save.begin === null || whole(save.begin, 4))
       && Array.isArray(save.lost) && save.lost.length <= 2 && new Set(save.lost).size === save.lost.length && save.lost.every((s) => whole(s, 4))
       && (save.lost.length < 2 || save.lost.includes(0))
-      && (save.lids === null ? save.pile === SCHOCK_LIDS : Array.isArray(save.lids) && save.lids.length === 5 && save.lids.every((n) => whole(n, SCHOCK_LIDS - 1)) && save.lids.reduce((a, b) => a + b, save.pile) === SCHOCK_LIDS);
+      && (save.lids === null ? save.pile === SCHOCK_LIDS : Array.isArray(save.lids) && save.lids.length === 5 && save.lids.every((n) => whole(n, SCHOCK_LIDS - 1)) && save.lids.reduce((a, b) => a + b, save.pile) === SCHOCK_LIDS)
+      // Im Finale haben nur die zwei Verlierer Deckel. Ist der Stapel leer, haben beide welche.
+      && (save.lost.length < 2 || !save.lids || save.lids.every((n, s) => (save.lost.includes(s) ? n || save.pile : !n)));
+    let damaged = !stored || !valid; // beim Öffnen einmal sagen, dass die Partie neu beginnt
     if (!valid) Object.assign(save, fresh());
     if (!whole(save.streak)) save.streak = 0;
     if (!whole(save.best) || save.best < save.streak) save.best = save.streak;
-    const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* ohne Speicher spielen */ } };
+    const store = () => write(KEY, save);
     const keep = () => { Object.assign(save, { lids: [...table.lids], pile: table.pile, lost: [...table.lost], begin: table.begin, round: null }); store(); };
     // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
     const keepRound = () => { save.round = table.pack(); store(); };
@@ -107,7 +112,7 @@ globalThis.BJ = globalThis.BJ || {};
     const lidsOf = (seat) => (shownLids || table.lids)[seat];
     const shownPile = () => (shownLids ? shownLids.pile : table.pile);
     function marks(seat) {
-      return table.lost.includes(seat) ? [Object.assign(document.createElement('i'), { className: 'mark half', textContent: '1/2', title: 'Hat eine Hälfte verloren' })] : [];
+      return (shownLost || table.lost).includes(seat) ? [Object.assign(document.createElement('i'), { className: 'mark half', textContent: '1/2', title: 'Hat eine Hälfte verloren' })] : [];
     }
     const icon = () => Object.assign(document.createElement('i'), { className: 'lid' });
     function show() {
@@ -141,8 +146,12 @@ globalThis.BJ = globalThis.BJ || {};
       const seen = !places[0].over;
       const covered = !seen && phase !== 'call' && phase !== 'idle' && table.players[0].used > 0 && table.blind(0);
       $('sHand').hidden = !seen && !covered;
-      $('sHand').textContent = covered ? 'Verdeckt' : seen ? rateDice(places[0].dice.map((d) => d.v), table.whole(0)).name : '';
-      place($('sHand'), L.handX, rowY() - (L.u < 1.6 ? 24 : L.wide ? 13 : 16));
+      // Die gedrehte Sechs gilt erst mit dem nächsten Wurf, bis dahin gibt es noch keinen neuen Wurfnamen.
+      $('sHand').textContent = covered ? 'Verdeckt' : seen && turned >= 0 ? '6 wird zur 1 erst mit dem nächsten Wurf' : seen ? rateDice(places[0].dice.map((d) => d.v), table.whole(0)).name : '';
+      // Der längere Hinweis steht im Querformat zweizeilig über der Zeile mit der Wurfzahl.
+      const soon = L.wide && seen && turned >= 0;
+      $('sHand').classList.toggle('soon', soon);
+      place($('sHand'), L.handX, soon ? L.boardY + 31 : rowY() - (L.u < 1.6 ? 24 : L.wide ? 13 : 16));
       showControls();
     }
     function showControls() {
@@ -370,6 +379,7 @@ globalThis.BJ = globalThis.BJ || {};
       shownLids = Object.assign([...table.lids], { pile: table.pile });
       show();
       await wait(dark ? 500 : 300);
+      shownLost = [...table.lost];
       const r = table.settle();
       for (const seat of order) {
         // Verdecktes kommt einer nach dem anderen auf den Tisch
@@ -379,6 +389,8 @@ globalThis.BJ = globalThis.BJ || {};
         show();
         await wait(table.blind(seat) ? 520 : 260);
       }
+      shownLost = null;
+      show();
       save.rounds++;
       const over = conclude(r);
       live('sMessage', () => resultText(r));
@@ -516,7 +528,26 @@ globalThis.BJ = globalThis.BJ || {};
       table = new Schock(save);
       Object.assign(scene, { cards: [], coins: [], deckCount: 0 });
       Object.assign(scene.hand, park(), { pose: 'rest', card: null });
-      if (save.round && table.revive(save.round)) carryOn(); else startRound();
+      const again = save.round && table.revive(save.round);
+      if (damaged || (save.round && !again)) recover();
+      else if (again) carryOn();
+      else startRound();
+    }
+    // Der Spielstand passte nicht zusammen: Es geht mit dem weiter, was noch stimmt. Serie und Rekord bleiben, wie sie sind.
+    function recover() {
+      const all = damaged;
+      damaged = false;
+      save.round = null;
+      $('sMessage').hidden = $('sAfter').hidden = true;
+      seatGuests();
+      setPlaces();
+      show();
+      sheet({
+        title: 'Spielstand beschädigt',
+        text: all ? `Die angefangene Partie ließ sich aus dem Spielstand nicht wiederherstellen und beginnt neu.${save.best ? ` Deine Serie (${save.streak}) und dein Rekord (${save.best}) bleiben.` : ''}`
+          : 'Die angefangene Runde ließ sich nicht wiederherstellen und beginnt neu. Deckel, Serie und Rekord bleiben.',
+        primary: 'Weiter', onPrimary: startRound, secondary: 'Hauptmenü', onSecondary: game.leave,
+      });
     }
     // Baut die Runde wieder auf, die beim Schließen des Spiels offen war, und spielt weiter.
     async function carryOn() {

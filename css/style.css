@@ -262,6 +262,7 @@ body:not(.narrow) #showRanks { position: fixed; right: calc(6 * var(--u)); botto
 .mark.half { background: #d8403c; color: #fff6dc; }
 #sPile { position: absolute; transform: translateX(-50%); white-space: nowrap; line-height: 1; color: #f7d777; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
 #sHand { background: var(--ink); color: #fff6dc; }
+#sHand.soon { width: min-content; min-width: 9em; white-space: normal; transform: translate(-50%, -100%); }
 #sHalf, #sStreak, #sBest { line-height: 1; }
 .die { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
 .die span { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 70%); padding: 1px 5px 2px; font: 400 16px/0.9 Jersey, monospace; background: var(--ink); color: #d8bf98; }

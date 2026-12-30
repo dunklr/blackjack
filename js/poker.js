@@ -103,12 +103,14 @@ globalThis.BJ = globalThis.BJ || {};
 
   class Poker {
     // stacks: Gold je Platz. unit: Maßstab der Blinds, 1 bei Gegnern mit 100 Gold.
-    constructor({ stacks = Array(5).fill(POKER_START), button = -1, hands = 0, unit = 1 } = {}, rng = Math.random) {
+    // big: wer in der Runde davor den großen Blind gezahlt hat, -1 wenn unbekannt.
+    constructor({ stacks = Array(5).fill(POKER_START), button = -1, big = -1, hands = 0, unit = 1 } = {}, rng = Math.random) {
       this.rng = rng;
       this.unit = unit;
       this.hands = hands;
       this.players = stacks.map((stack) => ({ stack, bet: 0, total: 0, cards: [], folded: true, acted: false, actedAt: 0 }));
       this.button = button < 0 ? Math.floor(rng() * stacks.length) : button;
+      this.big = big;
       this.board = [];
       this.phase = 'idle'; // idle | bet | deal | done
       this.turn = -1;
@@ -172,7 +174,10 @@ globalThis.BJ = globalThis.BJ || {};
       if (this.phase !== 'idle' && this.phase !== 'done') throw new Error('Die Runde läuft noch');
       const has = (p) => p.stack > 0;
       if (this.players.filter(has).length < 2) throw new Error('Niemand mehr da');
-      this.button = this.after(this.button, has);
+      // Zu zweit geht der große Blind an den Nächsten nach dem vorigen, der andere gibt. Sonst zahlte ihn jemand
+      // zweimal hintereinander, wenn der Geber ausscheidet.
+      const pair = this.players.filter(has).length === 2 && this.big >= 0;
+      this.button = pair ? this.after(this.after(this.big, has), has) : this.after(this.button, has);
       this.bigBlind = this.blind;
       this.hands++;
       const deck = newDeck(this.rng);

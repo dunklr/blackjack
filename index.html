@@ -163,12 +163,12 @@
     <ul>
       <li>Komm näher an 21 als dein Gegner, aber nicht darüber.</li>
       <li>Bube, Dame und König zählen 10, das Ass 11 oder 1.</li>
-      <li>Wer die Runde verliert, verliert ein Herz. Gleichstand kostet nichts. Für jeden besiegten Gegner bekommst du ein goldenes Herz dazu. Deine übrigen Herzen nimmst du mit, sie füllen sich nicht auf. Verlierst du Herzen, gehen die goldenen zuerst. Ohne Herzen ist das Spiel vorbei.</li>
+      <li>Wer die Runde verliert, verliert ein Herz. Gleichstand kostet nichts. Nach jedem besiegten Gegner außer dem letzten erhältst du ein goldenes Herz dazu. Deine übrigen Herzen nimmst du mit, sie füllen sich nicht auf. Verlierst du Herzen, gehen die goldenen zuerst. Ohne Herzen ist das Spiel vorbei.</li>
       <li><b>Karte:</b> Du ziehst eine weitere.</li>
       <li><b>Halten:</b> Dein Gegner ist dran. Er zieht bis 16 und steht ab 17.</li>
       <li><b><span data-text="doubleName"></span>:</b> Nur mit den ersten zwei Karten. Du bekommst genau eine Karte, und die Hand zählt zwei Herzen. Kostet deinen Einsatz noch einmal.</li>
       <li><b>Teilen:</b> Nur bei zwei gleich hohen Karten. Daraus werden zwei Hände, die einzeln zählen. Gewonnene und verlorene Herzen werden verrechnet. Einmal pro Runde, kostet den Einsatz noch einmal.</li>
-      <li><b>Blackjack:</b> Ass und Zehnerkarte auf Anhieb nehmen deinem Gegner zwei Herzen und zahlen 3 zu 2.</li>
+      <li><b>Blackjack:</b> Ass und Zehnerkarte auf Anhieb nehmen deinem Gegner zwei Herzen und zahlen 3 zu 2. Halbe Beträge werden zu deinen Gunsten aufgerundet: 25 Einsatz bringen 38 Gewinn. 21 nach dem Teilen ist kein Blackjack.</li>
       <li><b><span data-text="money"></span>:</b> Du startest mit 100. Ein Sieg zahlt deinen Einsatz noch einmal obendrauf, besiegte Gegner lassen etwas da. Ist alles weg, ist das Spiel auch vorbei. Dann fängst du ganz von vorn an. Dein Stand am Ende ist dein Ergebnis.</li>
     </ul>
     </div>
@@ -191,7 +191,7 @@
       <li>Gesetzt wird viermal: mit deinen zwei Karten, dann nach drei, vier und fünf offenen Karten.</li>
       <li><b>Checken:</b> weiter ohne Einsatz. <b>Mitgehen:</b> den höchsten Einsatz ausgleichen. <b>Passen:</b> aussteigen, dein Einsatz bleibt im Topf.</li>
       <li><b>Erhöhen:</b> Min, ½ Topf, Topf, − und + stellen die Höhe ein, der Knopf darunter setzt sie. Die Zahl ist dein ganzer Einsatz in dieser Setzrunde.</li>
-      <li><b>Blinds:</b> Zwei Plätze links vom Geber (D) müssen vorab setzen. Alle sechs Runden steigt der Betrag. Marken am Platz: D ist der Geber, SB zahlt den kleinen, BB den großen Blind.</li>
+      <li><b>Blinds:</b> Die zwei Plätze links vom Geber (D) müssen vorab setzen. Zu zweit zahlt der Geber den Small Blind und handelt vor dem Flop zuerst. Ab dem Flop beginnt der andere Spieler. Alle sechs Runden steigt der Betrag. Marken am Platz: D ist der Geber, SB zahlt den kleinen, BB den großen Blind.</li>
       <li><b>All-in:</b> Ein Druck setzt sofort alles. Du kannst von jedem höchstens so viel gewinnen, wie du selbst gesetzt hast. Haben andere mehr, spielen sie um einen Nebentopf. Was niemand halten kann, bekommst du zurück.</li>
       <li><b>Rangfolge:</b> Paar, Zwei Paare, Drilling, Straße (fünf in Folge), Flush (fünf einer Farbe), Full House (Drilling und Paar), Vierling, Straight Flush, Royal Flush.</li>
       <li>Die Gegner kennen nur ihre eigenen und die offenen Karten. Deine sehen sie nicht.</li>
@@ -214,7 +214,7 @@
       <li><b>Zwei Sechsen aus einem Wurf:</b> Eine davon darfst du mit „6 zur 1“ zur Eins drehen, wenn du danach noch einmal würfelst. Eine liegen gelassene und eine nachgewürfelte Sechs zählen nicht.</li>
       <li><b>Dunkel im Ersten:</b> Das darf ansagen, wer beginnt. Jeder hat genau einen Wurf, niemand schaut nach, dann wird nacheinander aufgedeckt. Die Deckel zählen doppelt.</li>
       <li><b>Deckel:</b> Sie kommen zuerst vom Stapel. Ist er leer, gibt der Beste seine eigenen an den Schlechtesten ab. Wer dann keine Deckel hat, ist raus. Wer alle 13 hat, verliert die Hälfte.</li>
-      <li><b>Partie:</b> Es gibt zwei Hälften. Verlieren zwei Verschiedene, spielen sie ein Finale. 1/2 am Platz heißt: hat schon eine Hälfte verloren.</li>
+      <li><b>Partie:</b> Es gibt zwei Hälften. Verlieren zwei Verschiedene, spielen sie ein Finale. Sind das zwei Gegner, kannst du nicht mehr verlieren: Die Partie zählt sofort für dich, ohne dass das Finale ausgespielt wird. 1/2 am Platz heißt: hat schon eine Hälfte verloren.</li>
       <li><b>Serie:</b> Gezählt wird, wie viele Partien hintereinander du nicht verlierst. Die längste ist dein Rekord. Brichst du eine Partie mit „neu“ ab, endet die Serie.</li>
       <li>Die Gegner richten sich nach dem, was offen liegt. Deinen Wurf kennen sie nur, wenn du anwürfelst.</li>
     </ul>
@@ -227,6 +227,12 @@
     <p>Von stark nach schwach.</p>
     <ol id="rankList"></ol>
     <form method="dialog"><button class="btn gold">Schließen</button></form>
+  </dialog>
+
+  <dialog id="unsaved" class="panel" aria-labelledby="unsavedTitle">
+    <h2 id="unsavedTitle">Speichern klappt nicht</h2>
+    <p>Dein Browser lässt das Spiel gerade nicht speichern oder den Spielstand nicht lesen. Du kannst normal weiterspielen, aber dein Fortschritt geht verloren, wenn du die Seite schließt. Oft liegt es am privaten Modus oder an vollem Speicher.</p>
+    <form method="dialog"><button class="btn gold">Verstanden</button></form>
   </dialog>
 
   <div id="oops" role="alert" hidden>

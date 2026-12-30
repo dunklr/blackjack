@@ -74,7 +74,8 @@ globalThis.BJ = globalThis.BJ || {};
     start() {
       if (this.phase !== 'idle' && this.phase !== 'done') throw new Error('Runde läuft');
       const { field } = this;
-      while (!field.includes(this.begin)) this.begin = (this.begin + 1) % SEATS;
+      if (field.length < 2) throw new Error('Zu wenige Mitspieler');
+      for (let i = 1; i < SEATS && !field.includes(this.begin); i++) this.begin = (this.begin + 1) % SEATS;
       const at = field.indexOf(this.begin);
       this.order = [...field.slice(at), ...field.slice(0, at)];
       this.players = this.players.map(() => ({ dice: [], from: [], out: [], held: [], used: 0 }));

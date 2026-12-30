@@ -18,11 +18,11 @@ Repository herunterladen (**Code → Download ZIP**), entpacken und `index.html`
 | D | Doppelschlag (im Casino: Verdoppeln): genau eine Karte, die Hand zählt zwei Herzen |
 | T | Teilen: aus zwei gleich hohen Karten werden zwei Hände |
 
-Du hast fünf Herzen. Wer eine Runde verliert, verliert ein Herz, ein Blackjack von dir nimmt dem Gegner zwei. Der Gegner zieht bis 16 und steht ab 17. Besiegst du einen Gegner, nimmst du deine übrigen Herzen mit zum nächsten und bekommst ein goldenes dazu. Die goldenen gehen zuerst verloren. Ohne Herzen ist das Spiel vorbei, und du fängst beim ersten Gegner neu an. Der Fortschritt bleibt im Browser gespeichert.
+Du hast fünf Herzen. Wer eine Runde verliert, verliert ein Herz, ein Blackjack von dir nimmt dem Gegner zwei. Der Gegner zieht bis 16 und steht ab 17. Besiegst du einen Gegner, nimmst du deine übrigen Herzen mit zum nächsten und bekommst ein goldenes dazu. Nach dem letzten Gegner gibt es keins mehr, die Partie ist dann gewonnen. Die goldenen gehen zuerst verloren. Ohne Herzen ist das Spiel vorbei, und du fängst beim ersten Gegner neu an. Der Fortschritt bleibt im Browser gespeichert.
 
 ### Gold
 
-Du startest mit 100 Gold und setzt vor jeder Runde 10, 25, 50, 100 oder alles (Tasten 1 bis 5). Ein Sieg zahlt 1:1, ein Blackjack 3:2, bei Gleichstand kommt der Einsatz zurück. Doppelschlag und Teilen kosten den Einsatz noch einmal. Besiegte Gegner lassen 50, 75, 100 und 150 Gold da. Ist der Beutel leer, ist das Spiel ebenfalls vorbei. Du beginnst dann wieder mit fünf Herzen und 100 Gold, nur der Rekord bleibt. Im Casino heißt das Gold Chips, gerechnet wird gleich. Der Stand nach dem Sieg über den letzten Gegner ist dein Ergebnis, das beste bleibt als Rekord stehen.
+Du startest mit 100 Gold und setzt vor jeder Runde 10, 25, 50, 100 oder alles (Tasten 1 bis 5). Ein Sieg zahlt 1:1, ein Blackjack 3:2 (halbe Beträge zu deinen Gunsten aufgerundet, 25 Einsatz bringen 38 Gewinn), bei Gleichstand kommt der Einsatz zurück. Doppelschlag und Teilen kosten den Einsatz noch einmal. Besiegte Gegner lassen 50, 75, 100 und 150 Gold da. Ist der Beutel leer, ist das Spiel ebenfalls vorbei. Du beginnst dann wieder mit fünf Herzen und 100 Gold, nur der Rekord bleibt. Im Casino heißt das Gold Chips, gerechnet wird gleich. Der Stand nach dem Sieg über den letzten Gegner ist dein Ergebnis, das beste bleibt als Rekord stehen.
 
 ### Roulette
 
@@ -40,9 +40,9 @@ Bei der Null verlieren alle Felder außer der Null selbst. Der Vorteil der Bank 
 
 ### Poker
 
-Texas Hold'em ohne Limit gegen alle vier Gegner zugleich, wieder mit eigener Kasse und eigenem Rekord. Alle starten mit 100. Die Blinds beginnen bei 1/2 und steigen alle sechs Runden. Sind alle vier pleite, geht es mit deinem Gewinn am nächsten Tisch weiter, dort bringt jeder Gegner halb so viel mit wie du. Bist du pleite, beginnt eine neue Partie. Lädt die Seite mitten in einer Runde neu, wird diese Runde gestrichen.
+Texas Hold'em ohne Limit gegen alle vier Gegner zugleich, wieder mit eigener Kasse und eigenem Rekord. Alle starten mit 100. Die Blinds beginnen bei 1/2 und steigen alle sechs Runden. Sind alle vier pleite, geht es mit deinem Gewinn am nächsten Tisch weiter, dort bringt jeder Gegner halb so viel mit wie du. Bist du pleite, beginnt eine neue Partie.
 
-Bei ungleichen All-ins gibt es Haupttopf und Nebentöpfe, ungedeckter Einsatz kommt zurück. Marken am Platz zeigen Geber (D), Small Blind (SB) und Big Blind (BB).
+Bei ungleichen All-ins gibt es Haupttopf und Nebentöpfe, ungedeckter Einsatz kommt zurück. Marken am Platz zeigen Geber (D), Small Blind (SB) und Big Blind (BB). Zu zweit zahlt der Geber den Small Blind und handelt vor dem Flop zuerst, ab dem Flop beginnt der andere. Beim Wechsel ins Duell zahlt niemand zweimal hintereinander den Big Blind.
 
 **Blätter** (am PC unten rechts, am Handy in der Leiste unten) zeigt alle Pokerblätter nach Stärke und hebt deins hervor.
 
@@ -50,7 +50,7 @@ Die Gegner entscheiden nur nach ihren eigenen und den offenen Karten. Mehr reich
 
 ### Schocken
 
-Das Würfelspiel aus der Kneipe gegen alle vier Gegner: drei Würfel, ein Becher, 13 Deckel, zwei Hälften und bei zwei verschiedenen Verlierern ein Finale. Gezählt wird statt Gold die Serie von Partien, die du nicht verlierst. Die längste ist der Rekord.
+Das Würfelspiel aus der Kneipe gegen alle vier Gegner: drei Würfel, ein Becher, 13 Deckel, zwei Hälften und bei zwei verschiedenen Verlierern ein Finale. Sind das zwei Gegner, zählt die Partie sofort für dich, ohne dass das Finale ausgespielt wird. Gezählt wird statt Gold die Serie von Partien, die du nicht verlierst. Die längste ist der Rekord.
 
 | Wurf | Deckel für den Schlechtesten |
 |---|---|
@@ -64,7 +64,7 @@ Der Erste gibt mit seinen Würfen vor, wie oft die anderen höchstens dürfen. V
 
 ### Menü und neue Partie
 
-Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde wartet dort, bis du das Spiel wieder öffnest. Das gilt auch, wenn du die Seite ganz schließt: Jeder Zug wird sofort gespeichert, danach geht es mit denselben Karten, Würfeln und Einsätzen weiter.
+Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde wartet dort, bis du das Spiel wieder öffnest. Das gilt auch, wenn du die Seite ganz schließt: Jeder Zug wird sofort gespeichert, danach geht es mit denselben Karten, Würfeln und Einsätzen weiter. Kann der Browser nicht speichern, weist das Spiel einmal darauf hin und läuft im Arbeitsspeicher weiter.
 
 Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**. Der Knopf verwirft nur diese Partie und beginnt sofort eine neue. Die anderen Spiele und alle Rekorde bleiben. Beim Schocken endet damit auch die laufende Serie.
 
@@ -99,7 +99,23 @@ Alle Grafiken im Spiel entstehen im Code. Die einzige Bilddatei ist `icon.png`, 
 2. Die Datei in `index.html` nach den anderen Stilen einbinden. Der Knopf auf dem Startbild entsteht von selbst.
 3. Farben der Bedienung bei Bedarf in `css/style.css` unter `[data-style='…']` anpassen.
 
-Regeltests: `npm test` (Node 22 oder neuer, keine Abhängigkeiten).
+## Tests
+
+Zum Spielen brauchst du davon nichts. Für die Tests muss Node 22 oder neuer installiert sein. Befehle im entpackten Ordner:
+
+```
+npm test
+```
+
+prüft die Regeln und Spielstände aller vier Spiele, ohne weitere Installation. Die Fälle aus dem Prüfbericht stehen in `tests/pruefbericht.test.js`.
+
+```
+npm install --no-save playwright
+npx playwright install chromium
+npm run test:browser
+```
+
+prüft die Bedienung in einem echten Chromium mit angehaltener Uhr und festem Zufall (`tests/browser/`), Dauer einige Minuten. Playwright ist nur für diese Tests da, das Spiel selbst hat keine Abhängigkeiten. Mit `SPIEL=/pfad/zum/ordner npm run test:browser` läuft dieselbe Prüfung gegen einen anderen Stand, etwa das alte Original.
 
 ## GitHub Pages
 
