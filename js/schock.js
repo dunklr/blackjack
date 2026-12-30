@@ -277,7 +277,7 @@ globalThis.BJ = globalThis.BJ || {};
   const below = (spread, value, tie = 0.5) => spread.reduce((sum, [v, c]) => sum + (v < value ? c : v === value ? c * tie : 0), 0);
   function spreadOf(limit) {
     if (spreads) return spreads[limit];
-    const run = (max, best) => {
+    const run = (best) => {
       const sum = new Map();
       const go = (dice, used, chance, whole, pair) => {
         const m = best ? best(dice, used, whole, pair) : { move: 'stay' };
@@ -287,13 +287,13 @@ globalThis.BJ = globalThis.BJ || {};
       for (const [d, c] of ROLLS[2]) go(d, 1, c, true, pairOf(d));
       return [...sum];
     };
-    const made = [null, run(1)];
+    const made = [null, run()];
     for (let t = 2; t <= THROWS; t++) {
       let s = made[t - 1];
       for (let i = 0; i < 3; i++) {
         const known = s;
         const memo = new Map();
-        s = run(t, solver(t, (v) => {
+        s = run(solver(t, (v) => {
           if (!memo.has(v)) memo.set(v, -((1 - below(known, v)) ** 3) + 0.15 * below(known, v) ** 3);
           return memo.get(v);
         }));

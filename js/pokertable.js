@@ -1,16 +1,15 @@
 // Pokertisch: Ablauf, Bewegung und Bedienung. Hat eine eigene Kasse und einen eigenen Rekord.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Poker, POKER_START, TEMPERS, POKER_EXAMPLES, bestHand, decide, CARD_W, CARD_H, MAX_COINS, sound, upper, called } = BJ;
+  const { Poker, POKER_START, TEMPERS, POKER_EXAMPLES, bestHand, decide, CARD_W, CARD_H, MAX_COINS, stackSpot, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, called, whole } = BJ;
   const KEY = 'siebzehn-und-vier-poker';
-  const RIVALS = [1, 2, 3, 4];
   // Blätter im Satz: "gewinnt mit …"
   const WITH = { 'Höchste Karte': 'der höchsten Karte', Paar: 'einem Paar', 'Zwei Paare': 'zwei Paaren', Drilling: 'einem Drilling', Straße: 'einer Straße', Flush: 'einem Flush', 'Full House': 'einem Full House', Vierling: 'einem Vierling', 'Straight Flush': 'einem Straight Flush', 'Royal Flush': 'einem Royal Flush' };
   const $ = (id) => document.getElementById(id);
 
   // game liefert Bühne, Bewegung und Anzeigen aus main.js.
   function pokerTable(game) {
-    const { scene, tween, wait, say, hush, live, sheet, purse, place, load, keep } = game;
+    const { scene, tween, wait, hush, live, sheet, purse, place, load, keep } = game;
     let table = null; // laufender Tisch, null außerhalb
     let cards = []; // Karten auf dem Tisch: { seat: 0 bis 4 oder 'board', i, ... }
     let notes = {}; // letzte Ansage je Gegner
@@ -25,7 +24,6 @@ globalThis.BJ = globalThis.BJ || {};
     const fresh = () => ({ stacks: Array(5).fill(POKER_START), button: -1, big: -1, hands: 0, unit: 1, table: 1, round: null });
     let save = { ...fresh(), best: POKER_START };
     save = { ...save, ...load(KEY) };
-    const whole = (n, min) => Number.isInteger(n) && n >= min;
     const valid = Array.isArray(save.stacks) && save.stacks.length === 5 && save.stacks.every((n) => whole(n, 0));
     if (!valid || !save.stacks[0] || !save.stacks.slice(1).some(Boolean) || !whole(save.button, -1) || save.button > 4 || !whole(save.hands, 0) || !whole(save.unit, 1) || !whole(save.table, 1)) Object.assign(save, fresh());
     if (!whole(save.big, 0) || save.big > 4) save.big = -1; // fehlt in älteren Spielständen
@@ -38,7 +36,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Plätze ---
     const { max, min, round } = Math;
-    const seatX = (seat) => round(scene.L.cx + (seat - 2.5) * scene.L.seatStep);
+    const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'seats', plateId: 'seat', noteId: 'note' });
     function spot(seat, i) {
       const { L } = scene;
       if (seat === 'board') return { x: L.cx - round((CARD_W * 5 + 12) / 2) + i * (CARD_W + 3), y: L.boardY };
@@ -47,28 +45,20 @@ globalThis.BJ = globalThis.BJ || {};
     }
     const deck = () => ({ x: scene.L.cx - 15, y: scene.L.boardY });
     const potSpot = (i) => {
-      const [dx, dy] = [[0, 0], [11, 1], [5, 5], [16, 6]][Math.floor(i / 6) % 4];
       const { L } = scene;
-      return { x: (L.wide ? L.cx + 97 : 7) + dx, y: (L.wide ? L.boardY + 30 : L.playerY + 17) + dy - (i % 6) * 2 };
+      return stackSpot(L.wide ? L.cx + 97 : 7, L.wide ? L.boardY + 30 : L.playerY + 17, i);
     };
     const chest = (seat) => (seat === 0 ? purse() : { x: seatX(seat) - 5, y: scene.L.horizon - 12 });
     const park = () => ({ x: scene.L.handX + CARD_W + (scene.L.wide ? 40 : 24), y: scene.L.playerY + 24 });
     const pause = (ms) => wait(folded ? ms * 0.35 : ms);
 
     // --- Anzeige ---
-    for (const seat of RIVALS) {
-      const plate = Object.assign(document.createElement('div'), { className: 'seat', id: `seat${seat}` });
-      plate.append(document.createElement('b'), document.createElement('span'));
-      const note = Object.assign(document.createElement('div'), { className: 'note', id: `note${seat}` });
-      $('seats').append(plate, note);
-    }
-
     const stackOf = (seat) => table.players[seat].stack - (paid || !table.result ? 0 : table.result.won[seat]);
     // Marken am Platz: D gibt, SB und BB zahlen den kleinen und den großen Blind.
     function marks(seat) {
       if (table.phase === 'idle') return [];
       return [['D', table.button, 'Geber'], ['SB', table.small, 'Small Blind'], ['BB', table.big, 'Big Blind']].filter(([, at]) => at === seat)
-        .map(([text, , title]) => Object.assign(document.createElement('i'), { className: `mark ${text.toLowerCase()}`, textContent: text, title }));
+        .map(([text, , title]) => seatMark(text.toLowerCase(), text, title));
     }
     function show() {
       const { L } = scene;
@@ -87,18 +77,9 @@ globalThis.BJ = globalThis.BJ || {};
       else place($('pPot'), 4, min(L.playerY + 27, L.H - L.foot - 12));
       for (const seat of RIVALS) {
         const p = players[seat];
-        const plate = $(`seat${seat}`);
         const gone = !p.stack && !p.cards.length;
-        plate.hidden = gone;
-        plate.firstChild.textContent = game.style().rivals[seat - 1].short;
-        plate.lastChild.replaceChildren(String(stackOf(seat)), ...marks(seat));
-        plate.classList.toggle('active', phase === 'bet' && table.turn === seat);
-        plate.classList.toggle('folded', inHand && p.folded);
-        place(plate, seatX(seat), L.horizon);
-        const note = $(`note${seat}`);
-        note.hidden = gone || !notes[seat];
-        note.textContent = notes[seat] || '';
-        place(note, seatX(seat), min(L.boardY - 15, L.dealerY + CARD_H - 9));
+        showPlate(seat, { hidden: gone, parts: [String(stackOf(seat)), ...marks(seat)], active: phase === 'bet' && table.turn === seat, folded: inHand && p.folded });
+        showNote(seat, notes[seat], min(L.boardY - 15, L.dealerY + CARD_H - 9), gone || !notes[seat]);
       }
       $('pMarks').replaceChildren(...marks(0));
       // Dein Blatt in Worten, sobald du deine Karten kennst
@@ -174,15 +155,6 @@ globalThis.BJ = globalThis.BJ || {};
       scene.coins = [];
     }
     const home = (ms = 240) => { scene.hand.pose = 'rest'; return tween(scene.hand, park(), ms); };
-
-    // Die Sprechblase hängt über dem, der redet.
-    function talk(seat, kind) {
-      const { L } = scene;
-      const edge = L.wide ? 100 : 80;
-      scene.speaker = seat - 1;
-      $('speech').style.setProperty('--at', max(edge, min(L.W - edge, seatX(seat))));
-      say(kind, game.style().rivals[seat - 1].lines);
-    }
 
     // --- Runde ---
     async function startHand() {
@@ -380,7 +352,7 @@ globalThis.BJ = globalThis.BJ || {};
         scene.hand.pose = 'fist';
       } else if (inPlay && net[0] < 0) {
         sound.lose();
-        if (top) talk(top, 'win');
+        if (top) talk(top, 'win', game.style().rivals[top - 1].lines);
       }
       await wait(shown ? 700 : 300);
       await handOver(winners);

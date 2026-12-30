@@ -1,9 +1,8 @@
 // Schocken: Ablauf, Bewegung und Bedienung. Gezählt wird, wie viele Partien in Folge du nicht verlierst.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, sound, upper, called } = BJ;
+  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, called, whole } = BJ;
   const KEY = 'siebzehn-und-vier-schocken';
-  const RIVALS = [1, 2, 3, 4];
   const SEATS = [0, ...RIVALS];
   const $ = (id) => document.getElementById(id);
   const throws = (n) => (n === 1 ? '1 Wurf' : `${n} Würfe`);
@@ -11,7 +10,7 @@ globalThis.BJ = globalThis.BJ || {};
 
   // game liefert Bühne, Bewegung und Anzeigen aus main.js.
   function schockTable(game) {
-    const { scene, tween, wait, say, hush, live, sheet, purse, place, load, keep: write } = game;
+    const { scene, tween, wait, hush, live, sheet, purse, place, load, keep: write } = game;
     let table = null; // laufende Partie, null außerhalb
     let paused = null; // Partie mit offener Runde, während du im Menü bist
     let mine = false; // Du bist am Zug
@@ -28,11 +27,10 @@ globalThis.BJ = globalThis.BJ || {};
     let save = { ...fresh(), streak: 0, best: 0 };
     const stored = load(KEY);
     save = { ...save, ...stored };
-    const whole = (n, max = Infinity) => Number.isInteger(n) && n >= 0 && n <= max;
-    const valid = whole(save.rounds) && whole(save.pile, SCHOCK_LIDS) && (save.begin === null || whole(save.begin, 4))
-      && Array.isArray(save.lost) && save.lost.length <= 2 && new Set(save.lost).size === save.lost.length && save.lost.every((s) => whole(s, 4))
+    const valid = whole(save.rounds) && whole(save.pile, 0, SCHOCK_LIDS) && (save.begin === null || whole(save.begin, 0, 4))
+      && Array.isArray(save.lost) && save.lost.length <= 2 && new Set(save.lost).size === save.lost.length && save.lost.every((s) => whole(s, 0, 4))
       && (save.lost.length < 2 || save.lost.includes(0))
-      && (save.lids === null ? save.pile === SCHOCK_LIDS : Array.isArray(save.lids) && save.lids.length === 5 && save.lids.every((n) => whole(n, SCHOCK_LIDS - 1)) && save.lids.reduce((a, b) => a + b, save.pile) === SCHOCK_LIDS)
+      && (save.lids === null ? save.pile === SCHOCK_LIDS : Array.isArray(save.lids) && save.lids.length === 5 && save.lids.every((n) => whole(n, 0, SCHOCK_LIDS - 1)) && save.lids.reduce((a, b) => a + b, save.pile) === SCHOCK_LIDS)
       // Im Finale haben nur die zwei Verlierer Deckel. Ist der Stapel leer, haben beide welche.
       && (save.lost.length < 2 || !save.lids || save.lids.every((n, s) => (save.lost.includes(s) ? n || save.pile : !n)));
     let damaged = !stored || !valid; // beim Öffnen einmal sagen, dass die Partie neu beginnt
@@ -46,7 +44,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Plätze auf dem Tisch ---
     const { round, min, max } = Math;
-    const seatX = (seat) => round(scene.L.cx + (seat - 2.5) * scene.L.seatStep);
+    const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'sSeats', plateId: 'sSeat', noteId: 'sNote' });
     // Deine Reihe. Im Querformat rückt sie hoch, damit die Knöpfe die Würfel nicht verdecken.
     const rowY = () => { const { L } = scene; return L.wide ? min(L.playerY, L.H - L.foot - 38) : L.playerY; };
     // Der Becher steht über den Würfeln oder, bei dir nach dem Wurf, daneben.
@@ -91,12 +89,6 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     // --- Anzeige ---
-    for (const seat of RIVALS) {
-      const plate = Object.assign(document.createElement('div'), { className: 'seat', id: `sSeat${seat}` });
-      plate.append(document.createElement('b'), document.createElement('span'));
-      const note = Object.assign(document.createElement('div'), { className: 'note', id: `sNote${seat}` });
-      $('sSeats').append(plate, note);
-    }
     for (let i = 0; i < 3; i++) {
       const b = Object.assign(document.createElement('button'), { className: 'die', id: `sDie${i}` });
       b.append(document.createElement('span'));
@@ -112,7 +104,7 @@ globalThis.BJ = globalThis.BJ || {};
     const lidsOf = (seat) => (shownLids || table.lids)[seat];
     const shownPile = () => (shownLids ? shownLids.pile : table.pile);
     function marks(seat) {
-      return (shownLost || table.lost).includes(seat) ? [Object.assign(document.createElement('i'), { className: 'mark half', textContent: '1/2', title: 'Hat eine Hälfte verloren' })] : [];
+      return (shownLost || table.lost).includes(seat) ? [seatMark('half', '1/2', 'Hat eine Hälfte verloren')] : [];
     }
     const icon = () => Object.assign(document.createElement('i'), { className: 'lid' });
     function show() {
@@ -131,17 +123,13 @@ globalThis.BJ = globalThis.BJ || {};
       $('sPile').textContent = dark ? 'Dunkel im Ersten, doppelt' : count && count === table.limit - 1 ? `Der ${table.limit}. Wurf bleibt verdeckt` : count ? `Wurf ${count} von höchstens ${table.limit}` : setLimit ? (table.limit === 1 ? 'Nur 1 Wurf, verdeckt' : `Höchstens ${throws(table.limit)}`) : pile ? `Stapel ${pile}` : 'Stapel leer';
       place($('sPile'), pileX(), L.boardY + 33);
       for (const seat of RIVALS) {
-        const plate = $(`sSeat${seat}`);
-        plate.hidden = !scene.guests.some((g) => g.index === seat - 1);
-        plate.firstChild.textContent = game.style().rivals[seat - 1].short;
-        plate.lastChild.replaceChildren(icon(), String(lidsOf(seat)), ...marks(seat));
-        plate.classList.toggle('active', (phase === 'roll' || phase === 'call') && table.turn === seat);
-        plate.classList.toggle('folded', phase !== 'done' && !field.includes(seat));
-        place(plate, seatX(seat), L.horizon);
-        const note = $(`sNote${seat}`);
-        note.hidden = !notes[seat];
-        note.textContent = notes[seat] || '';
-        place(note, seatX(seat), min(L.boardY - 12, L.dealerY + CARD_H - 9));
+        showPlate(seat, {
+          hidden: !scene.guests.some((g) => g.index === seat - 1),
+          parts: [icon(), String(lidsOf(seat)), ...marks(seat)],
+          active: (phase === 'roll' || phase === 'call') && table.turn === seat,
+          folded: phase !== 'done' && !field.includes(seat),
+        });
+        showNote(seat, notes[seat], min(L.boardY - 12, L.dealerY + CARD_H - 9));
       }
       const seen = !places[0].over;
       const covered = !seen && phase !== 'call' && phase !== 'idle' && table.players[0].used > 0 && table.blind(0);
@@ -193,7 +181,7 @@ globalThis.BJ = globalThis.BJ || {};
     async function shake(seat) {
       const p = places[seat];
       const { cup } = p;
-      const { L, hand: h } = scene;
+      const { hand: h } = scene;
       p.over = true;
       if (!seat) {
         h.pose = 'pinch';
@@ -213,7 +201,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (let i = 0; i < 6; i++) await by(i & 1 ? wide : -wide, -lift + (i & 1 ? 2 : -2), 48);
       await by(0, 0, 60);
       sound.cup();
-      if (!seat && L) h.pose = 'flat';
+      if (!seat) h.pose = 'flat';
     }
     // Deine Würfel: Der Becher geht zur Seite.
     async function peek() {
@@ -245,13 +233,6 @@ globalThis.BJ = globalThis.BJ || {};
       sound.coin();
       await Promise.all(flying.map((l, i) => wait(i * 45).then(() => tween(l, chest(to), 330))));
       scene.lids = still;
-    }
-    function talk(seat, kind) {
-      const { L } = scene;
-      const edge = L.wide ? 100 : 80;
-      scene.speaker = seat - 1;
-      $('speech').style.setProperty('--at', max(edge, min(L.W - edge, seatX(seat))));
-      say(kind, game.style().schock);
     }
 
     // --- Runde ---
@@ -304,7 +285,7 @@ globalThis.BJ = globalThis.BJ || {};
         const dark = callsDark(table.view(seat), temper);
         table.call(dark);
         keepRound();
-        if (dark) { talk(seat, 'dark'); notes[seat] = 'Dunkel!'; show(); await wait(900); }
+        if (dark) { talk(seat, 'dark', game.style().schock); notes[seat] = 'Dunkel!'; show(); await wait(900); }
       }
       while (table.phase === 'roll' && table.turn === seat) {
         const p = table.players[seat];
@@ -396,7 +377,7 @@ globalThis.BJ = globalThis.BJ || {};
       live('sMessage', () => resultText(r));
       $('sMessage').hidden = false;
       places.forEach((p, seat) => p.dice.forEach((d) => { d.dim = order.includes(seat) && seat !== r.best && seat !== r.worst && seat !== r.shit; }));
-      if (r.worst === 0) { sound.lose(); talk(r.best || RIVALS.find((s) => order.includes(s)), 'win'); if (r.all) game.quake(3, 260); }
+      if (r.worst === 0) { sound.lose(); talk(r.best || RIVALS.find((s) => order.includes(s)), 'win', game.style().schock); if (r.all) game.quake(3, 260); }
       else if (r.best === 0) { sound[r.all ? 'blackjack' : 'win'](); scene.hand.pose = 'fist'; }
       await wait(500);
       if (r.all) {

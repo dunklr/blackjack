@@ -1,0 +1,51 @@
+// Die vier Gegner am Tisch, gemeinsam für Poker und Schocken: Namensschild, Ansage, Marken und Sprechblase.
+// Regeln, Ablauf und Plätze der Karten oder Würfel bleiben bei den beiden Tischen.
+globalThis.BJ = globalThis.BJ || {};
+{
+  const RIVALS = [1, 2, 3, 4]; // Platz 0 bist du
+  const $ = (id) => document.getElementById(id);
+
+  // box: Element, in das die Schilder kommen. plateId und noteId: Anfang der ids, dahinter folgt der Platz.
+  function rivalSeats(game, { box, plateId, noteId }) {
+    const { scene, place, say } = game;
+    for (const seat of RIVALS) {
+      const plate = Object.assign(document.createElement('div'), { className: 'seat', id: plateId + seat });
+      plate.append(document.createElement('b'), document.createElement('span'));
+      const note = Object.assign(document.createElement('div'), { className: 'note', id: noteId + seat });
+      $(box).append(plate, note);
+    }
+    const seatX = (seat) => Math.round(scene.L.cx + (seat - 2.5) * scene.L.seatStep);
+    return {
+      seatX,
+      // parts: was unter dem Namen steht
+      showPlate(seat, { hidden, parts, active, folded }) {
+        const plate = $(plateId + seat);
+        plate.hidden = hidden;
+        plate.firstChild.textContent = game.style().rivals[seat - 1].short;
+        plate.lastChild.replaceChildren(...parts);
+        plate.classList.toggle('active', active);
+        plate.classList.toggle('folded', folded);
+        place(plate, seatX(seat), scene.L.horizon);
+      },
+      showNote(seat, text, y, hidden = !text) {
+        const note = $(noteId + seat);
+        note.hidden = hidden;
+        note.textContent = text || '';
+        place(note, seatX(seat), y);
+      },
+      // Die Sprechblase hängt über dem, der redet.
+      talk(seat, kind, lines) {
+        const { L } = scene;
+        const edge = L.wide ? 100 : 80;
+        scene.speaker = seat - 1;
+        $('speech').style.setProperty('--at', Math.max(edge, Math.min(L.W - edge, seatX(seat))));
+        say(kind, lines);
+      },
+    };
+  }
+
+  // Kleine Marke am Platz, etwa D, SB, BB oder 1/2
+  const seatMark = (kind, text, title) => Object.assign(document.createElement('i'), { className: `mark ${kind}`, textContent: text, title });
+
+  Object.assign(BJ, { RIVAL_SEATS: RIVALS, rivalSeats, seatMark });
+}

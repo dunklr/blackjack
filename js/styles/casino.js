@@ -1,7 +1,7 @@
 // Stil "Agenten-Casino": Smoking, Filz und Jetons. Alle Figuren sind frei erfunden.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, textured, head, torso, wear, both, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
+  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, head, torso, wear, both, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
 
   Object.assign(RAMPS, {
     tux: ['#040509', '#0c0e16', '#161925', '#242938', '#383f52', '#596179'],
@@ -347,7 +347,7 @@ globalThis.BJ = globalThis.BJ || {};
     // Schulterstück mit Fransen
     const board = (k) => [
       ...Array.from({ length: 7 }, (_, i) => cap(k * (30 + i * 2.1), -17 + i * 0.7, k * (31 + i * 2.2), -10 + i * 1.1, 1.1, 1, 'brass', { soft: true, bias: (i & 1 ? -1.4 : 0.2) + (k < 0 ? 0.3 : 0) })),
-      blob([[k * 21, -25, k * 36, -19, 3.4, 5]], [], 'brass', { bevel: 4, detail: (u, v) => ({ bias: (k < 0 ? 0.6 : 0.1) + Math.sin(u * 2.1) * 0.5 }) }),
+      blob([[k * 21, -25, k * 36, -19, 3.4, 5]], [], 'brass', { bevel: 4, detail: (u) => ({ bias: (k < 0 ? 0.6 : 0.1) + Math.sin(u * 2.1) * 0.5 }) }),
     ];
     const s = [
       body,

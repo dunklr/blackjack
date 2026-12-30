@@ -60,13 +60,17 @@ globalThis.BJ = globalThis.BJ || {};
     return { x: x0 + index * step, y: who === 'player' ? L.playerY : L.dealerY };
   }
 
-  // Einsatz auf dem Tisch: bis zu vier Stapel mit je sechs Münzen.
+  // Münzen auf dem Tisch: bis zu vier Stapel mit je sechs, ab (x, y).
   const MAX_COINS = 24;
-  function coinSpot(L, i) {
+  function stackSpot(x, y, i) {
     const [dx, dy] = [[0, 0], [11, 1], [5, 5], [16, 6]][Math.floor(i / 6) % 4];
+    return { x: x + dx, y: y + dy - (i % 6) * 2 };
+  }
+  // Dein Einsatz beim Blackjack
+  function coinSpot(L, i) {
     const x = L.wide ? L.cx - 126 : 8;
     const y = L.wide ? L.playerY + 14 : L.playerY - 14;
-    return { x: x + dx, y: y + dy - (i % 6) * 2 };
+    return stackSpot(x, y, i);
   }
 
   function dithered(ramp, value, x, y) {
@@ -114,12 +118,13 @@ globalThis.BJ = globalThis.BJ || {};
       this.lids = [];
       this.deckCount = 52;
       this.hand = { x: 0, y: 0, pose: 'rest', card: null };
-      this.rivalHand = { x: 0, y: 0, visible: false, pose: 'pinch', card: null };
+      this.rivalHand = { x: 0, y: 0, visible: false };
       this.wheel = null; // Roulette: { rot, ball, win }, ersetzt Stapel und Karten
       this.covered = false; // das Setzfeld verdeckt den Tisch
       this.poker = false; // Layout mit drei Reihen, für Poker und Schocken
       this.guests = null; // Poker und Schocken: alle Gegner am Tisch, je { index, x }
       this.speaker = 0; // Wer von ihnen gerade spricht
+      this.drawn = null; // wofür Hintergrund und Tisch zuletzt gezeichnet wurden, siehe setRival
       this.shake = 0;
       this.rivalHit = 0;
       this.talkUntil = 0;
@@ -149,13 +154,17 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     setRival(index) {
-      const { style, kit, L } = this;
+      const { style, L } = this;
       this.rival = index;
+      // Hintergrund und Tisch hängen nur an Stil, Layout und Gegner. Steht alles schon da, bleibt es stehen.
+      const { drawn } = this;
+      if (drawn && drawn.style === style && drawn.L === L && drawn.index === index) return;
       this.backdrop = style.backdrop(L, index);
       this.table = style.table(L, index);
       this.rivalArt(index);
       const lights = style.lights(index);
       this.lights = { ...lights, wallGlow: buildGlow(lights.wallGlow, 58), tableGlow: buildGlow(lights.tableGlow, 44) };
+      this.drawn = { style, L, index };
     }
 
     // Bilder eines Gegners, beim ersten Mal gezeichnet
@@ -163,8 +172,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { style, kit } = this;
       if (!kit.rivals[index]) {
         const { draw, hand } = style.rivals[index];
-        const reach = (pose) => BJ.makeHand(hand, pose, { angle: Math.PI + 0.12, scale: 0.8, arm: 40 });
-        kit.rivals[index] = { bust: BJ.makeRival(draw()), hand: { pinch: reach('pinch'), flat: reach('flat') } };
+        kit.rivals[index] = { bust: BJ.makeRival(draw()), hand: BJ.makeHand(hand, 'pinch', { angle: Math.PI + 0.12, scale: 0.8, arm: 40 }) };
       }
       return kit.rivals[index];
     }
@@ -231,8 +239,7 @@ globalThis.BJ = globalThis.BJ || {};
         for (let i = 0; i < layers; i++) g.drawImage(this.kit.art.back, L.deckX, L.deckY - i);
       }
 
-      const held = [this.hand.card, this.rivalHand.card];
-      for (const c of this.cards) if (!held.includes(c)) this.drawCard(c);
+      for (const c of this.cards) if (c !== this.hand.card) this.drawCard(c);
 
       const { coins } = this.kit;
       this.coins.forEach((c, i) => g.drawImage(coins[Math.floor(i / 6) % coins.length], Math.round(c.x), Math.round(c.y)));
@@ -241,8 +248,7 @@ globalThis.BJ = globalThis.BJ || {};
 
       const rh = this.rivalHand;
       if (rh.visible) {
-        if (rh.card) this.drawCard(rh.card);
-        const s = this.kit.rivals[this.rival].hand[rh.pose];
+        const s = this.kit.rivals[this.rival].hand;
         g.save();
         g.beginPath();
         g.rect(-8, L.horizon + 1, L.W + 16, L.H);
@@ -307,5 +313,5 @@ globalThis.BJ = globalThis.BJ || {};
     }
   }
 
-  Object.assign(BJ, { Scene, slot, coinSpot, MAX_COINS, dithered, wallXs, wallY, lampX, lampY });
+  Object.assign(BJ, { Scene, slot, stackSpot, coinSpot, MAX_COINS, dithered, wallXs, wallY, lampX, lampY });
 }

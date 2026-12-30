@@ -1,6 +1,6 @@
 // Ablauf: verbindet Regeln, Bühne, Klang und Bedienung.
 {
-  const { Duel, RIVALS, STYLES, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, called, CARD_W, CARD_H } = BJ;
+  const { Duel, RIVALS, STYLES, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, called, whole, CARD_W, CARD_H } = BJ;
   // Läuft das Skript ein zweites Mal, beendet es zuerst seinen Vorgänger.
   if (BJ.stop) BJ.stop();
   const life = new AbortController();
@@ -56,11 +56,10 @@
   let open = save.round ? Duel.revive(save.rival, save.round) : null; // beim Schließen offene Runde
   if (!open) save.round = null;
   if (!open && (save.gold === 0 || save.hearts === 0)) save = newRun(); // Das Spiel war schon vorbei
-  const within = (n, max) => Number.isInteger(n) && n > 0 && n <= max;
-  if (!within(save.golden, save.rival)) save.golden = 0; // höchstens eins je besiegtem Gegner
-  if (!within(save.hearts - save.golden, PLAYER_HEARTS)) Object.assign(save, { hearts: PLAYER_HEARTS, golden: 0 });
-  if (!within(save.rivalHearts, RIVALS[save.rival].hearts)) save.rivalHearts = 0;
-  if (!Number.isInteger(save.gold) || save.gold < 0) save.gold = START_GOLD;
+  if (!whole(save.golden, 1, save.rival)) save.golden = 0; // höchstens eins je besiegtem Gegner
+  if (!whole(save.hearts - save.golden, 1, PLAYER_HEARTS)) Object.assign(save, { hearts: PLAYER_HEARTS, golden: 0 });
+  if (!whole(save.rivalHearts, 1, RIVALS[save.rival].hearts)) save.rivalHearts = 0;
+  if (!whole(save.gold)) save.gold = START_GOLD;
   const store = () => keep(KEY, save);
   sound.muted = save.muted;
   sound.power(!save.muted);
@@ -73,7 +72,6 @@
     texts[id] = text;
     $(id).textContent = typeof text === 'function' ? text() : text;
   };
-  const rivalNow = () => style.rivals[save.rival];
   // Während eines Duells zählt der Gegner am Tisch: save.rival springt beim Sieg schon weiter.
   const foe = () => style.rivals[scene.rival];
 
@@ -100,10 +98,9 @@
       for (const k in tw.to) tw.obj[k] = tw.from[k] + (tw.to[k] - tw.from[k]) * ease(t);
       if (t === 1) { tweens.delete(tw); tw.done(); }
     }
-    // Gehaltene Karten folgen der Hand
-    const { hand, rivalHand } = scene;
+    // Eine gehaltene Karte folgt der Hand
+    const { hand } = scene;
     if (hand.card) { hand.card.x = hand.x - CARD_W + 6; hand.card.y = hand.y - CARD_H + 16; }
-    if (rivalHand.card) { rivalHand.card.x = rivalHand.x - CARD_W / 2; rivalHand.card.y = rivalHand.y - 10; }
   }
   // Größe geändert, während sich etwas bewegte: Diese Bewegungen enden noch an den alten Plätzen.
   // Danach und noch einmal am Ende des Zuges rückt arrange alles zurecht.
@@ -186,7 +183,7 @@
     sound.card();
     regroup('dealer', count);
     const t = slot(L, 'dealer', count - 1, count);
-    Object.assign(rh, { x: t.x + CARD_W / 2 + 8, y: L.horizon - 34, visible: true, pose: 'pinch' });
+    Object.assign(rh, { x: t.x + CARD_W / 2 + 8, y: L.horizon - 34, visible: true });
     await Promise.all([tween(c, t, 230), tween(rh, { x: t.x + CARD_W / 2, y: t.y + 12 }, 230)]);
     sound.tap();
     if (faceUp) await flip(c);
@@ -308,7 +305,6 @@
 
   function place(el, x, y) { el.style.left = `${x * scene.L.u}px`; el.style.top = `${y * scene.L.u}px`; }
   function showTotals() {
-    const L = scene.L;
     const playing = duel && duel.phase === 'player';
     const rows = [['player', 'playerTotal', 0], ['player', 'splitTotal', 1], ['dealer', 'rivalTotal', 0]];
     for (const [who, id, h] of rows) {
@@ -821,7 +817,6 @@
     root.setProperty('--u', `${scene.L.u}px`);
     const L = scene.L;
     root.setProperty('--horizon', L.horizon);
-    root.setProperty('--player-y', L.playerY);
     document.body.classList.toggle('narrow', !L.wide);
     document.body.classList.toggle('low', L.wide ? L.horizon < 130 : L.horizon - 97 < $('clearTop').offsetHeight / L.u + 46); // zu wenig Platz über dem Kopf
     if (old && document.body.dataset.view === 'title') titleCards();

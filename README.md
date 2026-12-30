@@ -78,6 +78,7 @@ Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**
 | `js/table.js` | Roulette: Setzfeld, Wurf, Kasse und Rekord |
 | `js/poker.js` | Poker: Blattwert, Setzrunden, Nebentöpfe und Gegner, ohne Grafik |
 | `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
+| `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner, für Poker und Schocken |
 | `js/schock.js` | Schocken: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
 | `js/schocktable.js` | Schocken: Ablauf, Bedienung, Serie und Rekord |
 | `js/dice.js` | Zeichnet Würfel, Becher und Deckel |

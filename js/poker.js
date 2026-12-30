@@ -154,8 +154,6 @@ globalThis.BJ = globalThis.BJ || {};
 
     get pot() { return this.players.reduce((sum, p) => sum + p.total, 0); }
 
-    get alive() { return this.players.filter((p) => p.stack + (this.phase === 'done' || this.phase === 'idle' ? 0 : p.total) > 0).length; }
-
     // Nächster Platz nach from, auf den ok zutrifft, sonst -1
     after(from, ok) {
       const n = this.players.length;

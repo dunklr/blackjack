@@ -43,7 +43,7 @@ globalThis.BJ = globalThis.BJ || {};
     if (theme.prop === 'barrels') {
       const barrel = (bx, by, s) => {
         raster(p, [
-          ell(0, 0, 15 * s, 17 * s, 'leather', { clip: (u, v) => Math.abs(v) < 14 * s }),
+          ell(0, 0, 15 * s, 17 * s, 'leather', { clip: (_u, v) => Math.abs(v) < 14 * s }),
           ...[-9, 0, 9].map((v) => plate(0, v * s - 1.4, v * s + 1.4, 30 * s * Math.sqrt(1 - (v / 17) ** 2), 30 * s * Math.sqrt(1 - (v / 17) ** 2), 'black', { bias: 0.8 })),
         ], { ox: bx, oy: by });
       };
@@ -283,7 +283,7 @@ globalThis.BJ = globalThis.BJ || {};
     // Schulterplatten aus drei überlappenden Schienen
     const pauldron = (k) => [2, 1, 0].map((i) => blob([[k * (22 + i * 5), -25 + i * 7, k * (34 + i * 1.6), -21 + i * 8, 9 - i * 0.6, 11 - i * 0.9]], [], 'black', {
       bevel: 9,
-      detail: (u, v, d) => (d > 1 && d < 2.6 ? { ramp: i ? 'black' : 'brass', bias: i ? 1.2 : 0.2 } : { bias: 0.6 - i * 0.2 }),
+      detail: (_u, _v, d) => (d > 1 && d < 2.6 ? { ramp: i ? 'black' : 'brass', bias: i ? 1.2 : 0.2 } : { bias: 0.6 - i * 0.2 }),
     }));
     const s = [
       // Helmbusch aus drei geschwungenen Federn

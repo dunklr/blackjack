@@ -1,7 +1,7 @@
 // Roulettetisch: Setzfeld, Wurf und Abrechnung. Hat eine eigene Kasse und einen eigenen Rekord.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Roulette, ROULETTE_FIELDS: FIELDS, WHEEL, PURSE, colorOf, slotAngle, WHEEL_R, sound } = BJ;
+  const { Roulette, ROULETTE_FIELDS: FIELDS, WHEEL, PURSE, colorOf, slotAngle, WHEEL_R, sound, whole } = BJ;
   const KEY = 'siebzehn-und-vier-roulette';
   const CHIPS = [1, 5, 10, 25, 100];
   const COLOR_NAMES = { red: 'Rot', black: 'Schwarz', green: 'Null' };
@@ -22,13 +22,13 @@ globalThis.BJ = globalThis.BJ || {};
     let save = { ...fresh(), best: PURSE };
     save = { ...save, ...load(KEY) };
     const { spun } = save;
-    if (!spun || !WHEEL.includes(spun.number) || ![spun.staked, spun.back].every((n) => Number.isInteger(n) && n >= 0) || !spun.staked) save.spun = null;
-    if (!Number.isInteger(save.gold) || save.gold < (save.spun ? 0 : 1)) Object.assign(save, fresh()); // Pleite: neue Partie
-    if (!Number.isInteger(save.best) || save.best < PURSE) save.best = PURSE;
+    if (!spun || !WHEEL.includes(spun.number) || ![spun.staked, spun.back].every((n) => whole(n)) || !spun.staked) save.spun = null;
+    if (!whole(save.gold, save.spun ? 0 : 1)) Object.assign(save, fresh()); // Pleite: neue Partie
+    if (!whole(save.best, PURSE)) save.best = PURSE;
     if (!Array.isArray(save.last)) save.last = [];
     if (!Array.isArray(save.history)) save.history = [];
     if (!Array.isArray(save.stack)) save.stack = [];
-    for (const key of ['last', 'stack']) save[key] = save[key].filter((b) => Array.isArray(b) && FIELDS[b[0]] && Number.isInteger(b[1]) && b[1] > 0);
+    for (const key of ['last', 'stack']) save[key] = save[key].filter((b) => Array.isArray(b) && FIELDS[b[0]] && whole(b[1], 1));
     save.history = save.history.filter((n) => WHEEL.includes(n));
     function store() {
       // Was noch auf dem Feld liegt, gehört dir.
