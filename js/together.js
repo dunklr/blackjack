@@ -39,7 +39,7 @@ globalThis.BJ = globalThis.BJ || {};
       room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update });
       const mine = room;
       // Ein Gast soll nicht ewig vor „Suche“ sitzen.
-      const watch = setInterval(() => { if (mine !== room || mine.over) clearInterval(watch); else show(); }, 1000);
+      const watch = setInterval(() => { if (mine !== room || mine.over) clearInterval(watch); else if (box.open) show(); else showLink(); }, 1000);
       awake();
       show();
     }
@@ -50,6 +50,7 @@ globalThis.BJ = globalThis.BJ || {};
         const was = playing;
         room = null;
         playing = swapping = false;
+        dim();
         show();
         if (why === 'selbst' || why === 'pause') return;
         if (was) { box.close(); closed(WHY[why]); } else note(WHY[why]);
@@ -169,11 +170,16 @@ globalThis.BJ = globalThis.BJ || {};
     async function awake() {
       if (!room || document.hidden) return;
       try { lock = await navigator.wakeLock.request('screen'); } catch { lock = null; }
+      if (!room) dim();
+    }
+    // Ohne Tisch darf es wieder dunkel werden, egal wer ihn geschlossen hat.
+    function dim() {
+      if (lock) lock.release().catch(() => {});
+      lock = null;
     }
     function leave() {
       if (room) room.leave();
-      if (lock) lock.release().catch(() => {});
-      lock = null;
+      dim();
     }
 
     $('fGames').append(...Object.entries(games).map(([id, { label }]) => {

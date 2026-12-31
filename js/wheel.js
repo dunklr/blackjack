@@ -73,13 +73,17 @@ globalThis.BJ = globalThis.BJ || {};
       return pick(wood, 2.9 + lit * 1.5 * (r < 0.34 ? 1 : 0.6) + grain);
     }
 
+    let shown = ''; // Der Kessel wird nur neu gerechnet, wenn er sich gedreht hat.
     // ball: null oder { a: Winkel, r: Abstand 0 bis 1 }, win: Nummer des leuchtenden Fachs
     return function draw(target, cx, cy, { rot, ball, win }) {
-      for (const c of cells) {
-        const [cr, cg, cb] = color(c, rot, win);
-        img.data[c.i] = cr; img.data[c.i + 1] = cg; img.data[c.i + 2] = cb; img.data[c.i + 3] = 255;
+      if (shown !== `${rot} ${win}`) {
+        shown = `${rot} ${win}`;
+        for (const c of cells) {
+          const [cr, cg, cb] = color(c, rot, win);
+          img.data[c.i] = cr; img.data[c.i + 1] = cg; img.data[c.i + 2] = cb; img.data[c.i + 3] = 255;
+        }
+        g.putImageData(img, 0, 0);
       }
-      g.putImageData(img, 0, 0);
       target.fillStyle = 'rgba(8,4,10,.45)';
       target.beginPath();
       target.arc(cx + 3, cy + 5, R, 0, Math.PI * 2);

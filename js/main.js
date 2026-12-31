@@ -86,14 +86,18 @@
   // --- Bewegung ---
   const tweens = new Set();
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
-  function tween(obj, to, ms) {
+  // still: Es vergeht nur Zeit, zu sehen ist nichts. Dann braucht es auch keine Bilder.
+  function tween(obj, to, ms, still = false) {
+    wake();
     return new Promise((done) => {
       const from = Object.fromEntries(Object.keys(to).map((k) => [k, obj[k]]));
-      tweens.add({ obj, from, to, t0: performance.now(), ms: calm ? 1 : ms, done });
+      tweens.add({ obj, from, to, t0: performance.now(), ms: calm ? 1 : ms, done, still });
     });
   }
-  const wait = (ms) => tween({ x: 0 }, { x: 1 }, ms);
+  const wait = (ms) => tween({ x: 0 }, { x: 1 }, ms, true);
+  // Meldet, ob dabei etwas zu Ende ging: Dann geht der Ablauf weiter und ändert vielleicht das Bild.
   function step(now) {
+    const before = tweens.size;
     for (const tw of tweens) {
       const t = leaving ? 1 : Math.max(0, Math.min(1, (now - tw.t0) / tw.ms));
       for (const k in tw.to) tw.obj[k] = tw.from[k] + (tw.to[k] - tw.from[k]) * ease(t);
@@ -102,30 +106,60 @@
     // Eine gehaltene Karte folgt der Hand
     const { hand } = scene;
     if (hand.card) { hand.card.x = hand.x - CARD_W + 6; hand.card.y = hand.y - CARD_H + 16; }
+    return tweens.size < before;
   }
   // Größe geändert, während sich etwas bewegte: Diese Bewegungen enden noch an den alten Plätzen.
   // Danach und noch einmal am Ende des Zuges rückt arrange alles zurecht.
   let moved = null; // die alten Bewegungen
   let lastDraw = 0;
   let drumAt = 6000;
+  // --- Bilder nur, wenn sich etwas ändert: Das schont den Akku ---
+  // Flammen, Atmen und Trommeln wechseln im Takt BEAT. Dazwischen schläft das Spiel, bis sich etwas bewegt.
+  const { BEAT } = BJ;
+  const FRAME = 17; // so viel früher aufwachen, damit das Bild rechtzeitig kommt
+  let queued = false;
+  let sleeping = 0;
+  let dirty = true; // Die Bühne kann sich geändert haben.
+  let drawnBeat = -1;
+  function queue() {
+    if (queued) return;
+    queued = true;
+    clearTimeout(sleeping);
+    requestAnimationFrame(frame);
+  }
+  function wake() { dirty = true; queue(); }
+  // pause: So lange genügt dem Kessel das letzte Bild.
+  function plan(now, pause) {
+    const moving = pause === 0 || [...tweens].some((tw) => !tw.still);
+    if (moving || dirty || leaving || moved) { queue(); return; }
+    const next = Math.min((Math.floor(now / BEAT) + 1) * BEAT + FRAME, lastDraw + pause, ...[...tweens].map((tw) => tw.t0 + tw.ms));
+    if (next - now <= FRAME) queue();
+    else if (!queued) { clearTimeout(sleeping); sleeping = setTimeout(queue, next - now - FRAME); }
+  }
   function frame(now) {
+    queued = false;
     if (life.signal.aborted) return;
     if (swappedOut()) { restart(); return; }
     if (moved && (moved.length || !busy) && !moved.some((tw) => tweens.has(tw))) { moved = busy ? [] : null; arrange(); }
-    step(now);
-    roulette.tick(now);
+    const moving = [...tweens].some((tw) => !tw.still);
+    const ended = step(now);
+    const pause = roulette.tick(now);
     if (leaving && !busy) leave();
-    if (now - lastDraw > 15) {
+    const beat = Math.floor(now / BEAT);
+    if (now - lastDraw > 15 && (moving || dirty || beat !== drawnBeat || now - lastDraw > pause - 4)) {
       // Beim Warten trommelt die Ritterhand gelegentlich mit dem Zeigefinger.
       const { hand } = scene;
       if (!busy && !calm && (hand.pose === 'rest' || hand.pose === 'drum')) {
-        if (now > drumAt + 900) { drumAt = now + 4000 + Math.random() * 5000; hand.pose = 'rest'; }
-        else hand.pose = now > drumAt && Math.floor((now - drumAt) / 110) % 2 === 0 ? 'drum' : 'rest';
+        if (now > drumAt + 900) { drumAt = Math.ceil((now + 4000 + Math.random() * 5000) / BEAT) * BEAT; hand.pose = 'rest'; }
+        else hand.pose = now > drumAt && Math.floor((now - drumAt) / BEAT) % 2 === 0 ? 'drum' : 'rest';
       }
       scene.render(now);
       lastDraw = now;
+      drawnBeat = beat;
+      dirty = false;
     }
-    requestAnimationFrame(frame);
+    if (ended) dirty = true;
+    plan(now, pause);
   }
 
   const grip = (s) => ({ x: s.x + CARD_W - 6, y: s.y + CARD_H - 16 });
@@ -718,7 +752,7 @@
       jack: { label: 'Blackjack', open: (link) => startJack(link) },
       roulette: { label: 'Roulette', open: (link) => startRoulette(link) },
     },
-    changed: () => { for (const t of [arsch, schock, poker, jack, roulette]) t.refresh(); },
+    changed: () => { for (const t of [arsch, schock, poker, jack, roulette]) t.refresh(); wake(); },
     // Der Spielleiter wechselt das Spiel: erst zurück ins Menü, von dort gleich weiter.
     swap(open) {
       $('sheet').hidden = true;
@@ -738,6 +772,7 @@
   function quit() {
     if (document.body.dataset.view === 'title') { leave(); return; }
     leaving = true;
+    wake();
     sound.muted = true;
     roulette.hurry();
     if (!busy) leave();
@@ -871,6 +906,7 @@
   showMute();
   // Fokusrahmen nur zeigen, wenn jemand mit der Tastatur spielt.
   listen('pointerdown', () => document.body.classList.remove('keys'));
+  listen('click', wake); // Fast jeder Tipp ändert die Bühne.
   listen('keydown', (e) => {
     document.body.classList.add('keys');
     if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -892,6 +928,7 @@
     if (old && document.body.dataset.view === 'title') titleCards();
     arrange();
     moved = [...tweens];
+    wake();
   }
   // Legt alles an die Plätze des jetzigen Layouts.
   function arrange() {
@@ -950,7 +987,7 @@
   applyStyle(style);
   showTitle();
   together.invited();
-  requestAnimationFrame(frame);
+  wake();
   sound.greet();
   BJ.started = true; // Ab hier meldet index.html keine Startfehler mehr
 }

@@ -149,8 +149,9 @@ globalThis.BJ = globalThis.BJ || {};
     const rotAt = (t) => flight.rot + 0.3 * t + 1.7 * 1.8 * (1 - Math.exp(-t / 1.8));
 
     // Der Ausgang steht vor dem Wurf fest, die Kugel läuft in ihr Fach.
+    // Meldet, wie viele ms das Bild danach stehen bleiben darf. 0: Die Kugel läuft.
     function tick(now) {
-      if (!flight || !scene.wheel || phase === 'bet' || now < flight.t0) return;
+      if (!flight || !scene.wheel || phase === 'bet' || now < flight.t0) return Infinity;
       const t = (now - flight.t0) / 1000;
       const { wheel } = scene;
       wheel.rot = rotAt(t);
@@ -169,6 +170,7 @@ globalThis.BJ = globalThis.BJ || {};
         wheel.win = (phase === 'payout' || phase === 'result') && Math.floor(now / 260) % 2 ? WHEEL.indexOf(flight.number) : null;
         if (flight.landed) { flight.landed(); flight.landed = null; }
       }
+      return x < 1 ? 0 : 33; // Danach dreht der Kessel so langsam aus, dass halb so viele Bilder reichen.
     }
 
     async function spin() {

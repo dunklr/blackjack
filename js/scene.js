@@ -3,6 +3,8 @@ globalThis.BJ = globalThis.BJ || {};
 {
   const { CARD_W, CARD_H } = BJ;
 
+  const BEAT = 110; // ms je Bild von Flammen, Mündern und Zittern
+
   // clear: Streifen am oberen Rand in CSS-Pixeln, der frei bleiben muss (Statusleiste, siehe --clear-top)
   function layout(vw, vh, dpr, clear, poker) {
     const dw = vw * dpr;
@@ -191,7 +193,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     render(now) {
       const { ctx: g, L } = this;
-      const f = Math.floor(now / 110);
+      const f = Math.floor(now / BEAT);
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.imageSmoothingEnabled = false;
       if (this.shake > 0) g.translate(f & 1 ? this.shake : -this.shake, (f >> 1) & 1 ? this.shake : 0);
@@ -313,5 +315,5 @@ globalThis.BJ = globalThis.BJ || {};
     }
   }
 
-  Object.assign(BJ, { Scene, slot, stackSpot, coinSpot, MAX_COINS, dithered, wallXs, wallY, lampX, lampY });
+  Object.assign(BJ, { BEAT, Scene, slot, stackSpot, coinSpot, MAX_COINS, dithered, wallXs, wallY, lampX, lampY });
 }
