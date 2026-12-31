@@ -1,4 +1,4 @@
-// Hintergrundmusik: zwei eigene Stücke, als Noten notiert und im Browser zu einer Schleife ausgerechnet.
+// Hintergrundmusik: drei eigene Stücke, als Noten notiert und im Browser zu einer Schleife ausgerechnet.
 globalThis.BJ = globalThis.BJ || {};
 // Alles steckt in einer Funktion, damit sound.js sie als Text in einen Worker geben kann. Das Spiel ruckelt dann nicht.
 BJ.studio = function studio() {
@@ -265,5 +265,102 @@ BJ.studio = function studio() {
     return tape.finish(0.1);
   }
 
-  return { RATE, mittelalter: tavern, casino: lounge };
+  // Ziehharmonika: zwei leicht verstimmte Zungen, der Balg drückt und lässt nach
+  function squeeze(tape, f, at, seconds, vol, pan) {
+    const len = seconds + 0.05;
+    const reeds = [0.9975, 1.0035].map((k) => 2 * PI * f * k / RATE);
+    tape.add(at, len, vol, pan, (i) => {
+      const t = i / RATE;
+      const env = min(1, t / 0.035) * min(1, max(0, len - t) / 0.06) * (0.82 + 0.18 * sin(PI * min(1, t / len)));
+      let v = 0;
+      for (const w of reeds) v += sin(w * i) + 0.5 * sin(2 * w * i) + 0.36 * sin(3 * w * i) + 0.16 * sin(4 * w * i) + 0.1 * sin(5 * w * i);
+      return v * 0.5 * env;
+    });
+  }
+  // Geige: obertonreich, der Bogen setzt weich an, Vibrato kommt spät
+  function fiddle(tape, rnd, f, at, seconds, vol, pan) {
+    const len = seconds + 0.06;
+    let phase = 0;
+    let bow = 0;
+    tape.add(at, len, vol, pan, (i) => {
+      const t = i / RATE;
+      phase += 2 * PI * f * (1 + 0.006 * sin(2 * PI * 5.6 * t) * min(1, max(0, t - 0.18) * 5)) / RATE;
+      bow += (rnd() * 2 - 1 - bow) * 0.4;
+      const env = min(1, t / 0.06) * min(1, max(0, len - t) / 0.08);
+      return (sin(phase) + 0.62 * sin(2 * phase) + 0.42 * sin(3 * phase) + 0.2 * sin(4 * phase) + 0.16 * sin(5 * phase) + bow * 0.06) * env;
+    });
+  }
+  // Holz ächzt: kurze Rucke, die erst schneller und dann langsamer werden
+  function creak(tape, rnd, at, seconds, vol, pan) {
+    let phase = 0;
+    let ring = 0;
+    let speed = 0;
+    const tune = 0.075 + rnd() * 0.05;
+    tape.add(at, seconds, vol, pan, (i) => {
+      const t = i / RATE / seconds;
+      phase += (26 + 46 * sin(PI * t)) / RATE;
+      let push = 0;
+      if (phase >= 1) { phase -= 1; push = 0.7 + rnd() * 0.6; }
+      speed += push * 0.2 - ring * tune * tune - speed * 0.02;
+      ring += speed;
+      return ring * sin(PI * t);
+    });
+  }
+
+  // --- Piratenschiff: Seemannslied im Viervierteltakt, e-Moll und G-Dur. Ziehharmonika, Geige, Bass, Stampfen, Wellen ---
+  function shanty() {
+    const rnd = dice(23);
+    const E = 0.252;
+    const A = 'E4:2 G4:1 A4:1 B4:3 A4:1 | A4:1 G4:1 F#4:2 D4:4 | E4:2 G4:1 A4:1 B4:2 E5:2 | D5:1 B4:1 A4:2 B4:4 | C5:3 B4:1 A4:2 G4:2 | B4:2 D5:2 B4:1 A4:1 G4:2 | F#4:2 A4:2 G4:1 F#4:1 D4:2 | E4:6 r:2';
+    const B = 'D5:3 D5:1 E5:2 D5:2 | B4:1 A4:1 F#4:2 A4:4 | C5:2 E5:2 D5:1 C5:1 G4:2 | B4:3 A4:1 G4:4 | E5:3 D5:1 B4:2 G4:2 | A4:1 B4:1 C5:2 E5:4 | D5:2 C5:1 A4:1 F#4:2 A4:2 | E4:6 r:2';
+    const C = 'B4:8 | A4:4 F#4:4 | G4:8 | E4:4 D4:4 | E4:4 G4:4 | A4:4 C5:4 | B4:6 A4:2 | B4:6 r:2';
+    const parts = [A, B, C, A, B];
+    const chordsA = ['Em', 'D', 'Em', 'Bm', 'C', 'G', 'D', 'Em'];
+    const chordsB = ['G', 'D', 'C', 'G', 'Em', 'C', 'D', 'Em'];
+    const chordsC = ['Em', 'D', 'C', 'G', 'C', 'Am', 'D', 'Bm'];
+    const plan = [chordsA, chordsB, chordsC, chordsA, chordsB];
+    // Grundton, Quinte, dann der Griff
+    const CHORD = {
+      Em: 'E2 B2 E3 G3 B3', D: 'D3 A2 F#3 A3 D4', Bm: 'B2 F#2 D3 F#3 B3', C: 'C3 G2 E3 G3 C4', G: 'G2 D3 D3 G3 B3', Am: 'A2 E3 E3 A3 C4',
+    };
+    const bar = 8 * E;
+    const tape = new Tape(parts.length * 8 * bar);
+    parts.forEach((text, p) => {
+      const at = p * 8 * bar;
+      const quiet = p === 2;
+      for (const n of melody(text).notes) {
+        // Achtel leicht schaukelnd: die zweite kommt etwas später
+        const t = at + (n.at + (n.at % 2 ? 0.16 : 0)) * E + rnd() * 0.012;
+        const len = n.len * E * 0.9;
+        const accent = n.at % 4 === 0 ? 1 : 0.84;
+        if (!quiet) squeeze(tape, n.f, t, len, 0.17 * accent, -0.25);
+        if (quiet || p > 2) fiddle(tape, rnd, n.f * (quiet ? 1 : 2), t + 0.01, len, (quiet ? 0.13 : 0.05) * accent, 0.35);
+      }
+      plan[p].forEach((name, b) => {
+        const t = at + b * bar;
+        const [root, fifth, ...hand] = CHORD[name].split(' ').map(pitch);
+        bass(tape, root, t, 3 * E, 0.42);
+        bass(tape, fifth, t + 4 * E, 3 * E, 0.36);
+        if (quiet) { for (const f of hand) squeeze(tape, f, t, 7.6 * E, 0.035, -0.3); return; }
+        for (const k of [2, 6]) for (const f of hand) squeeze(tape, f, t + k * E, E * 0.7, 0.05, -0.35);
+        // Stiefel auf Planken, dazu Hände
+        drum(tape, rnd, t, 0.34, 66, -0.1);
+        drum(tape, rnd, t + 4 * E, 0.26, 66, 0.1);
+        if (p !== 0) for (const k of [2, 6]) hiss(tape, rnd, t + k * E, 0.09, 0.26, 0.3);
+      });
+    });
+    const total = tape.n / RATE;
+    // Wellen rollen an der Bordwand entlang, das Schiff ächzt
+    const waves = round(total / 7.5);
+    for (let k = 0; k < waves; k++) {
+      let low = 0;
+      const len = 7;
+      tape.add((k * total) / waves, len, 0.5, k % 2 ? 0.6 : -0.6, (i) => { low += (rnd() * 2 - 1 - low) * 0.05; return low * sin((PI * i) / (len * RATE)) ** 2; });
+    }
+    for (let t = 3; t < total - 2; t += 6 + rnd() * 7) creak(tape, rnd, t, 0.7 + rnd() * 0.6, 0.012, rnd() * 1.6 - 0.8);
+    tape.room(0.4, [[0.017, 0.4], [0.029, 0.33], [0.043, 0.26], [0.067, 0.18]]);
+    return tape.finish(0.1);
+  }
+
+  return { RATE, mittelalter: tavern, casino: lounge, piraten: shanty };
 };

@@ -23,6 +23,38 @@ globalThis.BJ = globalThis.BJ || {};
   const THUMB_ROOT = [-9, 65];
   const WRIST = 76;
 
+  const ANCHOR = ['......###......', '.....##.##.....', '.....##.##.....', '......###......', '...#########...', '...#########...', '......###......', '......###......', '.##...###...##.', '####..###..####', '.##...###...##.', '.###..###..###.', '..###########..', '....#######....', '......###......'];
+
+  // Vogelfuß: drei Zehen und ein Daumenzeh mit Krallen. Sie folgen Zeige-, Mittel- und kleinem Finger der Haltung.
+  function clawHand(st, pose, s) {
+    const rings = (d) => ({ bias: Math.floor(d) % 5 === 0 ? -1.6 : 0.3 });
+    const toe = (pts, r) => {
+      const [a, b] = pts.slice(-2);
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      s.push(cap(b[0], b[1], b[0] + ((b[0] - a[0]) / l) * 8 - 1, b[1] + ((b[1] - a[1]) / l) * 8, 3.6, 0.8, 'black', { bias: 1 }));
+      s.push(finger(pts, (t) => r * (1.4 - t * 0.35), st.main, { detail: rings }));
+    };
+    const root = [[-3, 64], [0, 64], [2, 64]];
+    [0, 1, 3].forEach((i, k) => {
+      const pts = curve(i, pose.f[i]);
+      const [x, y] = pts[pts.length - 1];
+      toe([root[k], [pts[1][0], pts[1][1] + 8], [x, y + 8]], st.r + 0.6);
+    });
+    const [x, y] = pose.t[2];
+    toe([[-3, 66], [pose.t[0][0] - 3, pose.t[0][1]], [x - 2, y + 6]], st.r + 0.6);
+    s.push(finger([[0, 100], [0, 80], [0, 62]], () => st.r + 3.4, st.main, { detail: rings }));
+  }
+  // Haken mit Messingfassung. Je Haltung kippt er um ein paar Grad oder zieht sich zurück: [Winkel, Weg nach unten]
+  const HOOK = { rest: [8, 0], flat: [-7, 0], drum: [14, 0], pinch: [0, 0], fist: [4, 16], split: [-22, 0] };
+  function hookHand(st, poseId, s) {
+    const [deg, down] = HOOK[poseId];
+    const a = (deg * Math.PI) / 180;
+    const pts = [[0, 74], [0, 52], [7, 38], [9, 24], [1, 11], [-10, 9], [-19, 15], [-21, 25]]
+      .map(([x, y]) => [x * Math.cos(a) - (y - 72) * Math.sin(a), 72 + down + x * Math.sin(a) + (y - 72) * Math.cos(a)]);
+    s.push(finger(pts, (t) => 5.6 - t * 4.2, st.main, { detail: () => ({ bias: 0.5 }) }));
+    s.push(plate(0, 66, 74, 17, 21, 'brass', { bow: 2, bias: 0.4 }), plate(0, 73, 90, 25, 29, 'leather', { bow: 2, bias: 0.3 }));
+  }
+
   // Punkte eines Fingers: drei Glieder, an jedem Gelenk um bend Grad geknickt, die Knicke sind abgerundet.
   function curve(i, [len, deg, bend]) {
     let x = BASE_X[i];
@@ -58,6 +90,10 @@ globalThis.BJ = globalThis.BJ || {};
     const palm = back(st, pose, (u, v) => {
       if (nails) {
         // Sehnen: zarte Streifen vom Handgelenk zu den Knöcheln
+        if (st.tattoo) {
+          const row = ANCHOR[Math.floor(v - 43)];
+          if (row && row[Math.floor(u + 8)] === '#') return { ramp: 'tattoo', bias: 0.6 };
+        }
         const t = (60 - v) / 17;
         if (t > 0 && t < 1) for (const x of BASE_X.slice(1)) if (Math.abs(u - x * (0.66 + t * 0.28) - 2.8) < 0.7) return { bias: -0.4 };
         return null;
@@ -169,12 +205,17 @@ globalThis.BJ = globalThis.BJ || {};
       gauntlet(st, pose, s);
       return s;
     }
-    if (st.bone) boneHand(st, pose, s);
+    if (st.claw) clawHand(st, pose, s);
+    else if (st.hook) hookHand(st, poseId, s);
+    else if (st.bone) boneHand(st, pose, s);
     else skinHand(st, pose, s);
     if (st.watch) {
       s.push(plate(0, WRIST, WRIST + 7, 27, 27, 'tux', { bias: 0.6, bow: 1 }));
       s.push(ell(0, WRIST + 3, 7.6, 7.2, 'silver', { bias: 0.4 }), ell(0, WRIST + 3, 5.4, 5, 'night'));
       s.push(cap(0, WRIST + 3, 0, WRIST - 0.4, 0.7, 0.6, 'shirt', { soft: true }), cap(0, WRIST + 3, 2.8, WRIST + 4, 0.7, 0.6, 'shirt', { soft: true }));
+    }
+    if (st.band) {
+      s.push(plate(0, 74, 83, 28, 28, st.band, { bow: 1, bias: 0.4 }), cap(-13, 79, 13, 79, 0.6, 0.6, st.trim, { soft: true, bias: 0.4 }), ell(3, 79, 2.6, 2.6, st.trim, { bias: 1 }));
     }
     // Der Ärmel liegt über dem Handgelenk
     const from = st.cuff ? 94 : 86;
@@ -189,7 +230,8 @@ globalThis.BJ = globalThis.BJ || {};
       }
       return 0;
     };
-    s.push(textured(plate(0, from, 106 + arm, 38, 50, st.sleeve, { open: true, bow: 3 }), fold));
+    const sleeve = textured(plate(0, from, 106 + arm, 38, 50, st.sleeve, { open: true, bow: 3 }), fold);
+    s.push(!st.stripes ? sleeve : { ramp: st.sleeve, at(u, v, px) { const h = sleeve.at(u, v, px); if (h && Math.floor((v + 3 - (u / 19) ** 2 * 3) / 7) % 2 === 0) h.ramp = st.stripes; return h; } });
     if (st.watch) for (const v of [97, 103, 109]) s.push(ell(14, v, 1.7, 1.7, 'tux', { bias: 1.4 }));
     return s;
   }

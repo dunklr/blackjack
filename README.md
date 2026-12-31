@@ -6,6 +6,7 @@ Du wählst den Stil auf dem Startbild und wechselst ihn jederzeit im Spiel mit *
 
 - **Mittelalter:** Panzerhand, Burg und Schenke, altdeutsche Karten, Goldmünzen.
 - **Agenten-Casino:** Smokinghand mit Armbanduhr, Filztisch, französische Karten, Chips. Alle Figuren sind frei erfunden.
+- **Piratenschiff:** Tätowierte Hand, vier Räume unter Deck bei Laternenlicht, Karten mit Anker, Totenkopf, Herz und Dublone. Auch hier ist alles frei erfunden.
 
 ## Spielen
 
@@ -120,7 +121,8 @@ Alle Grafiken im Spiel entstehen im Code. Die einzige Bilddatei ist `icon.png`, 
 
 1. `js/styles/casino.js` kopieren, `id` und `label` ändern und unter der nächsten freien Nummer in `BJ.STYLES` eintragen.
 2. Die Datei in `index.html` nach den anderen Stilen einbinden. Der Knopf auf dem Startbild entsteht von selbst.
-3. Farben der Bedienung bei Bedarf in `css/style.css` unter `[data-style='…']` anpassen.
+3. In `js/music.js` ein Stück unter derselben `id` eintragen.
+4. Farben der Bedienung bei Bedarf in `css/style.css` unter `[data-style='…']` anpassen.
 
 ## Tests
 

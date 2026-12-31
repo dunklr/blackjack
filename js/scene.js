@@ -162,6 +162,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { drawn } = this;
       if (drawn && drawn.style === style && drawn.L === L && drawn.index === index) return;
       this.backdrop = style.backdrop(L, index);
+      this.windows = style.windows ? style.windows(L, index) : []; // bewegte Aussicht, liegt auf dem Hintergrund
       this.table = style.table(L, index);
       this.rivalArt(index);
       const lights = style.lights(index);
@@ -198,6 +199,7 @@ globalThis.BJ = globalThis.BJ || {};
       g.imageSmoothingEnabled = false;
       if (this.shake > 0) g.translate(f & 1 ? this.shake : -this.shake, (f >> 1) & 1 ? this.shake : 0);
       g.drawImage(this.backdrop, 0, 0);
+      for (const { x, y, frames } of this.windows) g.drawImage(frames[f % frames.length], x, y);
 
       wallXs(L).forEach((x, i) => {
         const img = this.lights.wall[(f + i * 3) % this.lights.wall.length];
