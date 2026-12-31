@@ -260,7 +260,19 @@ test('Roulette: eine Zahl für alle, jeder mit eigener Kasse; Spielwechsel ohne 
   const put = (g, label) => g.page.evaluate((l) => [...document.querySelectorAll('.field')].find((b) => b.firstChild.textContent === l).click(), label);
   await put(h, 'Rot'); await put(h, '0');
   await put(a, 'Schwarz'); await put(a, 'Gerade');
+  await until(all, async () => /Eva 100 \(setzt noch\)/.test(await h.text('rOthers')));
+  const locked = (g) => g.page.evaluate(() => document.getElementById('rSpin').disabled);
+  assert.equal(await locked(h), true, 'Eva ist noch nicht fertig');
+  assert.equal(await a.text('rReady'), 'Fertig');
+  await a.press('rReady');
+  await put(a, 'Rot'); // zählt nicht mehr
+  assert.equal(await a.text('rStake'), 'Einsatz 20');
   await until(all, async () => /Eva 100 \(setzt 20\)/.test(await h.text('rOthers')));
+  assert.equal(await locked(h), false);
+  await a.press('rReady'); // doch noch ändern
+  await until(all, async () => locked(h));
+  await a.press('rReady');
+  await until(all, async () => !(await locked(h)));
   await h.press('rSpin');
   await until(all, async () => (await h.shown('rNext')) && /macht weiter/.test(await a.text('rMessage')));
   const s = await state(h, 'roulette');
@@ -407,4 +419,51 @@ test('Blackjack: Zeigt die Bank ein Ass, entscheidet jeder selbst über die Vers
   await runRound([h, a], 'jack');
   await until([h, a], async () => (await a.text('jGold')) === String((await state(h, 'jack')).golds[1]));
   await clean([h, a]);
+});
+
+test('Roulette: Drehen geht erst, wenn alle fertig sind oder passen, jede Runde neu; wer weg ist, zählt nicht', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'Eva', [h]);
+  const b = await guest(wires, code, 'Tom', [h, a]);
+  const all = [h, a, b];
+  const locked = () => h.page.evaluate(() => document.getElementById('rSpin').disabled);
+  const can = (g) => g.page.evaluate(() => { const e = document.getElementById('rReady'); return e.getBoundingClientRect().width > 0 && !e.disabled; }); // gesperrt, bis die Runde bei ihm angekommen ist
+  await pickGame(h, 'roulette');
+  await h.press('fGo');
+  for (let round = 0; round < 2; round++) {
+    await until(all, async () => await can(a) && await can(b) && /setzt noch.*setzt noch/.test(await h.text('rOthers')));
+    assert.equal(await a.text('rReady'), 'Passen');
+    assert.equal(await locked(), true);
+    await a.press('rReady');
+    await until(all, async () => /Eva 100 \(passt\)/.test(await h.text('rOthers')));
+    assert.equal(await locked(), true, 'Tom fehlt noch');
+    await b.press('rReady');
+    await until(all, async () => !(await locked()));
+    await h.press('rSpin');
+    await until(all, async () => await h.shown('rNext') && /nichts gesetzt/.test(await a.text('rMessage') || ''));
+    await h.press('rNext');
+  }
+  await until(all, async () => await can(a) && can(b));
+  // Zurück ins selbe Spiel: Die alte Antwort gilt nicht mehr.
+  await a.press('rReady');
+  await b.press('rReady');
+  await until(all, async () => !(await locked()));
+  await h.press('showTable');
+  await pickGame(h, 'poker');
+  await until(all, async () => (await look(a)).view === 'poker' && (await look(b)).view === 'poker');
+  await h.press('showTable');
+  await pickGame(h, 'roulette');
+  await until([h], async () => h.shown('rSpin'));
+  assert.equal(await locked(), true);
+  await until(all, async () => await can(a) && can(b));
+  await b.press('rReady');
+  await until(all, async () => /Tom 100 \(passt\)/.test(await h.text('rOthers')));
+  assert.equal(await locked(), true);
+  // Eva und Tom frieren ein. Ganz allein braucht der Spielleiter einen eigenen Einsatz.
+  await until([h], async () => !/setzt noch|passt/.test(await h.text('rOthers')));
+  assert.equal(await locked(), true);
+  await h.page.evaluate(() => document.querySelectorAll('.field')[8].click());
+  assert.equal(await locked(), false);
+  await clean(all);
 });
