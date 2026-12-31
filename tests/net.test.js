@@ -6,7 +6,7 @@ import { Broker, socketFor } from './vermittler.js';
 const brokers = { a: new Broker(), b: new Broker() };
 globalThis.BJ = { RELAYS: ['a', 'b'], Socket: socketFor(brokers) };
 await import('../js/net.js');
-const { Room, cleanCode, cleanName, newCode } = globalThis.BJ;
+const { Room, Link, turner, cleanCode, cleanName, newCode } = globalThis.BJ;
 
 const rooms = [];
 const room = (o) => { const r = new Room(o); rooms.push(r); return r; };
@@ -134,4 +134,54 @@ test('Schließt der Spielleiter den Tisch, erfahren es die Gäste', async () => 
   host.leave();
   assert.equal(await end, null);
   assert.equal(a.why, 'zu');
+});
+
+test('Auf mehrere zugleich warten: Jeder Zug kommt beim Richtigen an, Doppeltes löst nichts aus', async () => {
+  const [host, a, b] = await table(['Eva', 'Tom']);
+  const link = new Link(host, 'jack');
+  let syncs = 0;
+  link.snapshot = () => { syncs++; return { view: 0 }; };
+  link.tell(() => ({ view: 1 }));
+  await read(a, 1); await read(b, 1);
+  syncs = 0;
+  const both = Promise.all([link.wait(1), link.wait(2)]);
+  b.act('tom');
+  await until(() => b.acting === null); // bestätigt, obwohl Eva noch überlegt
+  a.act('eva');
+  assert.deepEqual(await both, ['eva', 'tom']);
+  assert.equal(await link.wait(1, 50), null, 'höchstens so lange');
+  assert.equal(syncs, 0);
+});
+
+test('Spielwechsel: Der alte Tisch geht beim Gast zu, die erste Nachricht bekommt der neue', async () => {
+  const [host, a] = await table();
+  const h1 = new Link(host, 'arsch');
+  h1.snapshot = () => ({ view: 'alt' });
+  h1.keep({ x: 1 });
+  h1.tell(() => ({ view: 'alt' }));
+  const g1 = new Link(a, 'arsch');
+  assert.equal((await g1.next()).view, 'alt');
+  const nothing = g1.next();
+  const open = h1.wait(1);
+  h1.close();
+  assert.equal(await open, null);
+  host.game = 'poker';
+  const h2 = new Link(host, 'poker');
+  h2.snapshot = () => ({ view: 'neu' });
+  h2.tell(() => ({ view: 'neu' }));
+  h1.tell(() => ({ view: 'Nachzügler' }));
+  h1.keep({ x: 2 });
+  assert.equal(await nothing, null);
+  assert.equal(g1.closed, true);
+  assert.equal(await g1.next(), null);
+  const g2 = new Link(a, 'poker');
+  assert.equal((await g2.next()).view, 'neu');
+  assert.deepEqual([host.states.arsch, h2.state], [{ x: 1 }, null]);
+});
+
+test('Plätze drehen: Jeder sitzt bei sich auf Platz 0', () => {
+  const at = turner(2);
+  assert.deepEqual([0, 1, 2, 3, 4, -1, null].map(at.seat), [3, 4, 0, 1, 2, -1, null]);
+  assert.deepEqual(at.by(['a', 'b', 'c', 'd', 'e']), ['c', 'd', 'e', 'a', 'b']);
+  assert.deepEqual(at.list([2, 0]), [0, 3]);
 });

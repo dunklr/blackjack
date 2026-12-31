@@ -64,6 +64,7 @@
         <div class="fighter right"><span id="rHistory" aria-label="Letzte Zahlen"></span><span id="rBest"></span></div>
       </header>
       <div id="betting">
+        <p id="rOthers" hidden></p>
         <div id="board" role="group" aria-label="Setzfeld"></div>
         <div id="controls">
           <div id="chips" role="group" aria-label="Höhe des Einsatzes"></div>
@@ -134,6 +135,37 @@
         </div>
         <div id="sAfter" class="row" hidden>
           <button id="sNext" class="btn gold">Nächste Runde</button>
+        </div>
+      </footer>
+    </section>
+
+    <section id="jackPage" data-page="jack" aria-label="Blackjack mit Freunden">
+      <header>
+        <div class="fighter"><b>Du <i class="coin"></i><span id="jGold" class="gold" aria-label="Dein Gold"></span></b><span id="jBet"></span></div>
+        <div class="fighter right"><span id="jCode"></span><span id="jRound"></span></div>
+      </header>
+      <div id="jSeats"></div>
+      <p id="jBank" class="note" hidden></p>
+      <p id="jSum0" class="note sum" hidden></p>
+      <p id="jSum1" class="note sum" hidden></p>
+      <footer>
+        <p id="jInfo" class="message" role="status" hidden></p>
+        <p id="jMessage" class="message" role="status" hidden></p>
+        <div id="jBets" class="row" role="group" aria-label="Einsatz" hidden>
+          <button class="btn gold" data-bet="10">10</button>
+          <button class="btn gold" data-bet="25">25</button>
+          <button class="btn gold" data-bet="50">50</button>
+          <button class="btn gold" data-bet="100">100</button>
+          <button class="btn" data-bet="all">Alles</button>
+        </div>
+        <div id="jMoves" class="row" hidden>
+          <button id="jHit" class="btn gold">Karte</button>
+          <button id="jStand" class="btn">Halten</button>
+          <button id="jSplit" class="btn" hidden>Teilen</button>
+          <button id="jDouble" class="btn"></button>
+        </div>
+        <div id="jAfter" class="row" hidden>
+          <button id="jNext" class="btn gold">Nächste Runde</button>
         </div>
       </footer>
     </section>
@@ -258,7 +290,19 @@
       <li><b>Bedienung:</b> Ein Tipp wählt so viele gleiche Karten, wie du brauchst. Beim Ausspielen sind es alle gleichen, tippe eine davon noch einmal an, um sie zurückzunehmen.</li>
       <li><b>Serie:</b> Gezählt wird, wie viele Runden hintereinander du Mittelmann, Vizekönig oder König wirst. Vize-Arschloch und Arschloch beenden sie. Die längste ist dein Rekord. Mit „neu“ endet die Serie.</li>
       <li>Die Gegner kennen nur ihre eigenen Karten und das, was offen lag.</li>
-      <li><b>Mit Freunden:</b> Im Hauptmenü öffnet einer einen Tisch, die anderen treten mit dem Code bei. Es gelten dieselben Regeln. Wer den Tisch geöffnet hat, ist Spielleiter: Legt er das Handy weg, wartet das Spiel. Für alle anderen, die weg sind, spielt so lange der Computer. Serie und Rekord zählen am gemeinsamen Tisch nicht.</li>
+    </ul>
+    </div>
+    <div data-for="game roulette poker schock arsch jack">
+    <h3>Mit Freunden</h3>
+    <ul>
+      <li>Im Hauptmenü öffnet einer einen Tisch, die anderen treten mit dem Code bei. Bis zu fünf Leute spielen zusammen, jeder am eigenen Gerät. Freie Plätze spielt der Computer, außer beim Roulette.</li>
+      <li><b>Spielleiter</b> ist, wer den Tisch geöffnet hat. Er startet jede Runde und wechselt unter „Tisch“ das Spiel. Legt er das Handy weg, wartet das Spiel. Für alle anderen, die weg sind, spielt so lange der Computer.</li>
+      <li>Es gelten dieselben Regeln wie allein, mit diesen Ausnahmen:</li>
+      <li><b>Blackjack:</b> Statt des Duells spielen alle nacheinander gegen die Bank, nur um Gold und ohne Herzen. Die Bank zieht bis 16 und steht ab 17. Ein Blackjack zahlt 3 zu 2, teilen darfst du einmal. Gesetzt wird gleichzeitig. Jeder startet mit 100, wer pleite ist, fängt mit 100 neu an.</li>
+      <li><b>Roulette:</b> Jeder setzt für sich aus eigener Kasse, der Spielleiter dreht für alle. Wer pleite ist, fängt mit 100 neu an.</li>
+      <li><b>Poker:</b> Wer pleite ist, schaut zu, bis einem alles gehört. Danach beginnt eine neue Partie mit 100 für jeden.</li>
+      <li><b>Schocken:</b> Jede Partie wird ganz ausgespielt, auch das Finale ohne dich.</li>
+      <li>Serien, Rekorde und deine Spielstände von allein bleiben unberührt.</li>
     </ul>
     </div>
     <form method="dialog"><button class="btn gold">Verstanden</button></form>
@@ -277,6 +321,7 @@
       <p class="code"><span>Tisch</span> <b id="fShow"></b></p>
       <ul id="fSeats"></ul>
       <p id="fState" role="status"></p>
+      <div id="fGames" role="group" aria-label="Spiel"></div>
       <div class="row"><button id="fShare" class="btn">Einladen</button><button id="fGo" class="btn gold"></button></div>
       <button id="fLeave" class="small"></button>
     </div>
@@ -319,6 +364,7 @@
   <script src="js/engine.js"></script>
   <script src="js/roulette.js"></script>
   <script src="js/poker.js"></script>
+  <script src="js/jack.js"></script>
   <script src="js/schock.js"></script>
   <script src="js/arsch.js"></script>
   <script src="js/net.js"></script>
@@ -338,6 +384,7 @@
   <script src="js/pokertable.js"></script>
   <script src="js/schocktable.js"></script>
   <script src="js/arschtable.js"></script>
+  <script src="js/jacktable.js"></script>
   <script src="js/together.js"></script>
   <script src="js/main.js"></script>
 </body>

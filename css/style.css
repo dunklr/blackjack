@@ -37,7 +37,7 @@ body {
 canvas { position: fixed; inset: 0 auto auto 0; image-rendering: pixelated; }
 #clearTop { position: fixed; top: 0; width: 1px; height: var(--clear-top); visibility: hidden; }
 main > section { position: fixed; inset: 0; }
-[data-view='title'] nav, body:not([data-view='title']) #title, [data-view='title'] [data-page], [data-view='game'] [data-page]:not([data-page='game']), [data-view='roulette'] [data-page]:not([data-page='roulette']), [data-view='poker'] [data-page]:not([data-page='poker']), [data-view='schock'] [data-page]:not([data-page='schock']), [data-view='arsch'] [data-page]:not([data-page='arsch']) { display: none !important; }
+[data-view='title'] nav, body:not([data-view='title']) #title, [data-view='title'] [data-page], [data-view='game'] [data-page]:not([data-page='game']), [data-view='roulette'] [data-page]:not([data-page='roulette']), [data-view='poker'] [data-page]:not([data-page='poker']), [data-view='schock'] [data-page]:not([data-page='schock']), [data-view='arsch'] [data-page]:not([data-page='arsch']), [data-view='jack'] [data-page]:not([data-page='jack']) { display: none !important; }
 
 /* Knöpfe: Holz mit Metallkante, beim Drücken sinken sie ein. */
 .btn, .small { font: inherit; color: inherit; border: 0; cursor: pointer; }
@@ -211,9 +211,9 @@ body:not(.narrow) #rAfter .btn { padding-inline: calc(5 * var(--u)); }
 #oops p { max-width: 36em; line-height: 1.3; overflow-wrap: anywhere; }
 
 /* Poker */
-body:is([data-view='poker'], [data-view='schock'], [data-view='arsch']) #speech { left: calc(var(--at, 100) * var(--u)); right: auto; bottom: auto; top: max(calc(5 * var(--u)), var(--clear-top)); transform: translateX(-50%); width: max-content; max-width: calc(120 * var(--u)); text-align: center; }
-:is([data-view='poker'], [data-view='schock'], [data-view='arsch']) #speech::after { display: none; }
-:is([data-view='poker'], [data-view='schock'], [data-view='arsch']):not(.narrow) .message { position: static; transform: none; width: auto; max-width: calc(255 * var(--u)); }
+body:is([data-view='poker'], [data-view='schock'], [data-view='arsch'], [data-view='jack']) #speech { left: calc(var(--at, 100) * var(--u)); right: auto; bottom: auto; top: max(calc(5 * var(--u)), var(--clear-top)); transform: translateX(-50%); width: max-content; max-width: calc(120 * var(--u)); text-align: center; }
+:is([data-view='poker'], [data-view='schock'], [data-view='arsch'], [data-view='jack']) #speech::after { display: none; }
+:is([data-view='poker'], [data-view='schock'], [data-view='arsch'], [data-view='jack']):not(.narrow) .message { position: static; transform: none; width: auto; max-width: calc(255 * var(--u)); }
 .seat, .note, #pPot { position: absolute; transform: translateX(-50%); white-space: nowrap; line-height: 1; text-align: center; }
 .seat { transform: translate(-50%, -100%); min-width: calc(38 * var(--u)); padding: 2px 4px 3px; background: var(--ink); box-shadow: inset 0 0 0 1px #6b3a1c; font-size: max(16px, calc(8 * var(--u))); line-height: 0.95; }
 .seat b { display: block; font-weight: 400; }
@@ -305,6 +305,18 @@ body:not(.narrow) #aInfo { max-width: calc(72 * var(--u)); }
 #fSeats li:nth-child(odd) { background: rgb(120 70 30 / 0.14); }
 #fSeats .free { opacity: 0.65; }
 #fNote { color: #a51a2a; margin-top: calc(4 * var(--u)) !important; }
+
+#fGames { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(4 * var(--u)); }
+#fGames .btn { padding-inline: calc(4 * var(--u)); min-height: 40px; }
+#fGames [aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
+#rOthers { width: fit-content; max-width: 100%; margin-inline: auto; padding: calc(2 * var(--u)) calc(4 * var(--u)); text-align: center; line-height: 1.1; background: var(--ink); color: #f7d777; }
+
+/* Blackjack mit Freunden */
+#jBank, .sum { background: var(--ink); color: #fff6dc; }
+.sum.active { background: #dba043; color: #2b0f14; }
+#jBet, #jCode, #jRound { line-height: 1; }
+.narrow #jBets .btn { padding-inline: calc(4 * var(--u)); }
+.narrow #jMoves:has(#jSplit:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; }
 
 /* Tafeln */
 .panel {

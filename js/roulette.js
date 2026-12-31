@@ -36,7 +36,7 @@ globalThis.BJ = globalThis.BJ || {};
     on(field) { return this.stack.reduce((sum, [f, amount]) => sum + (f === field ? amount : 0), 0); }
 
     place(field, amount) {
-      if (!FIELDS[field] || !Number.isInteger(amount) || amount < 1 || amount > this.gold) return false;
+      if (!Object.hasOwn(FIELDS, field) || !Number.isInteger(amount) || amount < 1 || amount > this.gold) return false;
       this.gold -= amount;
       this.stack.push([field, amount]);
       return true;
@@ -61,11 +61,14 @@ globalThis.BJ = globalThis.BJ || {};
     // Alle 37 Zahlen sind gleich wahrscheinlich. Gewinner bekommen Gewinn und Einsatz zurück.
     spin() {
       if (!this.stack.length) throw new Error('Kein Einsatz');
-      const number = Math.floor(this.rng() * 37);
+      return this.settle(Math.floor(this.rng() * 37));
+    }
+    // Rechnet mit einer gefallenen Zahl ab. Am gemeinsamen Tisch gilt sie für alle.
+    settle(number) {
       const { staked } = this;
       const back = this.stack.reduce((sum, [f, amount]) => sum + (FIELDS[f].hits(number) ? amount * (FIELDS[f].pays + 1) : 0), 0);
       this.gold += back;
-      this.last = this.stack;
+      if (staked) this.last = this.stack;
       this.stack = [];
       return { number, color: colorOf(number), staked, back, net: back - staked };
     }

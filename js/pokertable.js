@@ -1,7 +1,8 @@
 // Pokertisch: Ablauf, Bewegung und Bedienung. Hat eine eigene Kasse und einen eigenen Rekord.
+// Am gemeinsamen Tisch rechnet nur der Spielleiter, ein Gast bekommt nach jedem Zug seine Sicht (sightFor) und spielt sie nach.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Poker, POKER_START, TEMPERS, POKER_EXAMPLES, bestHand, decide, CARD_W, CARD_H, MAX_COINS, stackSpot, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, called, whole } = BJ;
+  const { Poker, POKER_START, TEMPERS, POKER_EXAMPLES, bestHand, decide, CARD_W, CARD_H, MAX_COINS, stackSpot, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, packCards, readCards, turner } = BJ;
   const KEY = 'siebzehn-und-vier-poker';
   // Blätter im Satz: "gewinnt mit …"
   const WITH = { 'Höchste Karte': 'der höchsten Karte', Paar: 'einem Paar', 'Zwei Paare': 'zwei Paaren', Drilling: 'einem Drilling', Straße: 'einer Straße', Flush: 'einem Flush', 'Full House': 'einem Full House', Vierling: 'einem Vierling', 'Straight Flush': 'einem Straight Flush', 'Royal Flush': 'einem Royal Flush' };
@@ -20,6 +21,10 @@ globalThis.BJ = globalThis.BJ || {};
     let aim = 0;
     let folded = false; // Nach dem Passen läuft der Rest schneller
 
+    let net = null; // gemeinsamer Tisch, sonst null. Kasse und Rekord von dir allein bleiben dort unberührt.
+    let opened = false; // Alle Karten liegen offen, weil niemand mehr setzen kann
+    const guest = () => !!net && !net.isHost;
+
     // --- Kasse ---
     const fresh = () => ({ stacks: Array(5).fill(POKER_START), button: -1, big: -1, hands: 0, unit: 1, table: 1, round: null });
     let save = { ...fresh(), best: POKER_START };
@@ -32,7 +37,12 @@ globalThis.BJ = globalThis.BJ || {};
 
     // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
     // Dazu gehört auch, was zu sehen ist: die Ansagen der Gegner und die Größe des Münzhaufens.
-    const keepRound = () => { save.round = { ...table.pack(), notes: { ...notes }, coins: scene.coins.length }; store(); };
+    const keepRound = () => {
+      if (net) { if (!guest()) net.keep({ ...standing(), round: table.pack() }); return; }
+      save.round = { ...table.pack(), notes: { ...notes }, coins: scene.coins.length };
+      store();
+    };
+    const standing = () => ({ stacks: table.players.map((p) => p.stack), button: table.button, big: table.big, hands: table.hands, round: null });
 
     // --- Plätze ---
     const { max, min, round } = Math;
@@ -50,7 +60,7 @@ globalThis.BJ = globalThis.BJ || {};
     };
     const chest = (seat) => (seat === 0 ? purse() : { x: seatX(seat) - 5, y: scene.L.horizon - 12 });
     const park = () => ({ x: scene.L.handX + CARD_W + (scene.L.wide ? 40 : 24), y: scene.L.playerY + 24 });
-    const pause = (ms) => wait(folded ? ms * 0.35 : ms);
+    const pause = (ms) => wait(folded && !net ? ms * 0.35 : ms);
 
     // --- Anzeige ---
     const stackOf = (seat) => table.players[seat].stack - (paid || !table.result ? 0 : table.result.won[seat]);
@@ -67,9 +77,9 @@ globalThis.BJ = globalThis.BJ || {};
       $('pGold').textContent = stackOf(0);
       const bet = inHand && phase !== 'done' ? players[0].bet : 0;
       const allIn = inHand && phase !== 'done' && !players[0].stack && players[0].total;
-      $('pBet').textContent = allIn ? `All-in ${allIn}` : bet ? `Einsatz ${bet}` : `Tisch ${save.table}`;
+      $('pBet').textContent = allIn ? `All-in ${allIn}` : bet ? `Einsatz ${bet}` : net ? (table.players[0].stack || table.players[0].cards.length ? '' : 'Du bist raus') : `Tisch ${save.table}`;
       $('pBlinds').textContent = `Blinds ${(inHand ? table.bigBlind : table.blind) / 2}/${inHand ? table.bigBlind : table.blind}`;
-      $('pBest').textContent = `Rekord ${save.best}`;
+      $('pBest').textContent = net ? `Tisch ${net.code}` : `Rekord ${save.best}`;
       const pot = phase === 'done' ? (paid ? 0 : table.finalPot) : table.pot;
       $('pPot').hidden = !pot;
       $('pPot').textContent = `Topf ${pot}`;
@@ -119,12 +129,13 @@ globalThis.BJ = globalThis.BJ || {};
     // --- Bewegung ---
     const cardsOf = (seat) => cards.filter((c) => c.seat === seat);
     function lay(seat, i, data) {
-      const c = { seat, i, data, key: data.suit + data.rank, ...deck(), faceUp: false, flip: 1, lift: 0 };
+      const c = { seat, i, data, key: keyOf(data), ...deck(), faceUp: false, flip: 1, lift: 0 };
       cards.push(c);
       scene.cards.push(c);
       sound.card();
       return tween(c, spot(seat, i), 200);
     }
+    const keyOf = (data) => (data.suit ? data.suit + data.rank : ''); // Fremde Karten kennt ein Gast nicht.
     async function turnUp(list) {
       await Promise.all(list.map((c) => tween(c, { flip: 0.05 }, 80)));
       for (const c of list) c.faceUp = true;
@@ -157,7 +168,8 @@ globalThis.BJ = globalThis.BJ || {};
     const home = (ms = 240) => { scene.hand.pose = 'rest'; return tween(scene.hand, park(), ms); };
 
     // --- Runde ---
-    async function startHand() {
+    // ev: am gemeinsamen Tisch die Nachricht des Spielleiters. Dann steht table schon.
+    async function startHand(ev) {
       game.setBusy(true);
       hush();
       mine = false;
@@ -172,7 +184,11 @@ globalThis.BJ = globalThis.BJ || {};
       cards = [];
       scene.cards = [];
       scene.coins = [];
-      table.start();
+      if (!ev) {
+        table.start();
+        opened = false;
+        tell('start');
+      }
       seatGuests();
       paid = false;
       const { players, small, big } = table;
@@ -193,50 +209,71 @@ globalThis.BJ = globalThis.BJ || {};
       await wait(160);
       // Deine Hand nimmt die Karten auf.
       const { hand, L } = scene;
-      hand.pose = 'pinch';
-      await tween(hand, { x: L.handX + 24, y: L.playerY + CARD_H - 12 }, 200);
-      await turnUp(cardsOf(0));
+      if (players[0].cards.length) {
+        hand.pose = 'pinch';
+        await tween(hand, { x: L.handX + 24, y: L.playerY + CARD_H - 12 }, 200);
+        await turnUp(cardsOf(0));
+      }
       home();
       show();
-      proceed();
+      if (!ev) proceed();
+    }
+    function yourTurn() {
+      mine = true;
+      aim = 0;
+      show();
+      game.setBusy(false);
+      $('pCall').focus({ preventScroll: true });
     }
 
     async function proceed() {
       while (table.phase !== 'done') {
+        if (net && net.over) { game.setBusy(false); return; }
         if (table.phase === 'deal') {
           await pause(350);
           // Kann niemand mehr setzen, liegen die Karten offen.
-          if (table.players.filter((p) => !p.folded && p.stack > 0).length <= 1) await reveal();
-          const start = table.board.length;
+          if (table.players.filter((p) => !p.folded && p.stack > 0).length <= 1) {
+            if (net && !opened) { opened = true; tell('open'); }
+            await reveal();
+          }
           const dealt = table.deal();
-          notes = {};
-          for (const seat of RIVALS) if (!table.players[seat].folded && !table.players[seat].stack) notes[seat] = 'All-in';
-          keepRound();
-          show();
-          for (let i = 0; i < dealt.length; i++) await lay('board', start + i, dealt[i]);
-          await turnUp(cardsOf('board').filter((c) => !c.faceUp));
-          show();
-          await pause(450);
-        } else if (table.turn === 0) {
-          mine = true;
-          aim = 0;
-          show();
-          game.setBusy(false);
-          $('pCall').focus({ preventScroll: true });
-          return;
-        } else await rivalTurn(table.turn);
+          tell('deal');
+          await showDeal(dealt);
+        } else if (table.turn === 0) { yourTurn(); return; } else if (!(net && net.human(table.turn) && await humanTurn(table.turn)) && !(net && net.over)) await rivalTurn(table.turn);
       }
       await finish();
+    }
+    async function showDeal(dealt) {
+      const start = table.board.length - dealt.length;
+      notes = {};
+      for (const seat of RIVALS) if (!table.players[seat].folded && !table.players[seat].stack) notes[seat] = 'All-in';
+      keepRound();
+      show();
+      for (let i = 0; i < dealt.length; i++) await lay('board', start + i, dealt[i]);
+      await turnUp(cardsOf('board').filter((c) => !c.faceUp));
+      show();
+      await pause(450);
     }
 
     async function rivalTurn(seat) {
       show();
       await pause(380 + Math.random() * 320);
-      const view = table.view(seat);
-      const { move, to } = decide(view, TEMPERS[seat - 1]);
-      const paidNow = move === 'raise' || view.toCall > 0;
+      const { move, to } = decide(table.view(seat), TEMPERS[seat - 1]);
+      await perform(seat, move, to);
+    }
+    // Führt einen Zug aus, deinen, den eines Gegners oder den eines Mitspielers.
+    async function perform(seat, move, to = 0) {
+      const o = table.options;
+      const { bet, stack } = table.players[seat];
+      const what = { move, to, toCall: o.toCall, bet, current: table.current, all: move === 'raise' ? to === o.max : move === 'call' && o.toCall > 0 && o.toCall === stack };
       table.act(move, to);
-      scene.speaker = seat - 1;
+      tell('act', seat, what);
+      await showMove(seat, what);
+    }
+    async function showMove(seat, { move, to, toCall, bet, current, all }) {
+      const paying = move === 'raise' || (move === 'call' && toCall > 0);
+      if (!seat) { await showOwn(move, paying, all); return; }
+      scene.speaker = game.who(seat).figure;
       scene.talkUntil = performance.now() + 420;
       if (move === 'fold') {
         notes[seat] = 'Passt';
@@ -244,12 +281,12 @@ globalThis.BJ = globalThis.BJ || {};
         show();
         await drop(cardsOf(seat));
       } else {
-        const bet = move === 'raise' ? to : view.bet + view.toCall;
-        const allIn = bet === view.max;
-        notes[seat] = allIn ? `All-in ${bet}` : move === 'raise' ? `${view.current ? 'Auf' : 'Setzt'} ${bet}` : view.toCall ? 'Geht mit' : 'Checkt';
+        const now = move === 'raise' ? to : bet + toCall;
+        const allIn = all || (move === 'call' && !toCall && !table.players[seat].stack);
+        notes[seat] = allIn ? `All-in ${now}` : move === 'raise' ? `${current ? 'Auf' : 'Setzt'} ${now}` : toCall ? 'Geht mit' : 'Checkt';
         keepRound();
         show();
-        if (paidNow) await toPot(seat);
+        if (paying) await toPot(seat);
         else sound.tap();
         if (allIn) sound.slam();
       }
@@ -260,12 +297,19 @@ globalThis.BJ = globalThis.BJ || {};
       if (!mine || !table) return;
       const o = table.options;
       if ((move === 'raise' && !o.canRaise) || (move === 'fold' && !o.toCall)) return;
-      const all = move === 'raise' ? aim === o.max : move === 'call' && o.toCall === table.players[0].stack;
+      const to = move === 'raise' ? aim : 0;
       mine = false;
       game.setBusy(true);
+      if (guest()) { // Der Spielleiter führt den Zug aus und schickt ihn an alle zurück.
+        show();
+        net.act({ move, to });
+        return;
+      }
+      await perform(0, move, to);
+      await proceed();
+    }
+    async function showOwn(move, paying, all) {
       const { hand, L } = scene;
-      const paying = move === 'raise' || o.toCall > 0;
-      table.act(move, aim);
       keepRound();
       show();
       if (move === 'fold') {
@@ -289,7 +333,72 @@ globalThis.BJ = globalThis.BJ || {};
         for (let i = 0; i < 2; i++) { await tween(hand, { y: hand.y - 7 }, 70); await tween(hand, { y: hand.y + 7 }, 60); sound.tap(); }
       }
       home();
-      await proceed();
+    }
+
+    // --- Gemeinsamer Tisch: Spielleiter ---
+    // Wartet auf einen Mitspieler. false heißt: Er ist weg, der Computer spielt für ihn.
+    async function humanTurn(seat) {
+      show();
+      for (;;) {
+        const act = await net.wait(seat);
+        if (!act) return false;
+        const { move, to } = act;
+        const o = table.options;
+        if ((move === 'fold' && o.toCall) || move === 'call' || (move === 'raise' && o.canRaise && whole(to, o.min, o.max))) { await perform(seat, move, move === 'raise' ? to : 0); return true; }
+        net.refuse(seat);
+      }
+    }
+    // Was der Mitspieler auf Platz me sehen darf, mit ihm selbst auf Platz 0. Fremde Karten sind nur eine Zahl.
+    function sightFor(me) {
+      const at = turner(me);
+      const { phase, button, small, big, hands, unit, bigBlind, current, minRaise, raises, turn, board, players, finalPot, result: r } = table;
+      const open = phase === 'done' ? r.shown : opened;
+      return {
+        phase, hands, unit, bigBlind, current, minRaise, raises, finalPot, turn: at.seat(turn), button: at.seat(button), small: at.seat(small), big: at.seat(big), board: packCards(board),
+        players: at.by(players.map(({ cards: held, ...p }, s) => ({ ...p, cards: s === me || (open && !p.folded) ? packCards(held) : held.length }))),
+        result: phase === 'done' ? { won: at.by(r.won), net: at.by(r.net), pot: r.pot, shown: r.shown, pots: r.pots.map((p) => ({ ...p, winners: at.list(p.winners) })), back: { ...r.back, seat: at.seat(r.back.seat) } } : null,
+      };
+    }
+    function tell(what, seat = -1, more = {}) {
+      if (net) net.tell((me) => ({ view: sightFor(me), snap: what === 'back', ev: { what, seat: turner(me).seat(seat), ...more } }));
+    }
+
+    // --- Gemeinsamer Tisch: Gast ---
+    // Übernimmt die Sicht. Karten, die schon auf dem Tisch liegen, behalten ihr Objekt und bekommen beim Aufdecken ihr Gesicht.
+    function adopt({ players, board, result, ...view }, anew) {
+      const old = !anew && table;
+      const face = (list, had) => list.map((c, i) => Object.assign((had && had[i]) || {}, c));
+      table = new Poker({ stacks: [1, 1, 1, 1, 1], button: 0 });
+      Object.assign(table, view, {
+        board: face(readCards(board), old && old.board),
+        players: players.map((p, s) => ({ ...p, cards: face(Array.isArray(p.cards) ? readCards(p.cards) : Array.from({ length: p.cards }, () => ({})), old && old.players[s].cards) })),
+      });
+      for (const c of cards) c.key = keyOf(c.data);
+      if (result) table.result = { ...result, best: table.players.map((p) => (result.shown && !p.folded ? bestHand([...p.cards, ...table.board]) : null)) };
+    }
+    // Spielt nach, was der Spielleiter schickt, bis der Tisch zu ist.
+    async function follow() {
+      const here = net;
+      let fresh = true;
+      for (;;) {
+        const msg = await here.next();
+        if (!msg || !table || net !== here) { if (net === here) game.setBusy(false); return; }
+        game.setBusy(true);
+        mine = false;
+        const { view, ev, snap } = msg;
+        const start = !snap && ev.what === 'start';
+        const before = table.board.length;
+        adopt(view, start || snap || fresh);
+        if (start) await startHand(true);
+        else if (snap || fresh) { rebuild(); if (table.phase === 'done') { paid = true; showEnd(false); show(); } } else if (ev.what === 'open') await reveal();
+        else if (ev.what === 'deal') await showDeal(table.board.slice(before));
+        else if (ev.what === 'act') await showMove(ev.seat, ev);
+        // Mit dem letzten Zug oder der letzten Karte ist auch schon abgerechnet.
+        if (table.phase === 'done' && !paid) await finish();
+        fresh = false;
+        if (table.phase === 'bet' && table.turn === 0) yourTurn();
+        else { show(); if (table.phase === 'done') game.setBusy(false); }
+      }
     }
 
     async function reveal() {
@@ -299,9 +408,40 @@ globalThis.BJ = globalThis.BJ || {};
       await wait(350);
     }
 
+    // Die Meldung am Ende der Runde
+    function showEnd(record) {
+      const { result: { won, shown, best, pots, back }, players } = table;
+      const winners = won.map((n, i) => (n ? i : -1)).filter((i) => i >= 0);
+      const [top] = pots[0].winners;
+      const busted = (net ? [0, ...RIVALS] : RIVALS).filter((s) => !players[s].stack && players[s].cards.length);
+      live('pMessage', () => {
+        const { text: { money } } = game.style();
+        const name = (i) => (i ? game.called(i) : 'du');
+        const hand = shown ? ` mit ${WITH[best[top].name]}` : '';
+        let line;
+        const list = (seats) => seats.map(name).join(' und ');
+        if (pots.length > 1) {
+          // Wer nur einen Teil mitgehen konnte, spielt nur um den Haupttopf. Um den Rest spielen die anderen.
+          line = pots.map((p, i) => `${i ? 'Nebentopf' : 'Haupttopf'} ${p.amount}: ${list(p.winners)} mit ${WITH[best[p.winners[0]].name]}.`).join(' ');
+        } else if (winners.length > 1) line = `Geteilter Topf ${pots[0].amount}: ${list(winners)}${hand}.`;
+        else if (top === 0) line = shown ? `Du gewinnst ${won[0]} ${money}${hand}.` : `Alle passen. Der Topf mit ${won[0]} ${money} gehört dir.`;
+        else line = `${upper(name(top))} gewinnt ${won[top]} ${money}${hand}.`;
+        if (busted.length) line += ` ${upper(busted.map(name).join(' und '))} ${busted.length > 1 ? 'sind' : busted[0] ? 'ist' : 'bist'} pleite.`;
+        if (back.seat === 0 && back.amount) line += ` Nicht gedeckt und zurück an dich: ${back.amount} ${money}.`;
+        if (net && !again()) line += ` ${owner() < 0 ? 'Damit sind alle Spieler raus.' : owner() ? `Damit gehört ${name(owner())} der ganze Tisch.` : 'Damit gehört dir der ganze Tisch!'}`;
+        if (guest()) line += ` ${net.hostName} macht weiter.`;
+        return line + (record ? ' Neuer Rekord!' : '');
+      });
+      $('pMessage').hidden = false;
+    }
+    // Wer am gemeinsamen Tisch alles hat, sonst -1. again: Es lohnt sich noch eine Runde, mindestens zwei haben etwas, darunter ein Mensch.
+    const owner = () => { const rich = table.players.flatMap((p, s) => (p.stack ? [s] : [])); return rich.length === 1 ? rich[0] : -1; };
+    const again = () => owner() < 0 && table.players.some((p, s) => p.stack && (!s || game.who(s).name));
+
     async function finish() {
+      if (net && net.over) { game.setBusy(false); return; }
       const { result, players } = table;
-      const { won, net, shown, best, pots, back } = result;
+      const { won, net: gain, shown, best, pots } = result;
       const winners = won.map((n, i) => (n ? i : -1)).filter((i) => i >= 0);
       const [top] = pots[0].winners; // Den Haupttopf gewinnt das beste Blatt
       notes = {};
@@ -315,53 +455,48 @@ globalThis.BJ = globalThis.BJ || {};
       const inPlay = !folded;
       // Stand und Rekord sichern, bevor die Münzen wandern.
       const you = players[0].stack;
-      const record = you > save.best;
+      const record = !net && you > save.best;
       const oldBest = save.best;
       const lastOne = players.filter((p) => p.stack > 0).length === 1;
-      const busted = RIVALS.filter((s) => !players[s].stack && players[s].cards.length);
       const at = save.table;
-      Object.assign(save, { stacks: players.map((p) => p.stack), button: table.button, big: table.big, hands: table.hands, round: null });
-      if (you && lastOne) {
-        // Am nächsten Tisch bringen die Gegner halb so viel mit wie du.
-        const bring = max(POKER_START, round(you / 2));
-        Object.assign(save, { stacks: [you, ...RIVALS.map(() => bring)], button: -1, big: -1, hands: 0, unit: max(1, round(bring / 100)), table: at + 1 });
+      if (net) {
+        if (!guest()) net.keep(standing());
+        show();
+      } else {
+        Object.assign(save, { stacks: players.map((p) => p.stack), button: table.button, big: table.big, hands: table.hands, round: null });
+        if (you && lastOne) {
+          // Am nächsten Tisch bringen die Gegner halb so viel mit wie du.
+          const bring = max(POKER_START, round(you / 2));
+          Object.assign(save, { stacks: [you, ...RIVALS.map(() => bring)], button: -1, big: -1, hands: 0, unit: max(1, round(bring / 100)), table: at + 1 });
+        }
+        if (!you) Object.assign(save, fresh());
+        show();
+        save.best = max(save.best, you);
+        store();
       }
-      if (!you) Object.assign(save, fresh());
-      show();
-      save.best = max(save.best, you);
-      store();
-      live('pMessage', () => {
-        const { text: { money }, rivals } = game.style();
-        const name = (i) => (i ? called(rivals[i - 1]) : 'du');
-        const hand = shown ? ` mit ${WITH[best[top].name]}` : '';
-        let line;
-        const list = (seats) => seats.map(name).join(' und ');
-        if (pots.length > 1) {
-          // Wer nur einen Teil mitgehen konnte, spielt nur um den Haupttopf. Um den Rest spielen die anderen.
-          line = pots.map((p, i) => `${i ? 'Nebentopf' : 'Haupttopf'} ${p.amount}: ${list(p.winners)} mit ${WITH[best[p.winners[0]].name]}.`).join(' ');
-        } else if (winners.length > 1) line = `Geteilter Topf ${pots[0].amount}: ${list(winners)}${hand}.`;
-        else if (top === 0) line = shown ? `Du gewinnst ${won[0]} ${money}${hand}.` : `Alle passen. Der Topf mit ${won[0]} ${money} gehört dir.`;
-        else line = `${upper(name(top))} gewinnt ${won[top]} ${money}${hand}.`;
-        if (busted.length) line += ` ${upper(busted.map(name).join(' und '))} ${busted.length > 1 ? 'sind' : 'ist'} pleite.`;
-        if (back.seat === 0 && back.amount) line += ` Nicht gedeckt und zurück an dich: ${back.amount} ${money}.`;
-        return line + (record ? ' Neuer Rekord!' : '');
-      });
-      $('pMessage').hidden = false;
-      if (won[0] && net[0] > 0) {
+      showEnd(record);
+      if (won[0] && gain[0] > 0) {
         sound[shown && best[0].value >= 4 * 16 ** 5 ? 'blackjack' : 'win']();
         scene.hand.pose = 'fist';
-      } else if (inPlay && net[0] < 0) {
+      } else if (inPlay && gain[0] < 0) {
         sound.lose();
-        if (top) talk(top, 'win', game.style().rivals[top - 1].lines);
+        if (top) talk(top, 'win', game.style().rivals[game.who(top).figure].lines);
       }
       await wait(shown ? 700 : 300);
       await handOver(winners);
       paid = true;
       show();
       home();
-      if (!you) { await wait(1200); broke(oldBest); }
+      if (net) {
+        game.setBusy(false);
+        if (guest()) return;
+        $('pNext').textContent = again() ? 'Nächste Runde' : 'Neue Partie';
+        $('pAfter').hidden = false;
+        $('pNext').focus({ preventScroll: true });
+      } else if (!you) { await wait(1200); broke(oldBest); }
       else if (lastOne) { await wait(1000); cleared(you, at); }
       else {
+        $('pNext').textContent = 'Nächste Runde';
         $('pAfter').hidden = false;
         $('pNext').focus({ preventScroll: true });
       }
@@ -373,7 +508,7 @@ globalThis.BJ = globalThis.BJ || {};
       sheet({
         title: () => game.style().text.broke,
         text: () => `Der Tisch hat ${game.style().text.last}. Damit ist diese Poker-Partie vorbei.${best > POKER_START ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue ${POKER_START} ${game.style().text.money} für alle.`,
-        primary: 'Neues Spiel', onPrimary: open, secondary: 'Hauptmenü', onSecondary: game.leave,
+        primary: 'Neues Spiel', onPrimary: () => open(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
     function cleared(you, at) {
@@ -383,11 +518,38 @@ globalThis.BJ = globalThis.BJ || {};
       sheet({
         title: 'Tisch leer gespielt!',
         text: () => `Alle vier sind pleite, und du hast ${you} ${game.style().text.money}. Am ${at + 1}. Tisch bringen sie je ${bring} mit. Dein Gewinn bleibt im Spiel.`,
-        primary: 'Weiterspielen', onPrimary: open, secondary: 'Hauptmenü', onSecondary: game.leave,
+        primary: 'Weiterspielen', onPrimary: () => open(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
 
-    function open() {
+    // Setzt sich an den gemeinsamen Tisch.
+    function openShared() {
+      const { state } = net;
+      const total = POKER_START * 5;
+      const part = state && Array.isArray(state.stacks) && state.stacks.filter(Boolean).length > 1 ? state : null;
+      table = new Poker(part || {});
+      cards = [];
+      notes = {};
+      mine = opened = folded = false;
+      paid = true;
+      Object.assign(scene, { cards: [], coins: [], deckCount: 0 });
+      Object.assign(scene.hand, park(), { pose: 'rest', card: null });
+      $('pMessage').hidden = $('pAfter').hidden = true;
+      seatGuests();
+      show();
+      if (guest()) { follow(); return; }
+      net.snapshot = (me) => ({ view: sightFor(me) });
+      const old = state && state.round && Poker.revive(state.round, total);
+      if (!old) { startHand(); return; }
+      table = old;
+      rebuild();
+      tell('back');
+      proceed();
+    }
+
+    function open(link = null) {
+      net = link;
+      if (net) { openShared(); return; }
       if (paused) {
         // Weiter mit der Runde, die beim Gang ins Menü offen blieb
         table = paused;
@@ -414,37 +576,39 @@ globalThis.BJ = globalThis.BJ || {};
     // Baut den Tisch wieder auf, der beim Schließen des Spiels offen war, und spielt weiter.
     function carryOn(old) {
       table = old;
+      rebuild(save.round);
+      proceed();
+    }
+    function rebuild({ notes: said = {}, coins: seen = 0 } = {}) {
       const { players, board } = table;
-      const put = (seat) => (data, i) => ({ seat, i, data, key: data.suit + data.rank, x: 0, y: 0, faceUp: seat === 0 || seat === 'board', flip: 1, lift: 0 });
+      const put = (seat) => (data, i) => ({ seat, i, data, key: keyOf(data), x: 0, y: 0, faceUp: seat === 0 || seat === 'board' || (table.phase === 'done' && table.result.shown), flip: 1, lift: 0 });
       cards = [...players.flatMap((p, seat) => (p.folded ? [] : p.cards.map(put(seat)))), ...board.map(put('board'))];
       notes = {};
-      const said = save.round.notes || {};
       for (const seat of RIVALS) if (typeof said[seat] === 'string') notes[seat] = said[seat].slice(0, 20);
       mine = false;
       paid = false;
       folded = players[0].folded;
       const pot = table.phase === 'done' ? table.finalPot : table.pot;
-      const seen = save.round.coins;
-      const count = whole(seen, 1) ? min(MAX_COINS, seen) : min(MAX_COINS, max(2, Math.ceil(pot / (5 * table.unit))));
+      const count = net && table.phase === 'done' ? 0 : whole(seen, 1) ? min(MAX_COINS, seen) : min(MAX_COINS, max(2, Math.ceil(pot / (5 * table.unit))));
       Object.assign(scene, { cards: [...cards], coins: Array.from({ length: count }, () => ({ x: 0, y: 0 })), deckCount: 0 });
       Object.assign(scene.hand, { pose: 'rest', card: null });
       $('pMessage').hidden = $('pAfter').hidden = true;
       game.setBusy(true);
       refresh(true);
-      proceed();
     }
     function seatGuests() {
-      scene.guests = RIVALS.filter((s) => table.players[s].stack || table.players[s].cards.length).map((s) => ({ index: s - 1, x: seatX(s) }));
+      scene.guests = RIVALS.filter((s) => table.players[s].stack || table.players[s].cards.length).map((s) => ({ index: game.who(s).figure, x: seatX(s) }));
     }
 
     // Gibt zurück, ob der Tisch offen war.
     function close() {
       if (!table) return false;
-      if (mine) {
+      if (net) { cards = []; mine = false; } else if (mine) {
         paused = table;
         coins = scene.coins;
       } else cards = [];
       table = null;
+      net = null;
       Object.assign(scene, { cards: [], coins: [], guests: null, deckCount: 52 });
       return true;
     }
@@ -452,7 +616,7 @@ globalThis.BJ = globalThis.BJ || {};
     $('pFold').onclick = () => act('fold');
     $('pCall').onclick = () => act('call');
     $('pRaise').onclick = () => act('raise');
-    $('pNext').onclick = () => { if (!$('pAfter').hidden) { $('pAfter').hidden = true; startHand(); } };
+    $('pNext').onclick = () => { if (!$('pAfter').hidden) { $('pAfter').hidden = true; if (net && !again()) table = new Poker(); startHand(); } };
     for (const b of $('pRaises').children) {
       b.onclick = () => {
         if (!mine) return;

@@ -1,7 +1,8 @@
 // Schocken: Ablauf, Bewegung und Bedienung. Gezählt wird, wie viele Partien in Folge du nicht verlierst.
+// Am gemeinsamen Tisch rechnet nur der Spielleiter, ein Gast bekommt nach jedem Zug seine Sicht (sightFor) und spielt sie nach.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, called, whole } = BJ;
+  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, turner } = BJ;
   const KEY = 'siebzehn-und-vier-schocken';
   const SEATS = [0, ...RIVALS];
   const $ = (id) => document.getElementById(id);
@@ -23,6 +24,10 @@ globalThis.BJ = globalThis.BJ || {};
     let shownLost = null; // Verlorene Hälften erscheinen erst, wenn der letzte Becher aufgedeckt ist
     let next = null; // Was der Knopf nach der Runde tut
 
+    let net = null; // gemeinsamer Tisch, sonst null. Serie und Rekord bleiben dort unberührt.
+    let rounds = 0; // Runden am gemeinsamen Tisch
+    const guest = () => !!net && !net.isHost;
+
     // --- Spielstand ---
     const fresh = () => ({ lids: null, pile: SCHOCK_LIDS, lost: [], begin: null, rounds: 0, round: null });
     let save = { ...fresh(), streak: 0, best: 0 };
@@ -39,9 +44,18 @@ globalThis.BJ = globalThis.BJ || {};
     if (!whole(save.streak)) save.streak = 0;
     if (!whole(save.best) || save.best < save.streak) save.best = save.streak;
     const store = () => write(KEY, save);
-    const keep = () => { Object.assign(save, { lids: [...table.lids], pile: table.pile, lost: [...table.lost], begin: table.begin, round: null }); store(); };
+    const standing = () => ({ lids: [...table.lids], pile: table.pile, lost: [...table.lost], begin: table.begin, rounds, round: null });
+    const keep = () => {
+      if (net) { net.keep(standing()); return; }
+      Object.assign(save, { lids: [...table.lids], pile: table.pile, lost: [...table.lost], begin: table.begin, round: null });
+      store();
+    };
     // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
-    const keepRound = () => { save.round = table.pack(); store(); };
+    const keepRound = () => {
+      if (net) { net.keep({ ...standing(), round: table.pack() }); return; }
+      save.round = table.pack();
+      store();
+    };
 
     // --- Plätze auf dem Tisch ---
     const { round, min, max } = Math;
@@ -115,8 +129,8 @@ globalThis.BJ = globalThis.BJ || {};
       $('sLids').textContent = lidsOf(0);
       $('sMarks').replaceChildren(...marks(0));
       $('sHalf').textContent = ['1. Hälfte', '2. Hälfte', 'Finale'][half - 1];
-      $('sBest').textContent = `Rekord ${save.best}`;
-      $('sStreak').textContent = `Serie ${save.streak}`;
+      $('sBest').textContent = net ? `Runde ${rounds + (phase === 'done' ? 0 : 1)}` : `Rekord ${save.best}`;
+      $('sStreak').textContent = net ? `Tisch ${net.code}` : `Serie ${save.streak}`;
       const pile = shownPile();
       const dark = table.dark && phase !== 'idle' && phase !== 'call';
       const active = thrower ?? table.turn; // -1, wenn alle fertig sind
@@ -126,14 +140,14 @@ globalThis.BJ = globalThis.BJ || {};
       place($('sPile'), pileX(), L.boardY + 33);
       for (const seat of RIVALS) {
         showPlate(seat, {
-          hidden: !scene.guests.some((g) => g.index === seat - 1),
+          hidden: !scene.guests.some((g) => g.seat === seat),
           parts: [icon(), String(lidsOf(seat)), ...marks(seat)],
           active: active === seat,
           folded: phase !== 'done' && !field.includes(seat),
         });
         showNote(seat, notes[seat], min(L.boardY - 12, L.dealerY + CARD_H - 9));
       }
-      const seen = !places[0].over;
+      const seen = places.length > 0 && !places[0].over;
       const covered = !seen && phase !== 'call' && phase !== 'idle' && table.players[0].used > 0 && table.blind(0);
       $('sHand').hidden = !seen && !covered;
       // Die gedrehte Sechs gilt erst mit dem nächsten Wurf, bis dahin gibt es noch keinen neuen Wurfnamen.
@@ -238,7 +252,8 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     // --- Runde ---
-    async function startRound() {
+    // ev: am gemeinsamen Tisch die Nachricht des Spielleiters. Dann steht table schon.
+    async function startRound(ev) {
       game.setBusy(true);
       hush();
       mine = false;
@@ -247,33 +262,41 @@ globalThis.BJ = globalThis.BJ || {};
       notes = {};
       shownLids = null;
       $('sMessage').hidden = $('sAfter').hidden = true;
-      if (!table.field.includes(0)) { await playOut(); return; }
-      table.start();
-      keepRound();
+      shownLost = null;
+      thrower = null;
+      if (!net && !table.field.includes(0)) { await playOut(); return; }
+      if (!ev) {
+        table.start();
+        keepRound();
+        tell('start');
+      }
       seatGuests();
       setPlaces();
       show();
       Object.assign(scene.hand, { pose: 'rest' });
       home();
       await wait(250);
-      proceed();
+      if (!ev) proceed();
     }
 
+    function yourTurn() {
+      const me = table.players[0];
+      mine = true;
+      // Einsen und zuvor Gehaltenes bleiben von selbst liegen, ein Tipp ändert das.
+      held = me.dice.map((v, i) => v === 1 || !!me.held[i]);
+      turned = -1;
+      arrange();
+      show();
+      game.setBusy(false);
+      $(me.used && rateDice(me.dice, table.whole(0)).value > 800 ? 'sStay' : 'sRoll').focus({ preventScroll: true });
+    }
     async function proceed() {
       while (table.phase === 'call' || table.phase === 'roll') {
+        if (net && net.over) { game.setBusy(false); return; }
         const seat = table.turn;
-        if (seat === 0) {
-          const me = table.players[0];
-          mine = true;
-          // Einsen und zuvor Gehaltenes bleiben von selbst liegen, ein Tipp ändert das.
-          held = me.dice.map((v, i) => v === 1 || !!me.held[i]);
-          turned = -1;
-          arrange();
-          show();
-          game.setBusy(false);
-          $(me.used && rateDice(me.dice, table.whole(0)).value > 800 ? 'sStay' : 'sRoll').focus({ preventScroll: true });
-          return;
-        }
+        if (seat === 0) { yourTurn(); return; }
+        if (net && net.human(seat) && await humanTurn(seat)) continue;
+        if (net && net.over) continue;
         await rivalTurn(seat);
       }
       await finish();
@@ -284,41 +307,73 @@ globalThis.BJ = globalThis.BJ || {};
       show();
       if (table.phase === 'call') {
         await wait(350);
-        const dark = callsDark(table.view(seat), temper);
-        table.call(dark);
-        keepRound();
-        if (dark) { talk(seat, 'dark', game.style().schock); notes[seat] = 'Dunkel!'; show(); await wait(900); }
+        await perform(seat, callsDark(table.view(seat), temper) ? 'dark' : 'roll');
+        return;
       }
-      while (table.phase === 'roll' && table.turn === seat) {
-        const p = table.players[seat];
-        const m = p.used ? decideSchock(table.view(seat), temper) : { move: 'roll' };
-        if (m.move === 'stay') {
-          table.stay();
-          keepRound();
-        } else {
-          table.roll(m.hold, m.six);
-          keepRound();
-          thrower = seat;
-          // Was liegen bleibt, liegt offen neben dem Becher.
-          const spot = places[seat];
-          Object.assign(spot, { over: true, laid: p.out.length });
-          spot.dice.forEach((d, i) => Object.assign(d, { v: p.out[i] || 1, show: i < p.out.length }, dieSpot(seat, i)));
-          Object.assign(spot.cup, cupSpot(seat), { show: true });
-          notes[seat] = table.dark ? 'Dunkel' : `${p.used}. Wurf`;
+      const m = table.players[seat].used ? decideSchock(table.view(seat), temper) : { move: 'roll' };
+      await perform(seat, m.move, m.hold, m.six);
+    }
+    // Führt einen Zug aus: 'dark' (Ansage und Wurf), 'roll' oder 'stay'.
+    async function perform(seat, move, hold, six) {
+      const dark = move === 'dark';
+      if (table.phase === 'call') table.call(dark);
+      if (move === 'stay') table.stay();
+      else table.roll(hold, six);
+      keepRound();
+      tell(move, seat);
+      await showMove(seat, move);
+    }
+    async function showMove(seat, move) {
+      const p = table.players[seat];
+      const spot = places[seat];
+      if (!seat) {
+        held = [];
+        turned = -1;
+        if (move === 'stay') {
+          // Wer stehen lässt, dreht nichts um.
+          p.dice.forEach((v, i) => { spot.dice[i].v = v; });
+          arrange();
+          sound.tap();
           show();
-          await shake(seat);
-          // Nur der letzte erlaubte Wurf bleibt unter dem Becher.
-          if (table.open(seat)) {
-            await lift(seat);
-            notes[seat] = rateDice(p.dice, table.whole(seat)).name;
-            show();
-            await wait(520);
-          } else await wait(table.dark ? 60 : 260);
-          thrower = null;
+          await wait(150);
+          return;
         }
+        thrower = 0;
+        // Was liegen bleibt, wartet offen neben dem Becher.
+        spot.over = true;
+        spot.waiting = [0, 1, 2].filter((i) => p.held[i]);
+        spot.dice.forEach((d, i) => Object.assign(d, { v: p.dice[i], show: p.held[i] }, dieSpot(0, i)));
         show();
+        $('sHand').hidden = true;
+        await shake(0);
+        if (!table.blind(0)) await peek();
+        else { home(); show(); await wait(250); }
+        thrower = null;
+        return;
       }
-      if (!table.dark && !table.open(seat)) { notes[seat] = throws(table.players[seat].used); show(); }
+      if (move !== 'stay') {
+        thrower = seat;
+        if (move === 'dark') { talk(seat, 'dark', game.style().schock); notes[seat] = 'Dunkel!'; show(); await wait(900); }
+        // Was liegen bleibt, liegt offen neben dem Becher.
+        Object.assign(spot, { over: true, laid: p.out.length });
+        spot.dice.forEach((d, i) => Object.assign(d, { v: p.out[i] || 1, show: i < p.out.length }, dieSpot(seat, i)));
+        Object.assign(spot.cup, cupSpot(seat), { show: true });
+        notes[seat] = table.dark ? 'Dunkel' : `${p.used}. Wurf`;
+        show();
+        await shake(seat);
+        // Nur der letzte erlaubte Wurf bleibt unter dem Becher.
+        if (table.open(seat)) {
+          await lift(seat);
+          notes[seat] = rateDice(p.dice, table.whole(seat)).name;
+          show();
+          await wait(520);
+        } else {
+          await wait(table.dark ? 60 : 260);
+          if (!table.dark) notes[seat] = throws(p.used);
+        }
+        thrower = null;
+      }
+      show();
     }
 
     async function act(move) {
@@ -328,46 +383,90 @@ globalThis.BJ = globalThis.BJ || {};
       if (move === 'stay' ? !table.options.stay : !calling && me.used && heldCount() > 2) return;
       mine = false;
       game.setBusy(true);
-      if (calling) table.call(move === 'dark');
-      if (move === 'stay') {
-        // Wer stehen lässt, dreht nichts um.
-        turned = -1;
-        held = [];
-        me.dice.forEach((v, i) => { places[0].dice[i].v = v; });
-        arrange();
-        table.stay();
-        keepRound();
-        sound.tap();
+      const hold = [0, 1, 2].filter((i) => held[i]);
+      const six = turned;
+      if (guest()) { // Der Spielleiter führt den Zug aus und schickt ihn an alle zurück.
         show();
-        await wait(150);
-      } else {
-        table.roll([0, 1, 2].filter((i) => held[i]), turned);
-        keepRound();
-        thrower = 0;
-        held = [];
-        turned = -1;
-        // Was liegen bleibt, wartet offen neben dem Becher.
-        const p = places[0];
-        p.over = true;
-        p.waiting = [0, 1, 2].filter((i) => me.held[i]);
-        p.dice.forEach((d, i) => Object.assign(d, { v: me.dice[i], show: me.held[i] }, dieSpot(0, i)));
-        show();
-        $('sHand').hidden = true;
-        await shake(0);
-        if (!table.blind(0)) await peek();
-        else { home(); show(); await wait(250); }
-        thrower = null;
+        net.act({ move, hold, six });
+        return;
       }
+      await perform(0, move, hold, six);
       await proceed();
     }
 
-    async function finish() {
+    // --- Gemeinsamer Tisch: Spielleiter ---
+    // Wartet auf einen Mitspieler. false heißt: Er ist weg, der Computer spielt für ihn.
+    async function humanTurn(seat) {
+      show();
+      for (;;) {
+        const act = await net.wait(seat);
+        if (!act) return false;
+        const { move, hold, six } = act;
+        const me = table.players[seat];
+        const calling = table.phase === 'call';
+        const fine = Array.isArray(hold) && hold.length < 3 && new Set(hold).size === hold.length && hold.every((i) => whole(i, 0, 2)) && whole(six, -1, 2);
+        const o = table.options;
+        const stays = fine ? hold.length + (six < 0 ? 0 : 1) : 3;
+        const ok = move === 'stay' ? o.stay : calling ? move === 'dark' || move === 'roll'
+          : move === 'roll' && o.roll && fine && stays < 3 && !hold.includes(six) && (!stays || me.used) && (six < 0 || o.sixes.includes(six));
+        if (ok) { await perform(seat, move, calling ? [] : hold, calling ? -1 : six); return true; }
+        net.refuse(seat);
+      }
+    }
+    // Was der Mitspieler auf Platz me sehen darf, mit ihm selbst auf Platz 0. Verdeckte Würfel sind 0, auch seine eigenen.
+    function sightFor(me) {
+      const at = turner(me);
+      const { phase, turn, begin, order, dark, limit, pile, lids, lost, players, result: r } = table;
+      return {
+        phase, dark, limit, pile, rounds, turn: at.seat(turn), begin: at.seat(begin), order: at.list(order), lids: at.by(lids), lost: at.list(lost),
+        players: at.by(players.map((p, s) => ({ ...p, dice: phase === 'done' || (p.used && table.open(s)) ? p.dice : p.dice.map((d, i) => (p.held[i] ? d : 0)) }))),
+        result: phase === 'done' && r ? { ...r, best: at.seat(r.best), worst: at.seat(r.worst), shit: at.seat(r.shit), from: at.seat(r.from), loser: at.seat(r.loser), match: at.seat(r.match), field: at.list(r.field), rated: at.by(r.rated) } : null,
+      };
+    }
+    function tell(what, seat = -1, before = null) {
+      if (net) net.tell((me) => {
+        const at = turner(me);
+        return { view: sightFor(me), snap: what === 'back', ev: { what, seat: at.seat(seat), before: before && { pile: before.pile, lids: at.by(before.lids), lost: at.list(before.lost) } } };
+      });
+    }
+
+    // --- Gemeinsamer Tisch: Gast ---
+    function adopt({ rounds: n, order = [], ...view }) {
+      table = Object.assign(new Schock({ begin: 0 }), view, { order });
+      rounds = n;
+    }
+    // Spielt nach, was der Spielleiter schickt, bis der Tisch zu ist.
+    async function follow() {
+      const here = net;
+      for (;;) {
+        const msg = await here.next();
+        if (!msg || !table || net !== here) { if (net === here) game.setBusy(false); return; }
+        game.setBusy(true);
+        mine = false;
+        const { view, ev, snap } = msg;
+        const fresh = snap || !places.length;
+        adopt(view);
+        if (!fresh && ev.what === 'start') await startRound(true);
+        else if (fresh) { rebuild(); if (table.phase === 'done') showEnd(); } else {
+          $('sMessage').hidden = true;
+          if (ev.what === 'show') await finish(ev.before);
+          else await showMove(ev.seat, ev.what);
+        }
+        if (table.phase === 'call' || table.phase === 'roll') { if (table.turn === 0) yourTurn(); else show(); } else game.setBusy(false);
+      }
+    }
+
+    // before: Deckel vor der Abrechnung. Bei einem Gast hat der Spielleiter schon abgerechnet.
+    async function finish(before = null) {
       const { dark, order } = table;
-      shownLids = Object.assign([...table.lids], { pile: table.pile });
+      const old = before || { lids: [...table.lids], pile: table.pile, lost: [...table.lost] };
+      shownLids = Object.assign([...old.lids], { pile: old.pile });
+      shownLost = [...old.lost];
       show();
       await wait(dark ? 500 : 300);
-      shownLost = [...table.lost];
-      const r = table.settle();
+      if (net && net.over) { game.setBusy(false); return; }
+      const r = before ? table.result : table.settle();
+      if (net && !before) { rounds++; keep(); tell('show', -1, old); }
       for (const seat of order) {
         // Verdecktes kommt einer nach dem anderen auf den Tisch
         if (!places[seat].over) continue;
@@ -378,13 +477,12 @@ globalThis.BJ = globalThis.BJ || {};
       }
       shownLost = null;
       show();
-      save.rounds++;
-      const over = conclude(r);
-      live('sMessage', () => resultText(r));
-      $('sMessage').hidden = false;
+      if (!net) save.rounds++;
+      const over = net ? null : conclude(r);
+      showEnd();
       places.forEach((p, seat) => p.dice.forEach((d) => { d.dim = order.includes(seat) && seat !== r.best && seat !== r.worst && seat !== r.shit; }));
       if (r.worst === 0) { sound.lose(); talk(r.best || RIVALS.find((s) => order.includes(s)), 'win', game.style().schock); if (r.all) game.quake(3, 260); }
-      else if (r.best === 0) { sound[r.all ? 'blackjack' : 'win'](); scene.hand.pose = 'fist'; }
+      else if (r.best === 0 && order.includes(0)) { sound[r.all ? 'blackjack' : 'win'](); scene.hand.pose = 'fist'; }
       await wait(500);
       if (r.all) {
         // Alle Deckel wandern, vom Stapel und von den anderen.
@@ -395,10 +493,35 @@ globalThis.BJ = globalThis.BJ || {};
       shownLids = null;
       show();
       home();
-      await offer(over);
+      if (net) offerShared(); else await offer(over);
+    }
+    // Die Meldung am Ende der Runde
+    function showEnd() {
+      const r = table.result;
+      live('sMessage', () => {
+        if (!net) return resultText(r);
+        const end = r.match === null ? '' : ` Damit ${r.match ? `hat ${name(r.match)}` : 'hast du'} die Partie verloren.`;
+        return `${resultText(r)}${end}${guest() ? ` ${net.hostName} macht weiter.` : ''}`;
+      });
+      $('sMessage').hidden = false;
+    }
+    // Am gemeinsamen Tisch spielen alle Hälften bis zum Ende, auch ohne dich. Weiter geht es, wenn der Spielleiter tippt.
+    function offerShared() {
+      game.setBusy(false);
+      if (guest()) return;
+      const { loser, match } = table.result;
+      const final = match === null && table.lost.length === 2;
+      $('sNext').textContent = match !== null ? 'Neue Partie' : loser === null ? 'Nächste Runde' : final ? 'Ins Finale' : 'Zweite Hälfte';
+      next = () => {
+        if (match !== null) table = new Schock({ begin: match });
+        else if (loser !== null) table.nextHalf();
+        startRound();
+      };
+      $('sAfter').hidden = false;
+      $('sNext').focus({ preventScroll: true });
     }
 
-    const name = (seat) => (seat ? called(game.style().rivals[seat - 1]) : 'du');
+    const name = (seat) => (seat ? game.called(seat) : 'du');
     function resultText(r) {
       const before = r.shit === null ? '' : ` wie vorher ${name(r.shit)}`; // „Mit ist Shit“ hat die Runde entschieden
       const verb = (seat, you, other) => `${upper(name(seat))} ${seat ? other : you}`;
@@ -442,7 +565,7 @@ globalThis.BJ = globalThis.BJ || {};
         next = () => { table.nextHalf(); startRound(); };
       } else {
         $('sNext').textContent = inIt ? 'Nächste Runde' : 'Weiter ohne dich';
-        next = startRound;
+        next = () => startRound();
         if (!inIt) live('sMessage', ((old) => () => `${old()} Du hast keine Deckel und bist raus aus dieser Hälfte.`)(messageNow()));
       }
       $('sAfter').hidden = false;
@@ -497,10 +620,35 @@ globalThis.BJ = globalThis.BJ || {};
 
     function seatGuests() {
       const seats = table.final && table.phase !== 'done' ? table.lost.filter(Boolean) : table.phase === 'done' && table.result.half === 3 ? table.order.filter(Boolean) : RIVALS;
-      scene.guests = seats.map((s) => ({ index: s - 1, x: seatX(s) }));
+      scene.guests = seats.map((s) => ({ seat: s, index: game.who(s).figure, x: seatX(s) }));
     }
 
-    function open() {
+    // Setzt sich an den gemeinsamen Tisch.
+    function openShared() {
+      const { state } = net;
+      const part = state && state.lids && state.lost.length < 3 && !(state.lost.length === 2 && state.lost[0] === state.lost[1]) ? state : null;
+      rounds = (state && state.rounds) || 0;
+      table = new Schock(part ? { ...part, begin: part.begin ?? undefined } : {});
+      // Eine volle Hälfte: Alle Deckel liegen bei einem, es geht mit der nächsten weiter.
+      if (part && !part.round && table.lids.some((n) => n === SCHOCK_LIDS)) table.nextHalf();
+      Object.assign(scene, { cards: [], coins: [], deckCount: 0 });
+      Object.assign(scene.hand, park(), { pose: 'rest', card: null });
+      mine = false;
+      notes = {};
+      shownLids = shownLost = thrower = null;
+      places = [];
+      $('sMessage').hidden = $('sAfter').hidden = true;
+      seatGuests();
+      setPlaces();
+      show();
+      if (guest()) { places = []; follow(); return; }
+      net.snapshot = (me) => ({ view: sightFor(me) });
+      if (part && part.round && table.revive(part.round, true)) { tell('back'); carryOn(); } else startRound();
+    }
+
+    function open(link = null) {
+      net = link;
+      if (net) { openShared(); return; }
       if (paused) {
         table = paused;
         paused = null;
@@ -533,25 +681,31 @@ globalThis.BJ = globalThis.BJ || {};
         title: 'Spielstand beschädigt',
         text: all ? `Die angefangene Partie ließ sich aus dem Spielstand nicht wiederherstellen und beginnt neu.${save.best ? ` Deine Serie (${save.streak}) und dein Rekord (${save.best}) bleiben.` : ''}`
           : 'Die angefangene Runde ließ sich nicht wiederherstellen und beginnt neu. Deckel, Serie und Rekord bleiben.',
-        primary: 'Weiter', onPrimary: startRound, secondary: 'Hauptmenü', onSecondary: game.leave,
+        primary: 'Weiter', onPrimary: () => startRound(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
     // Baut die Runde wieder auf, die beim Schließen des Spiels offen war, und spielt weiter.
     async function carryOn() {
+      rebuild();
+      await wait(250);
+      proceed();
+    }
+    function rebuild() {
       game.setBusy(true);
       mine = false;
       held = [];
       turned = -1;
       notes = {};
-      shownLids = null;
+      shownLids = shownLost = thrower = null;
       $('sMessage').hidden = $('sAfter').hidden = true;
       seatGuests();
       setPlaces();
+      const done = table.phase === 'done';
       for (const seat of table.order) {
         const p = table.players[seat];
         if (!p.used) continue;
         const spot = places[seat];
-        const seen = seat ? table.open(seat) : !table.blind(0);
+        const seen = done || (seat ? table.open(seat) : !table.blind(0));
         spot.over = !seen;
         if (seat) {
           spot.laid = p.out.length;
@@ -565,14 +719,15 @@ globalThis.BJ = globalThis.BJ || {};
       }
       arrange();
       show();
-      await wait(250);
-      proceed();
     }
 
     // Gibt zurück, ob der Tisch offen war.
     function close() {
       if (!table) return false;
-      if (mine) paused = table;
+      if (mine && !net) paused = table;
+      mine = false;
+      if (net) places = [];
+      net = null;
       table = null;
       Object.assign(scene, { cups: [], dice: [], lids: [], guests: null, deckCount: 52 });
       return true;
@@ -599,8 +754,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (!table) return;
       if (moved) {
         seatGuests();
-        arrange();
-        hand();
+        if (places.length) { arrange(); hand(); }
         Object.assign(scene.hand, park());
       }
       show();

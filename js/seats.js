@@ -22,10 +22,10 @@ globalThis.BJ = globalThis.BJ || {};
       showPlate(seat, { hidden, parts, active, folded }) {
         const plate = $(plateId + seat);
         plate.hidden = hidden;
-        const { name, figure } = game.who(seat);
+        const { name, figure, away } = game.who(seat);
         plate.firstChild.textContent = name || game.style().rivals[figure].short;
         plate.classList.toggle('human', !!name);
-        plate.lastChild.replaceChildren(...parts);
+        plate.lastChild.replaceChildren(...parts, ...(away ? [' · weg'] : []));
         plate.classList.toggle('active', active);
         plate.classList.toggle('folded', folded);
         place(plate, seatX(seat), scene.L.horizon);

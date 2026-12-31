@@ -1,7 +1,7 @@
 // Mit Freunden: Tisch öffnen, beitreten, wer sitzt wo. Die Verbindung selbst steckt in net.js, das Spiel in den Tischen.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Room, cleanCode, cleanName, CODE_LENGTH } = BJ;
+  const { Room, Link, cleanCode, cleanName, CODE_LENGTH } = BJ;
   const KEYS = { host: 'siebzehn-und-vier-tisch', guest: 'siebzehn-und-vier-gast' }; // zwei Spielstände, damit beides im selben Browser geht
   const NAME_KEY = 'siebzehn-und-vier-name';
   const KEPT = 12 * 3600 * 1000; // So lange lässt sich ein Tisch fortsetzen.
@@ -15,9 +15,12 @@ globalThis.BJ = globalThis.BJ || {};
   const $ = (id) => document.getElementById(id);
 
   // games: je Spiel { label, open(room) }. changed: Mitspieler haben gewechselt. closed(text): Tisch zu, ohne dass du gegangen bist.
-  function together({ load, keep, signal, games, changed, closed }) {
+  // swap(open): das laufende Spiel verlassen und dann open aufrufen.
+  function together({ load, keep, signal, games, changed, closed, swap }) {
     let room = null;
     let playing = false;
+    let link = null; // das laufende Spiel am Tisch
+    let swapping = false;
     let since = 0; // seit wann ein Gast sucht
     let lock = null;
     const box = $('friends');
@@ -46,7 +49,7 @@ globalThis.BJ = globalThis.BJ || {};
         const { why } = room;
         const was = playing;
         room = null;
-        playing = false;
+        playing = swapping = false;
         show();
         if (why === 'selbst' || why === 'pause') return;
         if (was) { box.close(); closed(WHY[why]); } else note(WHY[why]);
@@ -55,13 +58,40 @@ globalThis.BJ = globalThis.BJ || {};
       if (!playing && !room.isHost && room.me > 0 && room.started) play();
       show();
       if (playing) changed();
+      // Der Spielleiter hat das Spiel gewechselt.
+      if (playing && !swapping && link.closed && room.queue.length) move(room.queue[0].game);
+    }
+    function move(game) {
+      const mine = room;
+      swapping = true;
+      link.close();
+      if (box.open) box.close();
+      swap(() => {
+        swapping = false;
+        if (room !== mine || !games[game]) return;
+        sit(game);
+      });
+    }
+    function sit(game) {
+      room.game = game;
+      link = new Link(room, game);
+      games[game].open(link);
+      show();
+      update(room);
+    }
+    function choose(game) {
+      if (!room || !room.isHost || room.game === game || swapping) return;
+      if (!playing) room.game = game;
+      else move(game);
+      room.save();
+      room.beat();
+      show();
     }
     function play() {
       playing = true;
       if (box.open) box.close();
       if (room.isHost && !room.started) { room.started = true; room.save(); room.beat(); }
-      games[room.game].open(room);
-      show();
+      sit(room.game);
     }
 
     // --- Anzeige ---
@@ -69,7 +99,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (!room.up) return Date.now() - since > 12000 ? 'Keine Verbindung. Prüfe dein Internet, manche WLANs sperren so etwas. Im Mobilfunk klappt es meist.' : 'Verbinde …';
       if (room.isHost) return room.guests.length ? '' : 'Verbunden. Gib den anderen den Code.';
       if (room.me < 0) return Date.now() - since > 12000 ? 'Unter diesem Code meldet sich niemand. Stimmt er, und ist das Spiel beim Spielleiter offen?' : 'Suche den Tisch …';
-      return room.linked ? `Du sitzt am Tisch. ${room.hostName} startet das Spiel.` : `${room.hostName} ist gerade weg.`;
+      return room.linked ? `Du sitzt am Tisch. ${room.hostName} startet ${games[room.game]?.label || 'das Spiel'}.` : `${room.hostName} ist gerade weg.`;
     }
     function show() {
       $('showTable').hidden = !playing;
@@ -99,7 +129,9 @@ globalThis.BJ = globalThis.BJ || {};
       $('fState').textContent = text;
       $('fState').hidden = !text;
       $('fGo').hidden = !room.isHost || playing;
-      $('fGo').textContent = `${games[room.game].label} ${room.started ? 'fortsetzen' : 'starten'}`;
+      $('fGo').textContent = `${games[room.game]?.label} ${room.states[room.game] ? 'fortsetzen' : 'starten'}`;
+      $('fGames').hidden = !room.isHost;
+      for (const b of $('fGames').children) b.setAttribute('aria-pressed', b.dataset.game === room.game);
       $('fShare').hidden = !room.isHost && room.me < 0;
       $('fLeave').hidden = playing;
       $('fLeave').textContent = room.isHost ? 'Tisch schließen' : 'Abbrechen';
@@ -144,6 +176,12 @@ globalThis.BJ = globalThis.BJ || {};
       lock = null;
     }
 
+    $('fGames').append(...Object.entries(games).map(([id, { label }]) => {
+      const b = Object.assign(document.createElement('button'), { className: 'btn', textContent: label });
+      b.dataset.game = id;
+      b.onclick = () => choose(id);
+      return b;
+    }));
     $('withFriends').onclick = openBox;
     $('showTable').onclick = openBox;
     $('fClose').onclick = () => box.close();

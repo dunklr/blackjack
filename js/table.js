@@ -1,7 +1,8 @@
 // Roulettetisch: Setzfeld, Wurf und Abrechnung. Hat eine eigene Kasse und einen eigenen Rekord.
+// Am gemeinsamen Tisch setzt jeder für sich aus seiner eigenen Kasse. Dreht der Spielleiter, sammelt er die Einsätze ein, wirft und rechnet für alle ab.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Roulette, ROULETTE_FIELDS: FIELDS, WHEEL, PURSE, colorOf, slotAngle, WHEEL_R, sound, whole } = BJ;
+  const { Roulette, ROULETTE_FIELDS: FIELDS, WHEEL, PURSE, colorOf, slotAngle, WHEEL_R, sound, whole, turner } = BJ;
   const KEY = 'siebzehn-und-vier-roulette';
   const CHIPS = [1, 5, 10, 25, 100];
   const COLOR_NAMES = { red: 'Rot', black: 'Schwarz', green: 'Null' };
@@ -15,6 +16,11 @@ globalThis.BJ = globalThis.BJ || {};
     let flight = null; // der laufende Wurf. Alte Abläufe erkennen daran, dass sie nicht mehr dran sind.
     let chip = 10;
     let shownBest = PURSE;
+    let net = null; // gemeinsamer Tisch, sonst null. Deine eigene Kasse bleibt dort unberührt.
+    let pot = null; // am gemeinsamen Tisch: { golds je Platz, history, rounds, spin: letzter Wurf }
+    let closing = false; // Der Spielleiter sammelt die Einsätze ein
+    const guest = () => !!net && !net.isHost;
+    const COLLECT = 5000; // so lange wartet er höchstens auf den Einsatz eines Gastes
 
     // --- Kasse ---
     // stack: Einsätze auf dem Feld, sie zählen in gold noch mit. spun: Wurf, dessen Ergebnis noch nicht zu sehen war.
@@ -31,6 +37,7 @@ globalThis.BJ = globalThis.BJ || {};
     for (const key of ['last', 'stack']) save[key] = save[key].filter((b) => Array.isArray(b) && FIELDS[b[0]] && whole(b[1], 1));
     save.history = save.history.filter((n) => WHEEL.includes(n));
     function store() {
+      if (net) return;
       // Was noch auf dem Feld liegt, gehört dir.
       if (round) Object.assign(save, { gold: round.gold + round.staked, last: round.last, stack: [...round.stack] });
       keep(KEY, save);
@@ -79,12 +86,16 @@ globalThis.BJ = globalThis.BJ || {};
     }));
 
     function put(field) {
-      if (phase !== 'bet' || !round) return;
+      if (phase !== 'bet' || !round || closing) return;
       // Reicht das Gold nicht für den gewählten Einsatz, geht der Rest aufs Feld.
       const amount = chip === 'all' ? round.gold : Math.min(chip, round.gold);
       if (!round.place(field, amount)) return;
       sound.coin();
+      changed();
+    }
+    function changed() {
       store();
+      if (guest()) net.tellHost({ staked: round.staked });
       show();
     }
 
@@ -93,12 +104,13 @@ globalThis.BJ = globalThis.BJ || {};
       const betting = phase === 'bet';
       $('rGold').textContent = phase === 'spin' ? round.gold - flight.back : round.gold;
       $('rStake').textContent = betting && !round.staked ? 'Tippe auf ein Feld' : `Einsatz ${betting ? round.staked : flight.staked}`;
-      $('rBest').textContent = `Rekord ${phase === 'spin' ? shownBest : save.best}`; // erst verraten, wenn die Kugel liegt
-      const known = phase === 'spin' ? save.history.slice(1) : save.history;
+      $('rBest').textContent = net ? `Tisch ${net.code}` : `Rekord ${phase === 'spin' ? shownBest : save.best}`; // erst verraten, wenn die Kugel liegt
+      const past = net ? pot.history : save.history;
+      const known = phase === 'spin' ? past.slice(1) : past;
       $('rHistory').replaceChildren(...known.slice(0, 5).map((n) => Object.assign(document.createElement('i'), { className: colorOf(n), textContent: n })));
       $('betting').hidden = !betting;
       const landed = phase === 'payout' || phase === 'result';
-      $('rAfter').hidden = !landed || !flight.end; // bei Pleite geht es nur über die Tafel weiter
+      $('rAfter').hidden = !landed || (net ? guest() : !flight.end); // bei Pleite geht es nur über die Tafel weiter
       $('rNext').disabled = $('rAgain').disabled = phase !== 'result';
       $('rMessage').hidden = !landed;
       for (const { b, tall, flat } of corners) b.style.gridArea = scene.L.wide ? flat : tall;
@@ -118,8 +130,13 @@ globalThis.BJ = globalThis.BJ || {};
       $('rUndo').hidden = $('rClear').hidden = !round.staked;
       $('rRepeat').hidden = !!round.staked;
       $('rRepeat').disabled = !round.canRepeat;
-      $('rAgain').hidden = !round.canRepeat;
-      $('rSpin').disabled = !round.staked;
+      $('rAgain').hidden = !round.canRepeat || !!net;
+      const others = net ? seats().filter((s) => s) : [];
+      const staked = (seat) => (net.info(seat) || {}).staked || 0;
+      $('rSpin').hidden = guest();
+      $('rSpin').disabled = closing || (!round.staked && !(net && !guest() && others.some(staked)));
+      $('rOthers').hidden = !net;
+      if (net) $('rOthers').textContent = closing ? 'Nichts geht mehr' : [...others.map((s) => `${game.called(s)} ${pot.golds[s]}${!guest() && staked(s) ? ` (setzt ${staked(s)})` : ''}`), ...(guest() ? [`${net.hostName} dreht`] : [])].join(' · ') || 'Noch ist niemand dazugekommen';
     }
 
     // --- Kessel ---
@@ -155,6 +172,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     async function spin() {
+      if (net) { if (!guest()) collect(); return; }
       if (phase !== 'bet' || !round.staked) return;
       const result = round.spin();
       save.history = [result.number, ...save.history].slice(0, 5);
@@ -162,10 +180,14 @@ globalThis.BJ = globalThis.BJ || {};
       save.best = Math.max(save.best, round.gold);
       save.spun = { number: result.number, staked: result.staked, back: result.back, record };
       store();
+      await toss(result, record);
+    }
+    // Der Wurf. Das Ergebnis steht schon fest.
+    async function toss(result, record) {
       const { hand } = scene;
       const time = calm ? 0.3 : 4.8;
-      const toss = { ...result, end: round.gold, t0: Infinity, time, turns: 5, hop: 0, rot: scene.wheel.rot, landed: null };
-      flight = toss;
+      const throwing = { ...result, end: round.gold, t0: Infinity, time, turns: 5, hop: 0, rot: scene.wheel.rot, landed: null };
+      flight = throwing;
       Object.assign(scene.wheel, { ball: null, win: null });
       phase = 'spin';
       game.setBusy(true);
@@ -174,7 +196,7 @@ globalThis.BJ = globalThis.BJ || {};
       // Die Hand wirft die Kugel am Rand ein.
       hand.pose = 'pinch';
       await tween(hand, { x: scene.L.cx + 52, y: wheelY() + 44 }, 320);
-      if (flight !== toss) return;
+      if (flight !== throwing) return;
       hand.pose = 'flat';
       sound.tap();
       sound.roll(time);
@@ -185,7 +207,7 @@ globalThis.BJ = globalThis.BJ || {};
       await landed;
       sound.tap();
       await wait(350);
-      if (flight === toss) await outcome(result, record);
+      if (flight === throwing) await outcome(result, record);
     }
 
     // Die Kugel liegt: Ergebnis zeigen und abrechnen.
@@ -201,6 +223,7 @@ globalThis.BJ = globalThis.BJ || {};
         const { money } = game.style().text;
         const what = result.number ? `${result.number}, ${COLOR_NAMES[result.color]}.` : 'Null!';
         const sum = result.net > 0 ? `Du gewinnst ${result.net} ${money}.` : result.net < 0 ? `Du verlierst ${-result.net} ${money}.` : 'Du bekommst deinen Einsatz zurück.';
+        if (net) return `${what} ${result.staked ? sum : 'Du hattest nichts gesetzt.'}${toss.end ? '' : ` Du bist pleite und fängst mit ${PURSE} neu an.`}${othersText()}${guest() ? ` ${net.hostName} macht weiter.` : ''}`;
         return `${what} ${sum}${record ? ' Neuer Rekord!' : ''}`;
       });
       show();
@@ -216,13 +239,13 @@ globalThis.BJ = globalThis.BJ || {};
         say('lose', game.style().roulette);
       } else sound.push();
       // Ob du pleite bist, entscheidet der Stand nach diesem Wurf. Erst wenn alles ausgezahlt ist, geht es weiter.
-      if (toss.end) await paying;
+      if (toss.end || net) await paying;
       else await wait(1900);
       if (flight !== toss) return;
-      if (toss.end) {
+      if (toss.end || net) {
         phase = 'result';
         show();
-        $('rNext').focus({ preventScroll: true });
+        if (!guest()) $('rNext').focus({ preventScroll: true });
       } else broke();
       game.setBusy(false);
     }
@@ -246,7 +269,7 @@ globalThis.BJ = globalThis.BJ || {};
       sheet({
         title: () => game.style().text.broke,
         text: () => `Die Kugel hat ${game.style().text.last} geholt. Damit ist diese Roulette-Partie vorbei.${best > PURSE ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue ${PURSE} ${game.style().text.money}.`,
-        primary: 'Neues Spiel', onPrimary: open, secondary: 'Hauptmenü', onSecondary: game.leave,
+        primary: 'Neues Spiel', onPrimary: () => open(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
 
@@ -262,10 +285,107 @@ globalThis.BJ = globalThis.BJ || {};
       flight = { number, staked, back, end: round.gold, t0: 0, time: 0, turns: 0, hop: 0, rot: scene.wheel.rot, landed: null };
       game.setBusy(true);
       hush();
-      outcome({ number, color: colorOf(number), staked, back, net: back - staked }, !!record);
+      return outcome({ number, color: colorOf(number), staked, back, net: back - staked }, !!record);
     }
 
-    function open() {
+    // --- Gemeinsamer Tisch ---
+    // Plätze mit Menschen, aus deiner Sicht. Der Computer spielt beim Roulette nicht mit.
+    const seats = () => [0, 1, 2, 3, 4].filter((s) => !s || game.who(s).name);
+    // Was die anderen beim letzten Wurf gewonnen oder verloren haben
+    function othersText() {
+      const list = seats().filter((s) => s && pot.spin.nets[s] !== null).map((s) => `${game.called(s)} ${pot.spin.nets[s] > 0 ? '+' : pot.spin.nets[s] < 0 ? '−' : '±'}${Math.abs(pot.spin.nets[s])}`);
+      return list.length ? ` ${list.join(', ')}.` : '';
+    }
+    function sightFor(me) {
+      const at = turner(me);
+      const { golds, history, rounds, spin: thrown } = pot;
+      return { phase: phase === 'bet' ? 'bet' : 'spin', history, rounds, golds: at.by(golds), spin: thrown && { ...thrown, nets: at.by(thrown.nets), stakes: at.by(thrown.stakes) } };
+    }
+    const tell = (what) => net.tell((me) => ({ view: sightFor(me), snap: what === 'back', ev: { what } }));
+    const keepPot = () => net.keep({ golds: pot.golds, history: pot.history, rounds: pot.rounds });
+    function sharedBets() {
+      closing = false;
+      flight = null;
+      if (!guest()) pot.golds = pot.golds.map((n) => n || PURSE); // Wer pleite war, fängt neu an.
+      const { last } = round;
+      round = new Roulette(pot.golds[0]);
+      round.last = last;
+      if (guest()) net.tellHost({ staked: 0 }); else { keepPot(); phase = 'bet'; tell('bet'); }
+      bets();
+    }
+    // Der Spielleiter dreht: Alle schicken ihre Einsätze, dann fällt für alle dieselbe Zahl.
+    async function collect() {
+      if (phase !== 'bet' || closing || $('rSpin').disabled) return;
+      const here = net;
+      closing = true;
+      game.setBusy(true);
+      show();
+      tell('close');
+      const stacks = await Promise.all([1, 2, 3, 4].map((s) => (net.human(s) ? net.wait(s, COLLECT) : null)));
+      if (net !== here || !round) return;
+      closing = false;
+      if (net.over) { game.setBusy(false); return; }
+      const number = Math.floor(round.rng() * 37);
+      const stakes = Array(5).fill(0);
+      const nets = Array(5).fill(null);
+      [round.stack, ...stacks].forEach((stack, s) => {
+        const r = new Roulette(pot.golds[s]);
+        if (!Array.isArray(stack) || stack.length > 500 || !stack.every((b) => Array.isArray(b) && typeof b[0] === 'string' && r.place(b[0], b[1]))) r.clear();
+        if (!r.staked) return;
+        const done = r.settle(number);
+        pot.golds[s] = r.gold;
+        Object.assign(stakes, { [s]: done.staked });
+        Object.assign(nets, { [s]: done.net });
+      });
+      Object.assign(pot, { history: [number, ...pot.history].slice(0, 5), rounds: pot.rounds + 1, spin: { number, stakes, nets } });
+      keepPot();
+      phase = 'spin';
+      tell('spin');
+      await sharedToss();
+    }
+    const thrown = () => { const { number, stakes: [staked], nets: [gain] } = pot.spin; return { number, color: colorOf(number), staked, back: staked + (gain || 0), net: gain || 0 }; };
+    function settleOwn() {
+      if (round.staked) round.last = round.stack;
+      round.stack = [];
+      round.gold = pot.golds[0];
+    }
+    async function sharedToss() { settleOwn(); await toss(thrown(), false); }
+    async function follow() {
+      const here = net;
+      for (;;) {
+        const msg = await here.next();
+        if (!msg || !round || net !== here) { if (net === here) game.setBusy(false); return; }
+        const { view, ev, snap } = msg;
+        pot = view;
+        if (view.phase === 'bet') {
+          if (!snap && ev.what === 'close') {
+            closing = true;
+            show();
+            net.act(round.stack);
+          } else if (!(snap && phase === 'bet' && round.gold + round.staked === pot.golds[0] && !closing)) { game.setBusy(false); sharedBets(); }
+        } else if (snap) {
+          closing = false;
+          settleOwn();
+          await land(thrown());
+        } else { closing = false; await sharedToss(); }
+      }
+    }
+    function openShared() {
+      const { state } = net;
+      const ok = state && Array.isArray(state.golds) && state.golds.length === 5 && state.golds.every((n) => whole(n));
+      pot = { golds: ok ? [...state.golds] : Array(5).fill(PURSE), history: ok ? state.history : [], rounds: ok ? state.rounds : 0, spin: null };
+      round = new Roulette(pot.golds[0] || PURSE);
+      closing = false;
+      scene.wheel = { rot: Math.random() * 6, ball: null, win: null };
+      Object.assign(scene.hand, park(), { pose: 'rest', card: null });
+      if (guest()) { closing = true; bets(); follow(); return; }
+      net.snapshot = (me) => ({ view: sightFor(me) });
+      sharedBets();
+    }
+
+    function open(link = null) {
+      net = link;
+      if (net) { openShared(); return; }
       round = new Roulette(save.gold);
       round.last = save.last;
       shownBest = save.best;
@@ -282,6 +402,8 @@ globalThis.BJ = globalThis.BJ || {};
       if (!round) return;
       store();
       round = null;
+      net = null;
+      closing = false;
       flight = null;
       scene.wheel = null;
       scene.covered = false;
@@ -290,11 +412,11 @@ globalThis.BJ = globalThis.BJ || {};
 
     $('rSpin').onclick = spin;
     // Einsätze ändern geht nur, solange gesetzt wird.
-    const change = (step, noise) => () => { if (phase !== 'bet' || !round) return; round[step](); noise(); store(); show(); };
+    const change = (step, noise) => () => { if (phase !== 'bet' || !round || closing) return; round[step](); noise(); changed(); };
     $('rUndo').onclick = change('undo', sound.tap);
     $('rClear').onclick = change('clear', sound.tap);
     $('rRepeat').onclick = change('repeat', sound.coin);
-    $('rNext').onclick = () => { if (phase === 'result') bets(); };
+    $('rNext').onclick = () => { if (phase !== 'result') return; if (net) sharedBets(); else bets(); };
     $('rAgain').onclick = () => { if (phase === 'result' && round.canRepeat) { bets(); round.repeat(); spin(); } };
 
     return {

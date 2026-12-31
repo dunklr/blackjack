@@ -39,13 +39,14 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     // Setzt eine gespeicherte Runde dieser Partie fort. Gibt zurück, ob das ging.
-    revive(saved) {
+    // apart: auch ohne dich, am gemeinsamen Tisch kannst du ausgeschieden sein.
+    revive(saved, apart = false) {
       try {
         const { phase, turn, order, begin, dark, limit } = saved;
         const { field } = this;
         need(['call', 'roll', 'show'].includes(phase) && field.includes(begin) && whole(limit, 1, THROWS));
         const at = field.indexOf(begin);
-        need([...field.slice(at), ...field.slice(0, at)].join() === order.join() && order.includes(0));
+        need([...field.slice(at), ...field.slice(0, at)].join() === order.join() && (apart || order.includes(0)));
         need(phase === 'show' ? turn === -1 : phase === 'call' ? turn === begin : order.includes(turn));
         const players = saved.players.map(({ dice, from, out, held, used }) => ({ dice: [...dice], from: [...from], out: [...out], held: held.map(Boolean), used }));
         need(players.length === SEATS);

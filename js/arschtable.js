@@ -41,7 +41,7 @@ globalThis.BJ = globalThis.BJ || {};
     const store = () => write(KEY, save);
     // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
     const keepRound = () => {
-      if (room) { room.state = { ...shared, places: table.places, round: table.pack() }; room.save(); return; }
+      if (room) { room.keep({ ...shared, places: table.places, round: table.pack() }); return; }
       save.round = table.pack();
       store();
     };
@@ -145,7 +145,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (const seat of RIVALS) {
         const n = seen.hands[seat].length;
         showPlate(seat, {
-          hidden: false, parts: [n === 1 ? '1 Karte' : n ? `${n} Karten` : 'fertig', ...(game.who(seat).away ? [' · weg'] : []), ...marks(seat)],
+          hidden: false, parts: [n === 1 ? '1 Karte' : n ? `${n} Karten` : 'fertig', ...marks(seat)],
           active: ['play', 'swap'].includes(phase) && table.turn === seat, folded: phase === 'play' && (table.passed.includes(seat) || !n),
         });
         const done = phase === 'done' ? table.result.indexOf(seat) : placed(seat);
@@ -513,7 +513,7 @@ globalThis.BJ = globalThis.BJ || {};
       const here = room;
       for (;;) {
         const msg = await here.next();
-        if (!msg || !table) { game.setBusy(false); return; }
+        if (!msg || !table || room !== here) { if (room === here) game.setBusy(false); return; }
         game.setBusy(true);
         mine = false;
         picked = [];
@@ -546,8 +546,7 @@ globalThis.BJ = globalThis.BJ || {};
       record = false;
       if (room) {
         shared = { rounds: shared.rounds + 1 };
-        room.state = { ...shared, places: [...result], round: null };
-        room.save();
+        room.keep({ ...shared, places: [...result], round: null });
         return;
       }
       const now = result.indexOf(0) <= MIDDLE ? save.streak + 1 : 0; // Vize-Arschloch und Arschloch beenden die Serie
