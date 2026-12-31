@@ -16,10 +16,11 @@ export const KEYS = { blackjack: 'siebzehn-und-vier', roulette: 'siebzehn-und-vi
 let browser;
 export const close = async () => { if (browser) await browser.close(); browser = null; };
 
+// touch: Handy mit Fingerbedienung.
 // saves: Spielstände je Spiel. broken: 'read' oder 'write', dann scheitert der Speicher.
-export async function start({ saves = {}, size = { width: 1280, height: 800 }, broken = '', scale = 1, wires = null, hash = '' } = {}) {
+export async function start({ saves = {}, size = { width: 1280, height: 800 }, broken = '', scale = 1, wires = null, hash = '', touch = false } = {}) {
   browser ??= await chromium.launch();
-  const context = await browser.newContext({ viewport: size, deviceScaleFactor: scale });
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch });
   // wires: Vermittler im Speicher statt der echten im Netz, siehe tests/vermittler.js
   if (wires) {
     await context.routeWebSocket(/^wss:/, (ws) => {

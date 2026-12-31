@@ -117,6 +117,9 @@
   // Flammen, Atmen und Trommeln wechseln im Takt BEAT. Dazwischen schläft das Spiel, bis sich etwas bewegt.
   const { BEAT } = BJ;
   const FRAME = 17; // so viel früher aufwachen, damit das Bild rechtzeitig kommt
+  // Am Handy höchstens 30 Bilder in der Sekunde, also jedes zweite. Ein krummer Wert wie 35 würde ruckeln.
+  // Bewegungen dauern trotzdem gleich lang, sie richten sich nach der Uhr.
+  const SHORTEST = matchMedia('(pointer: coarse)').matches ? 29 : 15;
   let queued = false;
   let sleeping = 0;
   let dirty = true; // Die Bühne kann sich geändert haben.
@@ -140,13 +143,14 @@
     queued = false;
     if (life.signal.aborted) return;
     if (swappedOut()) { restart(); return; }
+    if (now - lastDraw < SHORTEST && !leaving) { queue(); return; }
     if (moved && (moved.length || !busy) && !moved.some((tw) => tweens.has(tw))) { moved = busy ? [] : null; arrange(); }
     const moving = [...tweens].some((tw) => !tw.still);
     const ended = step(now);
     const pause = roulette.tick(now);
     if (leaving && !busy) leave();
     const beat = Math.floor(now / BEAT);
-    if (now - lastDraw > 15 && (moving || dirty || beat !== drawnBeat || now - lastDraw > pause - 4)) {
+    if (moving || dirty || beat !== drawnBeat || now - lastDraw > pause - 4) {
       // Beim Warten trommelt die Ritterhand gelegentlich mit dem Zeigefinger.
       const { hand } = scene;
       if (!busy && !calm && (hand.pose === 'rest' || hand.pose === 'drum')) {

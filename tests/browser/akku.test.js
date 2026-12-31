@@ -49,6 +49,24 @@ test('Bewegung läuft flüssig, der ausdrehende Kessel mit halb so vielen Bilder
   await g.done();
 });
 
+test('Am Handy höchstens 30 Bilder in der Sekunde, die Kugel läuft gleich lang wie am PC', async () => {
+  const times = [];
+  for (const touch of [false, true]) {
+    const g = await start({ size: phone, touch });
+    await count(g);
+    await g.press('roulette');
+    await g.page.evaluate(() => document.querySelector('#board .field').click());
+    await g.roll('rSpin', number(5));
+    await g.run(600);
+    const spin = await draws(g, 1000);
+    if (touch) assert.ok(spin >= 28 && spin <= 32, `${spin} Bilder am Handy`);
+    times.push(await g.until(async () => !(await g.off('rNext'))));
+    assert.deepEqual(g.errors, []);
+    await g.done();
+  }
+  assert.ok(Math.abs(times[0] - times[1]) <= 200, `Dauer PC und Handy: ${times} ms`);
+});
+
 test('Schließt der Spielleiter den Tisch, darf das Handy des Gastes wieder dunkel werden', async () => {
   const wires = new Broker();
   const both = [await start({ wires, size: phone }), await start({ wires, size: phone })];
