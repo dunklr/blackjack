@@ -83,7 +83,7 @@ globalThis.BJ = globalThis.BJ || {};
     function choose(game) {
       if (!room || !room.isHost || room.game === game || swapping) return;
       if (!playing) room.game = game;
-      else move(game);
+      else { room.states = {}; move(game); } // Nach dem Wechsel fängt jedes Spiel frisch an, auch das vorige.
       room.save();
       room.beat();
       show();
@@ -92,7 +92,10 @@ globalThis.BJ = globalThis.BJ || {};
       playing = true;
       if (box.open) box.close();
       if (room.isHost && !room.started) { room.started = true; room.save(); room.beat(); }
-      sit(room.game);
+      // Ein gespeicherter Stand gilt nur, wenn es mit demselben Spiel weitergeht.
+      const { game, states } = room;
+      if (room.isHost) room.states = states[game] ? { [game]: states[game] } : {};
+      sit(game);
     }
 
     // --- Anzeige ---
