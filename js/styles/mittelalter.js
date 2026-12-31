@@ -510,6 +510,10 @@ globalThis.BJ = globalThis.BJ || {};
       cup: { body: 'leather', rim: 'brass' },
       lid: { face: '#f3e4bb', ring: '#a5242f', line: '#3a1d1a', side: '#8b7568' },
     },
+    arsch: {
+      win: ['Knie nieder, Arschloch!', 'Deine besten Karten nehme ich gern.', 'Hol mir einen Krug, Arschloch!'],
+      lose: ['Genieß die Krone. Nicht lange.', 'Das zahle ich dir heim, Majestät.', 'Ein König aus Blech.'],
+    },
     schock: {
       dark: ['Dunkel im Ersten!', 'Dunkel. Traust du dich?', 'Augen zu, Becher hoch: Dunkel!'],
       win: ['Der Deckel steht dir gut.', 'Noch einer für deine Sammlung.', 'Prost, Blechmann!', 'Die Runde geht auf dich.'],

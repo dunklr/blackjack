@@ -24,6 +24,7 @@
         <div class="mode"><button id="roulette" class="btn gold">Roulette</button><button id="rouletteNew" class="btn" hidden>Roulette neu</button></div>
         <div class="mode"><button id="poker" class="btn gold">Poker</button><button id="pokerNew" class="btn" hidden>Poker neu</button></div>
         <div class="mode"><button id="schock" class="btn gold">Schocken</button><button id="schockNew" class="btn" hidden>Schocken neu</button></div>
+        <div class="mode"><button id="arsch" class="btn gold">Arschloch</button><button id="arschNew" class="btn" hidden>Arschloch neu</button></div>
         <button class="btn" data-rules>Regeln</button>
       </div>
       <div id="styles" role="group" aria-label="Stil"><span>Stil:</span></div>
@@ -137,6 +138,28 @@
       </footer>
     </section>
 
+    <section id="arschPage" data-page="arsch" aria-label="Arschloch">
+      <header>
+        <div class="fighter"><b>Du <span id="aMarks"></span></b><span id="aRole"></span></div>
+        <div class="fighter right"><span id="aStreak"></span><span id="aBest"></span></div>
+      </header>
+      <div id="aSeats"></div>
+      <p id="aInfo" role="status" hidden></p>
+      <div id="aCards" role="group" aria-label="Deine Karten" hidden></div>
+      <footer>
+        <p id="aMessage" class="message" role="status" hidden></p>
+        <div id="aTurn" class="row" hidden>
+          <button id="aPass" class="btn">Passen</button>
+          <button id="aLeave" class="btn">Liegen lassen</button>
+          <button id="aTake" class="btn gold">Aufnehmen</button>
+          <button id="aPlay" class="btn gold">Legen</button>
+        </div>
+        <div id="aAfter" class="row" hidden>
+          <button id="aNext" class="btn gold">Nächste Runde</button>
+        </div>
+      </footer>
+    </section>
+
     <p id="speech" hidden></p>
     <nav>
       <button class="small" id="menu">Menü</button>
@@ -219,6 +242,21 @@
       <li>Die Gegner richten sich nach dem, was offen liegt. Deinen Wurf kennen sie nur, wenn du anwürfelst.</li>
     </ul>
     </div>
+    <div data-for="arsch">
+    <h3>Arschloch</h3>
+    <ul>
+      <li>Gespielt wird mit 32 Karten, 7 bis Ass. Jeder bekommt sechs, zwei bleiben übrig. Wer seine Karten zuerst los ist, wird König, der Letzte ist das Arschloch.</li>
+      <li><b>Wer anfängt:</b> in der ersten Runde der mit der Karo 7 (Schellen), danach immer das Arschloch der letzten Runde. Liegt die Karo 7 bei den zwei übrigen Karten, zählt die nächste 7: Herz, dann Pik (Laub), dann Kreuz (Eichel).</li>
+      <li><b>Legen:</b> Wer ausspielt, legt eine Karte oder mehrere gleiche. Die anderen müssen gleich viele legen, und zwar höhere. Von niedrig nach hoch: 7, 8, 9, 10, Bube, Dame, König, Ass.</li>
+      <li><b>Passen:</b> geht immer, außer beim Ausspielen. Wer passt, ist bis zum nächsten Stapel raus. Wer zuletzt gelegt hat, spielt neu aus.</li>
+      <li><b>Ass:</b> Bleibt dir als letzte Karte ein Ass oder legst du es als letzte, bist du automatisch das Arschloch. Passiert das zweien, trifft es den Ersten, der andere wird Vize-Arschloch.</li>
+      <li><b>Plätze:</b> König (K), Vizekönig (VK), Mittelmann (M), Vize-Arschloch (VA) und Arschloch (A).</li>
+      <li><b>Tauschen:</b> Ab der zweiten Runde gibt das Arschloch dem König seine zwei besten Karten, das Vize-Arschloch dem Vizekönig seine beste. Zurück gibt es gleich viele, welche, suchen König und Vizekönig aus. Der Mittelmann darf die zwei übrigen Karten aufnehmen und legt dann zwei beliebige wieder ab.</li>
+      <li><b>Bedienung:</b> Ein Tipp wählt so viele gleiche Karten, wie du brauchst. Beim Ausspielen sind es alle gleichen, tippe eine davon noch einmal an, um sie zurückzunehmen.</li>
+      <li><b>Serie:</b> Gezählt wird, wie viele Runden hintereinander du nicht Arschloch wirst. Die längste ist dein Rekord. Mit „neu“ endet die Serie.</li>
+      <li>Die Gegner kennen nur ihre eigenen Karten und das, was offen lag.</li>
+    </ul>
+    </div>
     <form method="dialog"><button class="btn gold">Verstanden</button></form>
   </dialog>
 
@@ -258,6 +296,7 @@
   <script src="js/roulette.js"></script>
   <script src="js/poker.js"></script>
   <script src="js/schock.js"></script>
+  <script src="js/arsch.js"></script>
   <script src="js/shapes.js"></script>
   <script src="js/hands.js"></script>
   <script src="js/rivals.js"></script>
@@ -273,6 +312,7 @@
   <script src="js/seats.js"></script>
   <script src="js/pokertable.js"></script>
   <script src="js/schocktable.js"></script>
+  <script src="js/arschtable.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

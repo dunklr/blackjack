@@ -62,6 +62,17 @@ Das Würfelspiel aus der Kneipe gegen alle vier Gegner: drei Würfel, ein Becher
 
 Der Erste gibt mit seinen Würfen vor, wie oft die anderen höchstens dürfen. Vor jedem weiteren Wurf wählt man frei, welche Würfel offen liegen bleiben und welche neu geworfen werden. Wer anwürfelt, würfelt den ersten und zweiten Wurf offen. Bei allen anderen bleiben sie unter dem Becher, nur sie selbst schauen nach. Der letzte erlaubte Wurf (der dritte, oder ein früherer, wenn der Erste weniger vorgibt) bleibt auch für den Werfer verdeckt, bis alle aufdecken. Offen bleibt nur, was der Erste vor dem Stehenlassen gezeigt hat. Stammen zwei Sechsen aus demselben Wurf, darf eine zur Eins gedreht werden, wenn man danach noch einmal würfelt. **Mit ist Shit:** Bei gleichem Wurf ist schlechter dran, wer später dran war. **Dunkel im Ersten** darf ansagen, wer beginnt: ein Wurf für jeden, niemand schaut nach, aufgedeckt wird nacheinander, und die Deckel zählen doppelt. Ist der Stapel leer, gibt der Beste seine Deckel an den Schlechtesten ab, und wer keine hat, ist raus. Die Gegner richten sich nach dem, was offen liegt, verdeckte Würfe kennen sie nicht. Auch das prüft ein Test.
 
+### Arschloch
+
+Das Kartenspiel mit 32 Karten gegen alle vier Gegner, nach Hausregeln. Jeder bekommt sechs Karten, zwei bleiben übrig. Wer ausspielt, legt eine oder mehrere gleiche Karten, die anderen legen gleich viele höhere oder passen. Wer passt, ist bis zum nächsten Stapel raus. Gezählt wird die Serie von Runden, in denen du nicht Arschloch wirst, die längste ist der Rekord.
+
+- **Plätze:** König, Vizekönig, Mittelmann, Vize-Arschloch, Arschloch.
+- **Beginn:** in der ersten Runde die Karo 7 (liegt sie bei den übrigen Karten, dann Herz, Pik, Kreuz), danach das Arschloch.
+- **Tausch:** Das Arschloch gibt dem König seine zwei besten Karten, das Vize-Arschloch dem Vizekönig seine beste. König und Vizekönig suchen aus, was sie zurückgeben. Der Mittelmann darf die zwei übrigen Karten aufnehmen und legt zwei beliebige ab.
+- **Ass:** Wer als letzte Karte ein Ass legt oder behält, ist automatisch Arschloch. Trifft es zwei, ist der Erste das Arschloch, der andere Vize-Arschloch.
+
+Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner bekommen auch hier nur `view()`, ein Test prüft das.
+
 ### Menü und neue Partie
 
 Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde wartet dort, bis du das Spiel wieder öffnest. Das gilt auch, wenn du die Seite ganz schließt: Jeder Zug wird sofort gespeichert, danach geht es mit denselben Karten, Würfeln und Einsätzen weiter. Kann der Browser nicht speichern, weist das Spiel einmal darauf hin und läuft im Arbeitsspeicher weiter.
@@ -77,6 +88,8 @@ Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**
 | `js/wheel.js` | Roulettekessel mit Kugel |
 | `js/table.js` | Roulette: Setzfeld, Wurf, Kasse und Rekord |
 | `js/poker.js` | Poker: Blattwert, Setzrunden, Nebentöpfe und Gegner, ohne Grafik |
+| `js/arsch.js` | Arschloch: Hausregeln, Tausch, Plätze und Gegner, ohne Grafik |
+| `js/arschtable.js` | Arschloch: Ablauf, Bedienung, Serie und Rekord |
 | `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
 | `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner, für Poker und Schocken |
 | `js/schock.js` | Schocken: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
@@ -108,7 +121,7 @@ Zum Spielen brauchst du davon nichts. Für die Tests muss Node 22 oder neuer ins
 npm test
 ```
 
-prüft die Regeln und Spielstände aller vier Spiele, ohne weitere Installation. Die Fälle aus dem Prüfbericht stehen in `tests/pruefbericht.test.js`.
+prüft die Regeln und Spielstände aller fünf Spiele, ohne weitere Installation. Die Fälle aus dem Prüfbericht stehen in `tests/pruefbericht.test.js`.
 
 ```
 npm install --no-save playwright

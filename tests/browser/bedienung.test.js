@@ -397,13 +397,14 @@ test('T1 Funktioniert der Speicher, erscheint kein Hinweis', async () => {
 // --- Abnahme: schnelle Klicks, Menü, Neuladen, beide Stile, beide Formate ---
 const SIZES = { quer: { width: 1280, height: 800 }, hoch: { width: 390, height: 780 }, 'Handy quer': { width: 844, height: 390 } };
 for (const style of ['mittelalter', 'casino']) for (const [format, size] of Object.entries(SIZES)) {
-  test(`Alle vier Spiele: Klickgewitter, Menü und Neuladen (${style}, ${format})`, async () => {
+  test(`Alle fünf Spiele: Klickgewitter, Menü und Neuladen (${style}, ${format})`, async () => {
     const g = await start({ size, saves: { blackjack: { style } } });
     const buttons = {
       play: ['hit', 'stand', 'double', 'split', 'sheetPrimary'],
       roulette: ['rSpin', 'rNext', 'rAgain', 'rUndo', 'sheetPrimary'],
       poker: ['pCall', 'pRaise', 'pFold', 'pNext', 'sheetPrimary'],
       schock: ['sRoll', 'sStay', 'sSix', 'sDark', 'sNext', 'sheetPrimary'],
+      arsch: ['aPlay', 'aPass', 'aTake', 'aNext', 'sheetPrimary'],
     };
     for (const [game, ids] of Object.entries(buttons)) {
       await g.press(game);
@@ -411,7 +412,7 @@ for (const style of ['mittelalter', 'casino']) for (const [format, size] of Obje
         // Nur was sichtbar und frei ist, dafür doppelt und dreifach
         await g.page.evaluate(([list, n]) => {
           // Setzfeld nur beim Roulette sichtbar
-          const free = list.map((id) => document.getElementById(id)).concat([...document.querySelectorAll('#bets button')].slice(0, 1), [...document.querySelectorAll('#board .field')][n % 49]).filter((b) => b && b.offsetWidth && !b.disabled);
+          const free = list.map((id) => document.getElementById(id)).concat([...document.querySelectorAll('#bets button')].slice(0, 1), [...document.querySelectorAll('#board .field')][n % 49], ...document.querySelectorAll('.pick')).filter((b) => b && b.offsetWidth && !b.disabled);
           const b = free[n % free.length];
           if (b) for (let k = 0; k < 3; k++) b.click();
         }, [ids, i * 7 + i]);
@@ -424,6 +425,8 @@ for (const style of ['mittelalter', 'casino']) for (const [format, size] of Obje
         if (i === 75) await g.page.setViewportSize(size);
         const s = await g.saved('schock');
         if (s && s.lids) assert.equal(s.lids.reduce((a, b) => a + b, s.pile), 13);
+        const a = await g.saved('arsch');
+        if (a && a.round) assert.equal(new Set([...a.round.hands.flat(), ...a.round.rest, ...a.round.gone, ...a.round.pile.flatMap((x) => x.cards)]).size, 32);
         const p = await g.saved('poker');
         if (p && p.round) assert.equal(p.round.players.reduce((a, x) => a + x.stack + x.total, 0), p.stacks.reduce((a, b) => a + b, 0));
       }

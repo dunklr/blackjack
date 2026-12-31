@@ -1,5 +1,5 @@
-// Die vier Gegner am Tisch, gemeinsam für Poker und Schocken: Namensschild, Ansage, Marken und Sprechblase.
-// Regeln, Ablauf und Plätze der Karten oder Würfel bleiben bei den beiden Tischen.
+// Die vier Gegner am Tisch, gemeinsam für Poker, Schocken und Arschloch: Namensschild, Ansage, Marken und Sprechblase.
+// Regeln, Ablauf und Plätze der Karten oder Würfel bleiben bei den Tischen.
 globalThis.BJ = globalThis.BJ || {};
 {
   const RIVALS = [1, 2, 3, 4]; // Platz 0 bist du

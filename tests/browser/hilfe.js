@@ -11,7 +11,7 @@ try { ({ chromium } = require('playwright')); } catch {
 }
 const root = process.env.SPIEL ? path.resolve(process.env.SPIEL) : fileURLToPath(new URL('../..', import.meta.url));
 export const URL_GAME = pathToFileURL(path.join(root, 'index.html')).href;
-export const KEYS = { blackjack: 'siebzehn-und-vier', roulette: 'siebzehn-und-vier-roulette', poker: 'siebzehn-und-vier-poker', schock: 'siebzehn-und-vier-schocken' };
+export const KEYS = { blackjack: 'siebzehn-und-vier', roulette: 'siebzehn-und-vier-roulette', poker: 'siebzehn-und-vier-poker', schock: 'siebzehn-und-vier-schocken', arsch: 'siebzehn-und-vier-arschloch' };
 
 let browser;
 export const close = async () => { if (browser) await browser.close(); browser = null; };
