@@ -691,17 +691,42 @@
     }
   }
 
+  // Am gemeinsamen Tisch sitzen Mitspieler, sonst nur die Gegner aus dem Stil.
+  const who = (seat) => (together.room ? together.room.who(seat) : { figure: seat - 1, name: '', away: false });
+
   // Was die anderen Spiele von hier brauchen
   const kit = {
     scene, tween, wait, say, hush, live, sheet, calm, purse, place, quake, load, keep, chest: rivalChest,
     style: () => style,
     setBusy: (on) => { busy = on; },
-    leave: showTitle,
+    leave: showTitle, who,
+    called: (seat) => who(seat).name || called(style.rivals[who(seat).figure]),
   };
   const roulette = BJ.rouletteTable(kit);
   const poker = BJ.pokerTable(kit);
   const schock = BJ.schockTable(kit);
   const arsch = BJ.arschTable(kit);
+  // Gemeinsamer Tisch per Raumcode. games: was dort gespielt werden kann.
+  const together = BJ.together({
+    load, keep, signal: life.signal,
+    games: { arsch: { label: 'Arschloch', open: (room) => startArsch(room) } },
+    changed: () => arsch.refresh(true),
+    // Der Tisch ist zu, nicht weil du gegangen bist.
+    closed(text) {
+      const tell = () => sheet({ title: 'Tisch geschlossen', text, primary: 'Hauptmenü', onPrimary: () => { if (document.body.dataset.view !== 'title') showTitle(); } });
+      after = tell;
+      quit();
+    },
+  });
+  let after = null; // Tafel, sobald das Hauptmenü da ist
+  // Spult vor bis zum nächsten Halt und geht dann ins Hauptmenü.
+  function quit() {
+    if (document.body.dataset.view === 'title') { leave(); return; }
+    leaving = true;
+    sound.muted = true;
+    roulette.hurry();
+    if (!busy) leave();
+  }
   function clearTable(view) {
     document.body.dataset.view = view;
     duel = null;
@@ -729,17 +754,19 @@
     schock.open();
   }
 
-  function startArsch() {
+  function startArsch(room = null) {
     clearTable('arsch');
     scene.poker = true;
     resize();
-    arsch.open();
+    arsch.open(room);
   }
 
   function leave() {
     leaving = false;
     sound.muted = save.muted;
     if ($('sheet').hidden) showTitle(); // Eine Tafel wie „Pleite!“ sollst du noch sehen
+    if (after) after();
+    after = null;
   }
 
   function showTitle() {
@@ -766,14 +793,20 @@
   $('roulette').onclick = startRoulette;
   $('poker').onclick = startPoker;
   $('schock').onclick = startSchock;
-  $('arsch').onclick = startArsch;
+  $('arsch').onclick = () => startArsch();
   // Das Menü geht immer. Mitten in einer Bewegung spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor.
   $('menu').onclick = () => {
     if (!$('sheet').hidden) { $('sheetSecondary').click(); return; }
-    leaving = true;
-    sound.muted = true;
-    roulette.hurry();
-    if (!busy) leave();
+    if (together.room) {
+      const { isHost } = together.room;
+      sheet({
+        title: isHost ? 'Tisch schließen?' : 'Aufstehen?',
+        text: isHost ? 'Damit endet das Spiel für alle am Tisch.' : 'Deinen Platz übernimmt der Computer. Mit dem Code kannst du wiederkommen.',
+        primary: 'Weiterspielen', onPrimary: () => {}, secondary: isHost ? 'Schließen' : 'Aufstehen', onSecondary: () => { together.leave(); quit(); },
+      });
+      return;
+    }
+    quit();
   };
   $('restart').onclick = () => { paused = null; save = newRun(); store(); startDuel(); };
   $('rouletteNew').onclick = () => { roulette.reset(); startRoulette(); };
@@ -817,7 +850,7 @@
   listen('pointerdown', () => document.body.classList.remove('keys'));
   listen('keydown', (e) => {
     document.body.classList.add('keys');
-    if (rules.open || $('ranks').open || $('unsaved').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const move = { k: 'hit', h: 'stand', d: 'double', t: 'split' }[e.key.toLowerCase()];
     if (move) act(move);
     const chip = $('bets').hidden ? null : document.querySelectorAll('#bets [data-bet]')[Number(e.key) - 1];
@@ -854,6 +887,7 @@
   // aber Tipps treffen dann den Knopf daneben. Deshalb zurück an den Anfang.
   function unshift() {
     const view = window.visualViewport;
+    if (document.activeElement?.tagName === 'INPUT') return; // Die Tastatur verschiebt die Seite mit Absicht.
     if (scrollX || scrollY || (view && (view.offsetTop || view.offsetLeft) && view.scale <= 1.01)) window.scrollTo(0, 0);
   }
   // Direkt nach dem Drehen nennt das iPhone noch alte Maße, die richtigen kommen bis zu einer Sekunde später.
@@ -891,6 +925,7 @@
   reviveDuel();
   applyStyle(style);
   showTitle();
+  together.invited();
   requestAnimationFrame(frame);
   sound.greet();
   BJ.started = true; // Ab hier meldet index.html keine Startfehler mehr

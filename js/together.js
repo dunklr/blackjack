@@ -1,0 +1,181 @@
+// Mit Freunden: Tisch öffnen, beitreten, wer sitzt wo. Die Verbindung selbst steckt in net.js, das Spiel in den Tischen.
+globalThis.BJ = globalThis.BJ || {};
+{
+  const { Room, cleanCode, cleanName, CODE_LENGTH } = BJ;
+  const KEYS = { host: 'siebzehn-und-vier-tisch', guest: 'siebzehn-und-vier-gast' }; // zwei Spielstände, damit beides im selben Browser geht
+  const NAME_KEY = 'siebzehn-und-vier-name';
+  const KEPT = 12 * 3600 * 1000; // So lange lässt sich ein Tisch fortsetzen.
+  const HASH = '#tisch=';
+  const WHY = {
+    voll: 'An diesem Tisch sind alle fünf Plätze besetzt.',
+    fassung: 'Eure Spiele sind nicht auf demselben Stand. Ladet beide die Seite neu.',
+    zu: 'Der Tisch wurde geschlossen.',
+    fehler: 'Die Verbindung lässt sich hier nicht verschlüsseln. Öffne das Spiel über die Internetadresse oder nimm einen neueren Browser.',
+  };
+  const $ = (id) => document.getElementById(id);
+
+  // games: je Spiel { label, open(room) }. changed: Mitspieler haben gewechselt. closed(text): Tisch zu, ohne dass du gegangen bist.
+  function together({ load, keep, signal, games, changed, closed }) {
+    let room = null;
+    let playing = false;
+    let since = 0; // seit wann ein Gast sucht
+    let lock = null;
+    const box = $('friends');
+    const stored = (role) => { const s = load(KEYS[role]); return s && s.code && s.pair && games[s.game || 'arsch'] && Date.now() - s.at < KEPT ? s : null; };
+
+    function note(text = '') { $('fNote').textContent = text; $('fNote').hidden = !text; }
+    function enter(options) {
+      const name = cleanName($('fName').value);
+      if (!name) { note('Wie heißt du?'); $('fName').focus(); return; }
+      keep(NAME_KEY, { name });
+      note();
+      if (document.activeElement) document.activeElement.blur(); // Tastatur zu
+      const key = KEYS[options.host ? 'host' : 'guest'];
+      since = Date.now();
+      playing = false;
+      room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update });
+      const mine = room;
+      // Ein Gast soll nicht ewig vor „Suche“ sitzen.
+      const watch = setInterval(() => { if (mine !== room || mine.over) clearInterval(watch); else show(); }, 1000);
+      awake();
+      show();
+    }
+    function update(which) {
+      if (which !== room) return;
+      if (room.over) {
+        const { why } = room;
+        const was = playing;
+        room = null;
+        playing = false;
+        show();
+        if (why === 'selbst' || why === 'pause') return;
+        if (was) { box.close(); closed(WHY[why]); } else note(WHY[why]);
+        return;
+      }
+      if (!playing && !room.isHost && room.me > 0 && room.started) play();
+      show();
+      if (playing) changed();
+    }
+    function play() {
+      playing = true;
+      if (box.open) box.close();
+      if (room.isHost && !room.started) { room.started = true; room.save(); room.beat(); }
+      games[room.game].open(room);
+      show();
+    }
+
+    // --- Anzeige ---
+    function stateText() {
+      if (!room.up) return Date.now() - since > 12000 ? 'Keine Verbindung. Prüfe dein Internet, manche WLANs sperren so etwas. Im Mobilfunk klappt es meist.' : 'Verbinde …';
+      if (room.isHost) return room.guests.length ? '' : 'Verbunden. Gib den anderen den Code.';
+      if (room.me < 0) return Date.now() - since > 12000 ? 'Unter diesem Code meldet sich niemand. Stimmt er, und ist das Spiel beim Spielleiter offen?' : 'Suche den Tisch …';
+      return room.linked ? `Du sitzt am Tisch. ${room.hostName} startet das Spiel.` : `${room.hostName} ist gerade weg.`;
+    }
+    function show() {
+      $('showTable').hidden = !playing;
+      showLink();
+      $('fStart').hidden = !!room;
+      $('fTable').hidden = !room;
+      $('fClose').textContent = playing ? 'Weiterspielen' : 'Zurück';
+      $('fClose').hidden = !!room && !playing;
+      if (!room) {
+        const saved = stored('host') || stored('guest');
+        $('fBack').hidden = !saved;
+        if (saved) $('fBack').textContent = `Zurück an Tisch ${saved.code}`;
+        return;
+      }
+      $('fShow').textContent = room.code;
+      const { roster } = room;
+      $('fSeats').replaceChildren(...[0, 1, 2, 3, 4].map((seat) => {
+        const p = roster.find((x) => x.seat === seat);
+        const li = document.createElement('li');
+        li.className = p ? '' : 'free';
+        const right = !p ? 'Computer' : seat === Math.max(0, room.me) && (room.isHost || room.me > 0) ? 'du' : !p.on ? 'weg' : seat ? 'dabei' : 'Spielleiter';
+        li.append(Object.assign(document.createElement('span'), { textContent: p ? p.name : 'frei' }), Object.assign(document.createElement('span'), { textContent: right }));
+        return li;
+      }));
+      $('fSeats').hidden = !roster.length;
+      const text = stateText();
+      $('fState').textContent = text;
+      $('fState').hidden = !text;
+      $('fGo').hidden = !room.isHost || playing;
+      $('fGo').textContent = `${games[room.game].label} ${room.started ? 'fortsetzen' : 'starten'}`;
+      $('fShare').hidden = !room.isHost && room.me < 0;
+      $('fLeave').hidden = playing;
+      $('fLeave').textContent = room.isHost ? 'Tisch schließen' : 'Abbrechen';
+    }
+    // Streifen oben im Spiel, wenn etwas hakt
+    function showLink() {
+      const text = !room || !playing ? '' : !room.up ? 'Keine Verbindung, versuche es weiter …' : !room.linked ? `${room.hostName} ist weg. Das Spiel wartet.` : '';
+      $('link').textContent = text;
+      $('link').hidden = !text;
+    }
+
+    // --- Einladen ---
+    async function share() {
+      const url = `${location.href.split('#')[0]}${HASH}${room.code}`;
+      const text = `Komm an meinen Tisch bei Siebzehn & Vier. Code: ${room.code}`;
+      try {
+        if (navigator.share) { await navigator.share({ title: 'Siebzehn & Vier', text, url }); return; }
+        await navigator.clipboard.writeText(`${text}\n${url}`);
+        note('Einladung kopiert.');
+        setTimeout(note, 2500);
+      } catch (e) { if (e.name !== 'AbortError') note(`Teilen geht hier nicht. Sag den anderen den Code ${room.code}.`); }
+    }
+    function join(code) {
+      if (code.length < CODE_LENGTH) { note(`Der Code hat ${CODE_LENGTH} Zeichen.`); $('fCode').focus(); return; }
+      const old = stored('guest');
+      enter({ host: false, code, saved: old && old.code === code ? old : null });
+    }
+    function openBox() {
+      note();
+      show();
+      if (!$('fName').value) $('fName').value = cleanName((load(NAME_KEY) || {}).name);
+      box.showModal();
+    }
+    // Solange ein Tisch offen ist, soll das Handy nicht von selbst dunkel werden.
+    async function awake() {
+      if (!room || document.hidden) return;
+      try { lock = await navigator.wakeLock.request('screen'); } catch { lock = null; }
+    }
+    function leave() {
+      if (room) room.leave();
+      if (lock) lock.release().catch(() => {});
+      lock = null;
+    }
+
+    $('withFriends').onclick = openBox;
+    $('showTable').onclick = openBox;
+    $('fClose').onclick = () => box.close();
+    $('fStart').onsubmit = (e) => { e.preventDefault(); if (cleanCode($('fCode').value)) join(cleanCode($('fCode').value)); else if (document.activeElement) document.activeElement.blur(); };
+    $('fJoin').onclick = () => join(cleanCode($('fCode').value));
+    $('fOpen').onclick = () => enter({ host: true });
+    $('fBack').onclick = () => {
+      const saved = stored('host') || stored('guest');
+      if (!saved) { show(); return; }
+      if (!cleanName($('fName').value)) $('fName').value = saved.name;
+      enter({ host: saved.host, code: saved.code, saved });
+    };
+    $('fShare').onclick = share;
+    $('fGo').onclick = play;
+    $('fLeave').onclick = leave;
+    box.addEventListener('cancel', (e) => { if (room && !playing) e.preventDefault(); }, { signal }); // Escape soll keinen offenen Tisch verstecken.
+    document.addEventListener('visibilitychange', () => { if (room) { room.visible(document.hidden); awake(); } }, { signal });
+    signal.addEventListener('abort', () => { if (room) room.end('pause'); });
+
+    return {
+      get room() { return playing ? room : null; },
+      leave,
+      // Kam jemand über einen Einladungslink? Beitreten tut er selbst.
+      invited() {
+        if (!location.hash.startsWith(HASH)) return;
+        const code = cleanCode(location.hash.slice(HASH.length));
+        history.replaceState(null, '', location.href.split('#')[0]);
+        openBox();
+        $('fCode').value = code;
+      },
+    };
+  }
+
+  Object.assign(BJ, { together });
+}

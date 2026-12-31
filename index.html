@@ -25,7 +25,7 @@
         <div class="mode"><button id="poker" class="btn gold">Poker</button><button id="pokerNew" class="btn" hidden>Poker neu</button></div>
         <div class="mode"><button id="schock" class="btn gold">Schocken</button><button id="schockNew" class="btn" hidden>Schocken neu</button></div>
         <div class="mode"><button id="arsch" class="btn gold">Arschloch</button><button id="arschNew" class="btn" hidden>Arschloch neu</button></div>
-        <button class="btn" data-rules>Regeln</button>
+        <div class="mode extra"><button id="withFriends" class="btn" aria-haspopup="dialog">Mit Freunden</button><button class="btn" data-rules>Regeln</button></div>
       </div>
       <div id="styles" role="group" aria-label="Stil"><span>Stil:</span></div>
       <button class="small mute" aria-label="Ton" aria-pressed="true">Ton<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M6 0h1v1h-1zM5 1h2v1h-2zM0 2h7v1h-7zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h7v1h-7zM5 6h2v1h-2zM6 7h1v1h-1z"/><path class="waves" d="M9 0h1v1h-1zM10 1h1v1h-1zM8 2h1v1h-1zM11 2h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM8 5h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1zM9 7h1v1h-1z"/><path class="slash" d="M0 1h2v1h-2zM1 2h2v1h-2zM2 3h2v1h-2zM3 4h2v1h-2zM4 5h2v1h-2zM5 6h2v1h-2z"/></svg></button>
@@ -161,10 +161,12 @@
     </section>
 
     <p id="speech" hidden></p>
+    <p id="link" role="status" hidden></p>
     <nav>
       <button class="small" id="menu">Menü</button>
       <button class="small" data-rules>Regeln</button>
       <button class="small" id="nextStyle">Stil</button>
+      <button class="small" id="showTable" aria-haspopup="dialog" hidden>Tisch</button>
       <button class="small" id="showRanks" data-page="poker" aria-haspopup="dialog">Blätter</button>
       <button class="small mute" aria-label="Ton" aria-pressed="true">Ton<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M6 0h1v1h-1zM5 1h2v1h-2zM0 2h7v1h-7zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h7v1h-7zM5 6h2v1h-2zM6 7h1v1h-1z"/><path class="waves" d="M9 0h1v1h-1zM10 1h1v1h-1zM8 2h1v1h-1zM11 2h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM8 5h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1zM9 7h1v1h-1z"/><path class="slash" d="M0 1h2v1h-2zM1 2h2v1h-2zM2 3h2v1h-2zM3 4h2v1h-2zM4 5h2v1h-2zM5 6h2v1h-2z"/></svg></button>
     </nav>
@@ -256,9 +258,30 @@
       <li><b>Bedienung:</b> Ein Tipp wählt so viele gleiche Karten, wie du brauchst. Beim Ausspielen sind es alle gleichen, tippe eine davon noch einmal an, um sie zurückzunehmen.</li>
       <li><b>Serie:</b> Gezählt wird, wie viele Runden hintereinander du Mittelmann, Vizekönig oder König wirst. Vize-Arschloch und Arschloch beenden sie. Die längste ist dein Rekord. Mit „neu“ endet die Serie.</li>
       <li>Die Gegner kennen nur ihre eigenen Karten und das, was offen lag.</li>
+      <li><b>Mit Freunden:</b> Im Hauptmenü öffnet einer einen Tisch, die anderen treten mit dem Code bei. Es gelten dieselben Regeln. Wer den Tisch geöffnet hat, ist Spielleiter: Legt er das Handy weg, wartet das Spiel. Für alle anderen, die weg sind, spielt so lange der Computer. Serie und Rekord zählen am gemeinsamen Tisch nicht.</li>
     </ul>
     </div>
     <form method="dialog"><button class="btn gold">Verstanden</button></form>
+  </dialog>
+
+  <dialog id="friends" class="panel" aria-labelledby="friendsTitle">
+    <h2 id="friendsTitle">Mit Freunden</h2>
+    <form id="fStart" method="dialog">
+      <label>Dein Name <input id="fName" maxlength="10" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
+      <button id="fBack" type="button" class="btn gold" hidden></button>
+      <div class="join"><label>Code <input id="fCode" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"></label><button id="fJoin" type="button" class="btn gold">Beitreten</button></div>
+      <button id="fOpen" type="button" class="btn">Neuen Tisch öffnen</button>
+      <p class="fine">Jeder spielt am eigenen Handy, alle brauchen Internet. Bis zu fünf Leute, freie Plätze spielt der Computer. Die Verbindung läuft verschlüsselt über öffentliche, kostenlose Vermittler im Netz.</p>
+    </form>
+    <div id="fTable" hidden>
+      <p class="code"><span>Tisch</span> <b id="fShow"></b></p>
+      <ul id="fSeats"></ul>
+      <p id="fState" role="status"></p>
+      <div class="row"><button id="fShare" class="btn">Einladen</button><button id="fGo" class="btn gold"></button></div>
+      <button id="fLeave" class="small"></button>
+    </div>
+    <p id="fNote" role="alert" hidden></p>
+    <button id="fClose" class="small">Zurück</button>
   </dialog>
 
   <dialog id="ranks" class="panel" aria-labelledby="ranksTitle">
@@ -298,6 +321,7 @@
   <script src="js/poker.js"></script>
   <script src="js/schock.js"></script>
   <script src="js/arsch.js"></script>
+  <script src="js/net.js"></script>
   <script src="js/shapes.js"></script>
   <script src="js/hands.js"></script>
   <script src="js/rivals.js"></script>
@@ -314,6 +338,7 @@
   <script src="js/pokertable.js"></script>
   <script src="js/schocktable.js"></script>
   <script src="js/arschtable.js"></script>
+  <script src="js/together.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

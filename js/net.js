@@ -1,0 +1,404 @@
+// Verbindung zwischen den Handys, für alle Spiele gleich. Kennt keine Regeln und keine Anzeige.
+// Alle Nachrichten laufen über öffentliche Vermittler (MQTT über WebSocket), mehrere zugleich, falls einer ausfällt.
+// Die Vermittler sehen nur Verschlüsseltes. Der Wirt des Tisches (Platz 0) ist der Spielleiter und schickt jedem nur, was er sehen darf.
+globalThis.BJ = globalThis.BJ || {};
+{
+  const VERSION = 1; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
+  const SEATS = 5;
+  const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // ohne 0, O, 1, I und L
+  const CODE = 5;
+  const NAME = 10;
+  const PING = 4000;
+  const LOST = 15000; // so lange kein Lebenszeichen: weg
+  const RESEND = 3000;
+  const GAP = 700; // so lange wartet ein Gast auf eine fehlende Nachricht, dann fragt er nach
+  BJ.RELAYS ||= ['wss://test.mosquitto.org:8081/', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+
+  const utf = new TextEncoder();
+  const text = new TextDecoder();
+  const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const bytesOf = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
+  const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const join = (...parts) => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+
+  // --- Ein Vermittler: das Nötigste von MQTT 3.1.1, ohne Bestätigungen ---
+  class Relay {
+    constructor(url, topic, onmessage, onstate) {
+      Object.assign(this, { url, topic, onmessage, onstate, up: false, over: false, tries: 0 });
+      this.open();
+    }
+    open() {
+      if (this.over) return;
+      clearTimeout(this.again);
+      this.rest = new Uint8Array(0);
+      let ws;
+      try { ws = new (BJ.Socket || WebSocket)(this.url, 'mqtt'); } catch { this.retry(); return; }
+      this.ws = ws;
+      ws.binaryType = 'arraybuffer';
+      this.limit = setTimeout(() => this.drop(ws), 10000); // Ein Vermittler, der nicht antwortet, hält sonst ewig hin.
+      ws.onopen = () => this.packet(0x10, Relay.str('MQTT'), [4, 2, 0, 30], Relay.str(`sv${hex(random(9))}`));
+      ws.onmessage = (e) => { if (ws === this.ws) this.read(new Uint8Array(e.data)); };
+      ws.onclose = ws.onerror = () => this.drop(ws);
+    }
+    static str(s) { const b = utf.encode(s); return join([b.length >> 8, b.length & 255], b); }
+    packet(type, ...parts) {
+      const body = join(...parts);
+      const size = [];
+      let n = body.length;
+      do { size.push((n % 128) | (n > 127 ? 128 : 0)); n = Math.floor(n / 128); } while (n);
+      try { this.ws.send(join([type], size, body)); } catch { this.drop(this.ws); }
+    }
+    read(chunk) {
+      let buf = join(this.rest, chunk);
+      for (;;) {
+        let size = 0;
+        let at = 1;
+        let more = true;
+        for (; more && at < buf.length && at < 5; at++) { size += (buf[at] & 127) * 128 ** (at - 1); more = buf[at] > 127; }
+        if (more || buf.length < at + size) break;
+        const [type, body] = [buf[0], buf.slice(at, at + size)];
+        buf = buf.slice(at + size);
+        this.got(type, body);
+      }
+      this.rest = buf;
+    }
+    got(type, body) {
+      this.heard = Date.now();
+      if (type >> 4 === 2) { // angenommen?
+        if (body[1]) { this.drop(this.ws); return; }
+        this.packet(0x82, [0, 1], Relay.str(this.topic), [0]);
+      } else if (type >> 4 === 9) {
+        clearTimeout(this.limit);
+        if (body[2] === 128) { this.drop(this.ws); return; }
+        Object.assign(this, { up: true, tries: 0 });
+        clearInterval(this.beat);
+        this.beat = setInterval(() => {
+          if (Date.now() - this.heard > 45000) this.drop(this.ws);
+          else this.packet(0xc0);
+        }, 15000);
+        this.onstate();
+      } else if (type >> 4 === 3) {
+        const skip = 2 + body[0] * 256 + body[1] + ((type >> 1) & 3 ? 2 : 0);
+        this.onmessage(body.slice(skip));
+      }
+    }
+    publish(topic, data) { if (this.up) this.packet(0x30, Relay.str(topic), data); }
+    drop(ws) {
+      if (ws !== this.ws || !ws) return;
+      this.ws = null;
+      ws.onclose = ws.onerror = ws.onmessage = ws.onopen = null;
+      try { ws.close(); } catch { /* war schon zu */ }
+      this.retry();
+    }
+    retry() {
+      const was = this.up;
+      this.up = false;
+      clearTimeout(this.limit);
+      clearInterval(this.beat);
+      if (!this.over) this.again = setTimeout(() => this.open(), Math.min(15000, 1000 * 2 ** this.tries++));
+      if (was) this.onstate();
+    }
+    // Nach dem Aufwachen des Handys nicht erst auf den nächsten Versuch warten
+    wake() { if (!this.ws) { this.tries = 0; this.open(); } else if (this.up && Date.now() - this.heard > 20000) this.drop(this.ws); }
+    close() {
+      this.over = true;
+      clearTimeout(this.again);
+      if (this.up) this.packet(0xe0);
+      this.drop(this.ws);
+    }
+  }
+
+  // --- Schlüssel ---
+  // Aus dem Raumcode entstehen der Name des Kanals und der Schlüssel für die Begrüßung.
+  // Alles Weitere verschlüsseln Spielleiter und Gast mit einem eigenen Schlüssel, den die anderen Gäste nicht haben.
+  async function roomKeys(code) {
+    const base = await crypto.subtle.importKey('raw', utf.encode(code), 'PBKDF2', false, ['deriveBits']);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf.encode('siebzehn-und-vier'), iterations: 200000 }, base, 384));
+    return { topic: `siebzehnundvier/${hex(bits.slice(32))}`, key: await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']) };
+  }
+  const CURVE = { name: 'ECDH', namedCurve: 'P-256' };
+  async function newPair() {
+    const pair = await crypto.subtle.generateKey(CURVE, true, ['deriveKey']);
+    return { secret: await crypto.subtle.exportKey('jwk', pair.privateKey), pub: hex(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))) };
+  }
+  const shared = async (secret, pub) => crypto.subtle.deriveKey(
+    { name: 'ECDH', public: await crypto.subtle.importKey('raw', bytesOf(pub), CURVE, false, []) },
+    await crypto.subtle.importKey('jwk', secret, CURVE, false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const idOf = async (pub) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytesOf(pub))).slice(0, 8));
+
+  const newCode = () => {
+    let code = '';
+    while (code.length < CODE) { const [n] = random(1); if (n < 248) code += LETTERS[n % 31]; } // 248 = 8 mal 31, so sind alle Zeichen gleich wahrscheinlich
+    return code;
+  };
+  const cleanCode = (s) => [...String(s).toUpperCase()].filter((c) => LETTERS.includes(c)).join('').slice(0, CODE);
+  const cleanName = (s) => String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, NAME).trim();
+
+  // --- Der Tisch im Netz ---
+  // saved: was keep() zuletzt bekam, um nach dem Schließen am selben Tisch weiterzumachen.
+  // onchange: Mitspieler oder Verbindung haben sich geändert.
+  class Room {
+    constructor({ host, code, name, saved = null, game = '', keep = () => {}, onchange = () => {} }) {
+      Object.assign(this, {
+        isHost: host, code: cleanCode(code || newCode()), name: cleanName(name), game: saved?.game || game, keep, onchange,
+        pair: saved?.pair || null, hostPub: saved?.hostPub || null, state: saved?.state || null, n: saved ? (saved.n || 0) + 1 : 0, started: !!saved?.started,
+        me: host ? 0 : -1, guests: [], players: [], relays: [], timers: [], heard: 0, over: false, why: '',
+        seen: new Set(), queue: [], last: -1, open: null, waiting: null, acting: null, snapshot: null, tail: Promise.resolve(), inbox: Promise.resolve(),
+      });
+      this.ready = this.start(saved);
+      this.ready.catch(() => this.end('fehler'));
+    }
+    get up() { return this.relays.some((r) => r.up); }
+    // Hat der Gast den Spielleiter gerade am Draht?
+    get linked() { return this.up && (this.isHost || (this.me > 0 && Date.now() - this.heard < LOST)); }
+
+    async start(saved) {
+      const { topic, key } = await roomKeys(this.code);
+      this.pair ||= await newPair();
+      Object.assign(this, { topic, key, id: await idOf(this.pair.pub) });
+      if (this.isHost) for (const g of saved?.guests || []) this.guests.push({ ...g, id: await idOf(g.pub), key: await shared(this.pair.secret, g.pub), heard: Date.now() }); // Schonfrist, bis sie sich melden
+      else if (this.hostPub) this.pairKey = await shared(this.pair.secret, this.hostPub);
+      if (this.over) return;
+      const mine = this.isHost ? `${topic}/h` : `${topic}/${this.id}`;
+      const got = (data) => { this.inbox = this.inbox.then(() => this.receive(data)).catch(() => { /* fremd oder beschädigt */ }); };
+      this.relays = BJ.RELAYS.map((url) => new Relay(url, mine, got, () => { this.beat(); this.changed(); }));
+      this.timers.push(setInterval(() => this.beat(), PING), setInterval(() => this.check(), 500));
+      this.changed();
+    }
+    // Der Spielstand des Tisches, damit er das Schließen der Seite übersteht
+    save() {
+      if (this.over) return;
+      const { code, name, pair, hostPub, state, n, started, game, isHost } = this;
+      this.keep({ host: isHost, code, name, pair, hostPub, state, n, started, game, guests: this.guests.map(({ pub, name: called, seat }) => ({ pub, name: called, seat })), at: Date.now() });
+    }
+    changed() { this.onchange(this); }
+
+    // --- Senden und Empfangen ---
+    // Umschlag: Art (0 Raumcode, 1 eigener Schlüssel), Absender, Zufall, Verschlüsseltes
+    send(topic, kind, key, data) {
+      const job = this.tail.then(async () => {
+        const iv = random(12);
+        const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, utf.encode(JSON.stringify(data))));
+        const packet = join([kind], bytesOf(this.id), iv, body);
+        for (const r of this.relays) r.publish(topic, packet);
+      });
+      this.tail = job.catch(() => {});
+      return this.tail;
+    }
+    toHost(data) { if (this.pairKey) this.send(`${this.topic}/h`, 1, this.pairKey, data); }
+    toGuest(g, data) { this.send(`${this.topic}/${g.id}`, 1, g.key, data); }
+
+    async receive(packet) {
+      if (this.over || packet.length < 38 || packet.length > 20000) return;
+      const mark = hex(packet.slice(9, 21)); // Dieselbe Nachricht kommt über jeden Vermittler einmal.
+      if (this.seen.has(mark)) return;
+      const [kind, from] = [packet[0], hex(packet.slice(1, 9))];
+      const guest = this.guests.find((g) => g.id === from);
+      const key = kind === 0 ? this.key : this.isHost ? guest?.key : this.pairKey;
+      if (!key) return;
+      const data = JSON.parse(text.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: packet.slice(9, 21) }, key, packet.slice(21))));
+      this.seen.add(mark);
+      if (this.seen.size > 600) this.seen.delete(this.seen.values().next().value);
+      if (this.over) return;
+      if (!this.isHost) await this.fromHost(kind, data);
+      else if (kind === 0) await this.greet(data, from);
+      else this.fromGuest(guest, data);
+    }
+
+    // Wer sitzt am Tisch? Plätze ohne Eintrag spielt der Computer.
+    get roster() {
+      return this.isHost ? [{ seat: 0, name: this.name, on: true }, ...this.guests.map((g) => ({ seat: g.seat, name: g.name, on: this.human(g.seat) }))] : this.players;
+    }
+    get hostName() { return this.roster[0]?.name || 'Der Spielleiter'; }
+    // local: Platz aus deiner Sicht, du bist 0. Die Figur des eigenen Platzes ist frei, die bekommt bei einem Gast der Spielleiter.
+    who(local) {
+      const me = Math.max(0, this.me);
+      const seat = (local + me) % SEATS;
+      const p = this.roster.find((x) => x.seat === seat);
+      return { figure: (seat || me) - 1, name: p?.name || '', away: !!p && !p.on };
+    }
+
+    // --- Spielleiter ---
+    async greet({ t, v, pub, name }, from) {
+      if (t !== 'hello' || typeof pub !== 'string' || !/^04[0-9a-f]{128}$/.test(pub) || await idOf(pub) !== from) return;
+      const answer = (data) => this.send(`${this.topic}/${from}`, 0, this.key, { t: 'welcome', v: VERSION, pub: this.pair.pub, ...data });
+      if (v !== VERSION) { answer({ no: 'fassung' }); return; }
+      let g = this.guests.find((x) => x.id === from);
+      if (!g) {
+        const now = Date.now();
+        let seat = [1, 2, 3, 4].find((s) => !this.guests.some((x) => x.seat === s));
+        if (!seat) { // Wer lange weg ist, macht einem Neuen Platz.
+          const gone = this.guests.filter((x) => now - x.heard > 60000)[0];
+          if (!gone) { answer({ no: 'voll' }); return; }
+          seat = gone.seat;
+          this.guests = this.guests.filter((x) => x !== gone);
+        }
+        g = { id: from, pub, seat, key: await shared(this.pair.secret, pub) };
+        this.guests.push(g);
+      }
+      Object.assign(g, { name: this.unique(cleanName(name) || 'Gast', g), heard: Date.now() });
+      answer({ seat: g.seat });
+      this.save();
+      this.beat();
+      this.sync(g);
+      this.changed();
+    }
+    // Zwei gleiche Namen am Tisch wären nicht zu unterscheiden.
+    unique(name, self) {
+      const taken = [this.name, ...this.guests.filter((g) => g !== self).map((g) => g.name)];
+      let out = name;
+      for (let i = 2; taken.includes(out); i++) out = `${name.slice(0, NAME - 2)} ${i}`;
+      return out;
+    }
+    fromGuest(g, { t, n, act }) {
+      const back = !this.human(g.seat);
+      g.heard = Date.now(); // Auch wer kurz das Fenster wechselt, hat noch LOST Zeit, dann spielt der Computer.
+      if (t === 'bye') { this.guests = this.guests.filter((x) => x !== g); this.save(); }
+      if (t === 'sync') this.sync(g);
+      if (t === 'act') {
+        const { waiting } = this;
+        if (n === this.n && waiting?.seat === g.seat) { this.waiting = null; waiting.done(act); } else this.sync(g);
+      }
+      if (back !== !this.human(g.seat)) { this.beat(); this.changed(); }
+    }
+    // Sitzt dort ein Mensch, der gerade da ist?
+    // War die Seite selbst eingefroren, zählt diese Zeit nicht als Schweigen der anderen.
+    awake() {
+      const now = Date.now();
+      const slept = now - (this.looked || now) - 3000;
+      this.looked = now;
+      if (slept <= 0) return;
+      if (this.heard) this.heard += slept;
+      for (const g of this.guests) if (g.heard) g.heard += slept;
+    }
+    human(seat) { this.awake(); return this.guests.some((g) => g.seat === seat && Date.now() - g.heard < LOST); }
+    // Wartet auf den Zug eines Gastes. null heißt: Er ist weg, der Computer soll für ihn spielen.
+    wait(seat) {
+      return new Promise((done) => { this.waiting = { seat, done }; this.check(); });
+    }
+    // Ein Schritt im Spiel. make(platz) baut für jeden Gast seine eigene Sicht.
+    tell(make) {
+      this.n++;
+      this.started = true;
+      for (const g of this.guests) this.toGuest(g, { t: 'state', n: this.n, ...make(g.seat) });
+    }
+    // Der ganze Stand für einen, der dazukommt oder etwas verpasst hat
+    sync(g) { if (this.started && this.snapshot) this.toGuest(g, { t: 'state', n: this.n, snap: true, ...this.snapshot(g.seat) }); }
+
+    refuse(seat) { const g = this.guests.find((x) => x.seat === seat); if (g) this.sync(g); }
+
+    // --- Gast ---
+    async fromHost(kind, data) {
+      const { t, n } = data;
+      if (kind === 0) {
+        if (t !== 'welcome' || (this.hostPub && this.hostPub !== data.pub)) return;
+        if (data.no) { if (this.me < 0) this.end(data.no); return; }
+        if (!(data.seat > 0 && data.seat < SEATS)) return;
+        if (!this.hostPub) Object.assign(this, { hostPub: data.pub, pairKey: await shared(this.pair.secret, data.pub) });
+        Object.assign(this, { me: data.seat, heard: Date.now() });
+        this.save();
+        this.changed();
+        return;
+      }
+      this.heard = Date.now();
+      if (t === 'closed') { this.end('zu'); return; }
+      if (t === 'away') { this.heard = 0; this.changed(); }
+      if (t === 'ping') {
+        const old = JSON.stringify([this.players, this.game, this.started]);
+        Object.assign(this, { players: data.players, game: data.game, started: data.started, newest: n });
+        if (old !== JSON.stringify([this.players, this.game, this.started])) this.changed();
+      }
+      if (t === 'state') {
+        if (n < this.last || (n === this.last && !data.snap)) return;
+        if (data.snap) this.queue = this.queue.filter((m) => m.n > n);
+        if (!this.queue.some((m) => m.n === n)) this.queue.push(data);
+        this.queue.sort((a, b) => a.n - b.n);
+        this.newest = Math.max(n, this.newest || 0);
+        this.deliver();
+      }
+    }
+    // Nächster Schritt für die Anzeige, immer der Reihe nach. null, wenn der Tisch zu ist.
+    next() {
+      return new Promise((done) => { this.open = done; if (this.over) this.deliver(null); else this.deliver(); });
+    }
+    deliver(end) {
+      const { open } = this;
+      if (!open) return;
+      if (end === null) { this.open = null; open(null); return; }
+      // Zu weit zurück, etwa nach einer Pause: gleich zum neuesten Stand springen
+      if (this.queue.length > 3) { this.queue = this.queue.slice(-1); this.queue[0].snap = true; }
+      const [first] = this.queue;
+      if (!first || !(first.snap || first.n === this.last + 1)) return;
+      this.queue.shift();
+      Object.assign(this, { open: null, last: first.n, acting: null });
+      open(first);
+    }
+    // Ein Zug des Gastes. Er wird wiederholt, bis der Spielleiter einen neuen Stand schickt.
+    act(act) {
+      this.acting = { t: 'act', n: this.last, act, at: Date.now() };
+      this.toHost(this.acting);
+    }
+
+    // --- Lebenszeichen ---
+    beat() {
+      if (this.over || globalThis.document?.hidden) return; // Ein weggelegtes Handy gilt als weg.
+      if (!this.isHost) {
+        if (this.me < 0 || Date.now() - this.heard > LOST) this.send(`${this.topic}/h`, 0, this.key, { t: 'hello', v: VERSION, pub: this.pair.pub, name: this.name });
+        else this.toHost({ t: 'ping' });
+        return;
+      }
+      this.players = this.roster;
+      for (const g of this.guests) this.toGuest(g, { t: 'ping', n: this.n, players: this.players, game: this.game, started: this.started });
+    }
+    check() {
+      this.awake();
+      const now = Date.now();
+      if (this.isHost) {
+        if (this.waiting && !this.human(this.waiting.seat)) { const { done } = this.waiting; this.waiting = null; done(null); }
+        const on = JSON.stringify(this.guests.map((g) => this.human(g.seat)));
+        if (on !== this.was) { this.was = on; this.beat(); this.changed(); }
+        return;
+      }
+      if (this.linked !== this.was) { this.was = this.linked; if (!this.was) this.beat(); this.changed(); }
+      // Fehlt etwas?
+      const behind = this.me > 0 && this.started && (this.queue.length ? this.queue[0].n > this.last + 1 && !this.queue[0].snap : (this.newest || 0) > this.last || this.last < 0);
+      if (!behind) this.since = 0;
+      else if (!this.since) this.since = now;
+      else if (now - this.since > GAP) { this.since = now + 1500; this.toHost({ t: 'sync' }); }
+      if (this.acting && now - this.acting.at > RESEND) { this.acting.at = now; this.toHost(this.acting); }
+    }
+    // Seite verdeckt oder wieder da
+    visible(hidden) {
+      if (this.over || !this.key) return;
+      if (hidden) { for (const g of this.guests) this.toGuest(g, { t: 'away' }); return; }
+      for (const r of this.relays) r.wake();
+      this.beat();
+    }
+    end(why) {
+      if (this.over) return;
+      Object.assign(this, { over: true, why });
+      this.timers.forEach(clearInterval);
+      const { waiting } = this;
+      this.waiting = null;
+      waiting?.done(null);
+      this.deliver(null);
+      const { relays } = this;
+      this.tail.then(() => { for (const r of relays) r.close(); });
+      if (why !== 'pause') this.keep(null);
+      this.changed();
+    }
+    // Aufstehen: Der Spielleiter schließt den Tisch für alle, ein Gast gibt nur seinen Platz frei.
+    leave() {
+      if (this.over) return;
+      if (this.isHost) for (const g of this.guests) this.toGuest(g, { t: 'closed' }); else this.toHost({ t: 'bye' });
+      this.end('selbst');
+    }
+  }
+
+  Object.assign(BJ, { Room, Relay, newCode, cleanCode, cleanName, CODE_LENGTH: CODE, NAME_LENGTH: NAME });
+}

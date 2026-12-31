@@ -1,4 +1,5 @@
 // Die vier Gegner am Tisch, gemeinsam für Poker, Schocken und Arschloch: Namensschild, Ansage, Marken und Sprechblase.
+// Am gemeinsamen Tisch sitzen auf manchen Plätzen Mitspieler, game.who(platz) sagt, wer dort zu sehen ist.
 // Regeln, Ablauf und Plätze der Karten oder Würfel bleiben bei den Tischen.
 globalThis.BJ = globalThis.BJ || {};
 {
@@ -21,7 +22,9 @@ globalThis.BJ = globalThis.BJ || {};
       showPlate(seat, { hidden, parts, active, folded }) {
         const plate = $(plateId + seat);
         plate.hidden = hidden;
-        plate.firstChild.textContent = game.style().rivals[seat - 1].short;
+        const { name, figure } = game.who(seat);
+        plate.firstChild.textContent = name || game.style().rivals[figure].short;
+        plate.classList.toggle('human', !!name);
         plate.lastChild.replaceChildren(...parts);
         plate.classList.toggle('active', active);
         plate.classList.toggle('folded', folded);
@@ -37,7 +40,9 @@ globalThis.BJ = globalThis.BJ || {};
       talk(seat, kind, lines) {
         const { L } = scene;
         const edge = L.wide ? 100 : 80;
-        scene.speaker = seat - 1;
+        const { name, figure } = game.who(seat);
+        if (name) return; // Mitspielern legen wir nichts in den Mund.
+        scene.speaker = figure;
         $('speech').style.setProperty('--at', Math.max(edge, Math.min(L.W - edge, seatX(seat))));
         say(kind, lines);
       },

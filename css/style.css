@@ -286,6 +286,26 @@ body:not(.narrow) #aInfo { max-width: calc(72 * var(--u)); }
 .mark.king { background: #f2c14e; }
 .mark.last { background: #d8403c; color: #fff6dc; }
 
+/* Mit Freunden */
+#link { position: fixed; z-index: 1; left: 50%; top: max(calc(24 * var(--u)), calc(var(--clear-top) + 24 * var(--u))); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding: 4px 10px 6px; line-height: 1; text-align: center; background: #75182a; color: #fff6dc; box-shadow: 0 0 0 var(--u) var(--ink); }
+.seat.human b { color: #9fe0a0; }
+#friends { text-align: center; width: min(calc(100vw - 24px), 460px); }
+#friends form, #fTable { display: flex; flex-direction: column; align-items: stretch; gap: calc(5 * var(--u)); margin-top: calc(5 * var(--u)); }
+#friends form[hidden], #fTable[hidden] { display: none; }
+#friends p { margin: 0; }
+#friends label { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 1; white-space: nowrap; }
+#friends input { min-width: 0; width: 8em; flex: 1; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 0; font: inherit; background: #fffaf0; color: #2a1a22; box-shadow: inset 0 0 0 2px #8a4f22; user-select: text; -webkit-user-select: text; }
+#fCode { text-transform: uppercase; letter-spacing: 0.12em; }
+#friends .join { display: flex; gap: 10px; align-items: center; }
+#friends .fine { font-size: 0.9em; line-height: 1.15; }
+#friends .code b { font-size: 2.4em; letter-spacing: 0.15em; line-height: 1; user-select: text; -webkit-user-select: text; }
+#friends .small { align-self: center; color: inherit; text-shadow: none; text-decoration: underline; text-underline-offset: 0.2em; min-height: 40px; }
+#fSeats { list-style: none; padding: 0; margin: 0; text-align: left; }
+#fSeats li { display: flex; justify-content: space-between; padding: 3px 8px 5px; margin: 0; }
+#fSeats li:nth-child(odd) { background: rgb(120 70 30 / 0.14); }
+#fSeats .free { opacity: 0.65; }
+#fNote { color: #a51a2a; margin-top: calc(4 * var(--u)) !important; }
+
 /* Tafeln */
 .panel {
   background: var(--parchment); color: #2a1a22; border: 0;
@@ -334,7 +354,7 @@ dialog form { text-align: center; }
   .narrow #title h1 { margin-bottom: calc(3 * var(--u)); }
   .narrow #title #best { margin-bottom: calc(3 * var(--u)); }
   .narrow #modes { gap: calc(2 * var(--u)); }
-  .narrow #modes > [data-rules] { min-height: 38px; padding-block: calc(1 * var(--u)) calc(2 * var(--u)); }
+  .narrow #modes .extra .btn { min-height: 38px; padding-block: calc(1 * var(--u)) calc(2 * var(--u)); }
   .narrow #styles { flex-direction: row; align-items: center; gap: calc(4 * var(--u)); bottom: 0; }
   #title .mute { bottom: 0; }
 }

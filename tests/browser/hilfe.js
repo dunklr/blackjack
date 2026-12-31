@@ -17,9 +17,18 @@ let browser;
 export const close = async () => { if (browser) await browser.close(); browser = null; };
 
 // saves: Spielstände je Spiel. broken: 'read' oder 'write', dann scheitert der Speicher.
-export async function start({ saves = {}, size = { width: 1280, height: 800 }, broken = '', scale = 1 } = {}) {
+export async function start({ saves = {}, size = { width: 1280, height: 800 }, broken = '', scale = 1, wires = null, hash = '' } = {}) {
   browser ??= await chromium.launch();
   const context = await browser.newContext({ viewport: size, deviceScaleFactor: scale });
+  // wires: Vermittler im Speicher statt der echten im Netz, siehe tests/vermittler.js
+  if (wires) {
+    await context.routeWebSocket(/^wss:/, (ws) => {
+      if (wires.down) { ws.close(); return; }
+      const wire = wires.link((b) => ws.send(b), () => { wire.gone(); ws.close(); });
+      ws.onMessage((raw) => wire.data(raw));
+      ws.onClose(() => wire.gone());
+    });
+  }
   const page = await context.newPage();
   const errors = [];
   const outside = [];
@@ -42,7 +51,7 @@ export async function start({ saves = {}, size = { width: 1280, height: 800 }, b
     Storage.prototype.getItem = function get(key) { if (window.__storage.includes('read')) throw new DOMException('gesperrt', 'SecurityError'); return getItem.call(this, key); };
     Storage.prototype.setItem = function set(key, value) { if (window.__storage.includes('write')) throw new DOMException('voll', 'QuotaExceededError'); window.__writes++; return setItem.call(this, key, value); };
   }, broken);
-  await page.goto(URL_GAME);
+  await page.goto(URL_GAME + hash);
   await page.clock.pauseAt(new Date('2026-01-01T12:01:00')); // Ab hier vergeht Zeit nur noch mit run()
   const g = {
     page, errors, outside,

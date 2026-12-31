@@ -1,7 +1,8 @@
 // Arschloch am Tisch: Ablauf, Bewegung und Bedienung. Gezählt wird, wie viele Runden in Folge du Mittelmann oder besser wirst.
+// Am gemeinsamen Tisch rechnet nur der Spielleiter. Ein Gast bekommt nach jedem Zug seine Sicht (sightFor) und spielt sie nach (adopt).
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Arsch, ARSCH_RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseLay, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, called, whole } = BJ;
+  const { Arsch, ARSCH_RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseLay, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, packCards, readCards } = BJ;
   const KEY = 'siebzehn-und-vier-arschloch';
   const SHORT = ['K', 'VK', 'M', 'VA', 'A'];
   const NAMES = { 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', B: 'Bube', D: 'Dame', K: 'König', A: 'Ass' };
@@ -22,6 +23,10 @@ globalThis.BJ = globalThis.BJ || {};
     let cards = []; // Karten auf der Bühne, je { data, key, x, y, … }
     // Was gerade zu sehen ist. Der Stapel bleibt liegen, bis alle ihn gesehen haben, auch wenn die Regeln schon weiter sind.
     let seen = { hands: [[], [], [], [], []], pile: [], rest: [] };
+    // Gemeinsamer Tisch, sonst null. shared zählt dort die Runden, Serie und Rekord im Spielstand bleiben unberührt.
+    let room = null;
+    let shared = null;
+    const guest = () => !!room && !room.isHost;
 
     // --- Spielstand ---
     const fresh = () => ({ places: null, rounds: 0, streak: 0, round: null });
@@ -35,7 +40,11 @@ globalThis.BJ = globalThis.BJ || {};
     if (!whole(save.best) || save.best < save.streak) save.best = save.streak;
     const store = () => write(KEY, save);
     // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
-    const keepRound = () => { save.round = table.pack(); store(); };
+    const keepRound = () => {
+      if (room) { room.state = { ...shared, places: table.places, round: table.pack() }; room.save(); return; }
+      save.round = table.pack();
+      store();
+    };
 
     // --- Plätze auf dem Tisch ---
     const { round, min, max, floor } = Math;
@@ -96,10 +105,10 @@ globalThis.BJ = globalThis.BJ || {};
     }
     const home = (ms = 220) => { scene.hand.pose = 'rest'; return tween(scene.hand, park(), ms); };
     // Bist du fertig, läuft der Rest schneller.
-    const pause = (ms) => wait(table.left(0) ? ms * 0.35 : ms);
+    const pause = (ms) => wait(!room && table.left(0) ? ms * 0.35 : ms);
 
     // --- Anzeige ---
-    const name = (seat) => (seat ? called(game.style().rivals[seat - 1]) : 'du');
+    const name = (seat) => (seat ? game.called(seat) : 'du');
     const giver = (seat) => name(seat).replace(/^der /, 'dem '); // dritter Fall
     const listText = (list) => { if (list.length === 1) return cardWords(list[0].rank, 1); const words = list.map((c) => NAMES[c.rank]); return words[0] === words[1] ? cardWords(list[0].rank, 2) : words.join(' und '); };
     const roles = () => (table.phase === 'done' ? table.result : table.places);
@@ -131,12 +140,12 @@ globalThis.BJ = globalThis.BJ || {};
       const at = placed(0);
       const role = phase === 'done' ? table.result.indexOf(0) : at >= 0 ? at : roles() ? roles().indexOf(0) : -1;
       $('aRole').textContent = role < 0 ? '1. Runde' : TITLES[role];
-      $('aBest').textContent = `Rekord ${save.best}`;
-      $('aStreak').textContent = `Serie ${save.streak}`;
+      $('aBest').textContent = room ? `Runde ${shared.rounds + (phase === 'done' ? 0 : 1)}` : `Rekord ${save.best}`;
+      $('aStreak').textContent = room ? `Tisch ${room.code}` : `Serie ${save.streak}`;
       for (const seat of RIVALS) {
         const n = seen.hands[seat].length;
         showPlate(seat, {
-          hidden: false, parts: [n === 1 ? '1 Karte' : n ? `${n} Karten` : 'fertig', ...marks(seat)],
+          hidden: false, parts: [n === 1 ? '1 Karte' : n ? `${n} Karten` : 'fertig', ...(game.who(seat).away ? [' · weg'] : []), ...marks(seat)],
           active: ['play', 'swap'].includes(phase) && table.turn === seat, folded: phase === 'play' && (table.passed.includes(seat) || !n),
         });
         const done = phase === 'done' ? table.result.indexOf(seat) : placed(seat);
@@ -197,7 +206,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Bewegung ---
     async function toPile(seat, list) {
-      seen.hands[seat] = seen.hands[seat].filter((c) => !list.includes(c));
+      seen.hands = seen.hands.map((h) => h.filter((c) => !list.includes(c)));
       seen.pile.push({ seat, cards: list });
       const moving = list.map(spriteOf);
       for (const c of moving) Object.assign(c, { dim: false, y: c.y - c.lift, lift: 0 });
@@ -243,7 +252,8 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     // --- Runde ---
-    async function startRound() {
+    // ev: am gemeinsamen Tisch die Nachricht des Spielleiters. Dann steht table schon.
+    async function startRound(ev) {
       game.setBusy(true);
       hush();
       mine = false;
@@ -251,8 +261,11 @@ globalThis.BJ = globalThis.BJ || {};
       notes = {};
       $('aMessage').hidden = $('aAfter').hidden = true;
       if (cards.length) await drop([...cards]);
-      table.start();
-      keepRound();
+      if (!ev) {
+        table.start();
+        keepRound();
+        tell('start');
+      } else adopt(ev, true);
       seatGuests();
       // Zuerst liegen die Karten so, wie sie verteilt wurden, dann wird getauscht.
       const now = copy();
@@ -263,7 +276,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
       const { order, suits } = ARSCH_RULES;
       const height = (c) => order.indexOf(c.rank) * 4 + suits.indexOf(c.suit);
-      for (const h of seen.hands) h.sort((a, b) => height(a) - height(b));
+      for (const h of seen.hands) h.sort((a, b) => height(a) - height(b) || 0); // Fremde Karten kennt ein Gast nicht, sie bleiben liegen.
       lay();
       const jobs = [];
       const map = spots();
@@ -295,7 +308,7 @@ globalThis.BJ = globalThis.BJ || {};
         await wait(off ? 900 : 400);
         show();
       }
-      await proceed();
+      if (!ev) await proceed();
     }
     const say = (text) => { live('aMessage', text); $('aMessage').hidden = false; };
     // Karten wechseln den Besitzer, dann liegt alles wie in next.
@@ -309,16 +322,19 @@ globalThis.BJ = globalThis.BJ || {};
       await Promise.all([turnUp(cards.filter((c) => isOpen(c.data))), turnUp(cards.filter((c) => !isOpen(c.data)), false)]);
     }
 
+    function yourTurn() {
+      mine = true;
+      picked = [];
+      show();
+      game.setBusy(false);
+      $(table.phase === 'swap' ? (table.took ? 'aPlay' : 'aTake') : table.need ? 'aPass' : 'aPlay').focus({ preventScroll: true });
+    }
     async function proceed() {
       while (table.phase !== 'done') {
-        if (table.turn === 0) {
-          mine = true;
-          picked = [];
-          show();
-          game.setBusy(false);
-          $(table.phase === 'swap' ? (table.took ? 'aPlay' : 'aTake') : table.need ? 'aPass' : 'aPlay').focus({ preventScroll: true });
-          return;
-        }
+        if (room && room.over) { game.setBusy(false); return; }
+        if (table.turn === 0) { yourTurn(); return; }
+        if (room && room.human(table.turn) && await humanTurn(table.turn)) continue;
+        if (room && room.over) continue;
         if (table.phase === 'swap') await middleSwap(table.turn);
         else await rivalTurn(table.turn);
       }
@@ -328,12 +344,17 @@ globalThis.BJ = globalThis.BJ || {};
     async function middleSwap(seat) {
       show();
       await wait(500);
-      table.take(true);
+      if (!table.took) table.take(true); // Ein Mitspieler kann mittendrin gegangen sein.
       table.lay(chooseLay(table.view(seat), table.spare));
       keepRound();
-      notes[seat] = 'Tauscht';
+      tell('swap', seat);
+      await showSwap(seat);
+    }
+    async function showSwap(seat) {
+      if (seat) notes[seat] = 'Tauscht';
       await exchange(copy());
-      await wait(250);
+      if (!seat) home();
+      await wait(seat ? 250 : 200);
     }
 
     async function rivalTurn(seat) {
@@ -347,8 +368,16 @@ globalThis.BJ = globalThis.BJ || {};
     async function move(seat, list) {
       const end = list ? table.play(list) : table.pass();
       if (table.phase === 'done') conclude(); else keepRound();
-      scene.speaker = seat - 1;
-      if (seat) scene.talkUntil = performance.now() + 380;
+      tell(list ? 'play' : 'pass', seat, { end, cards: list && packCards(list), left: packCards(seen.hands[seat].filter((c) => list && table.aced.includes(seat) && !list.includes(c))) });
+      await showMove(seat, list, end);
+    }
+    async function showMove(seat, list, end) {
+      if (seat) {
+        scene.speaker = game.who(seat).figure;
+        scene.talkUntil = performance.now() + 380;
+        // Hat ein Mitspieler gezogen, gelten die alten Ansagen nicht mehr.
+        for (const s of RIVALS) if (notes[s] && notes[s] !== 'Passt') notes[s] = '';
+      }
       if (list) {
         for (const s of RIVALS) notes[s] = ''; // Nach einem Zug dürfen alle wieder
         await toPile(seat, list);
@@ -376,30 +405,151 @@ globalThis.BJ = globalThis.BJ || {};
       picked = [];
       game.setBusy(true);
       $('aMessage').hidden = $('aTurn').hidden = $('aCards').hidden = true;
-      if (swap) {
-        if (taking) table.take(kind === 'take');
-        else table.lay(list);
-        keepRound();
-        await exchange(copy());
+      if (kind === 'pass') {
+        // Zweimal klopfen heißt: Ich passe.
+        const { hand } = scene;
+        hand.pose = 'fist';
+        for (let i = 0; i < 2; i++) { await tween(hand, { y: hand.y - 7 }, 60); await tween(hand, { y: hand.y + 7 }, 50); }
         home();
-        await wait(200);
-      } else {
-        if (kind === 'pass') {
-          // Zweimal klopfen heißt: Ich passe.
-          const { hand } = scene;
-          hand.pose = 'fist';
-          for (let i = 0; i < 2; i++) { await tween(hand, { y: hand.y - 7 }, 60); await tween(hand, { y: hand.y + 7 }, 50); }
-          home();
-        }
-        await move(0, kind === 'pass' ? null : list);
       }
+      if (guest()) { // Der Spielleiter führt den Zug aus und schickt ihn an alle zurück, siehe follow.
+        for (const c of cards) c.dim = false;
+        room.act({ kind: kind === 'play' && swap ? 'lay' : kind, cards: packCards(list) });
+        return;
+      }
+      await perform(0, kind, list);
       await proceed();
+    }
+    // Führt einen Zug aus, deinen oder den eines Mitspielers.
+    async function perform(seat, kind, list) {
+      if (table.phase !== 'swap') { await move(seat, kind === 'pass' ? null : list); return; }
+      if (kind === 'take' || kind === 'leave') table.take(kind === 'take');
+      else table.lay(list);
+      keepRound();
+      tell('swap', seat);
+      await showSwap(seat);
+    }
+
+    // --- Gemeinsamer Tisch: Spielleiter ---
+    // Wartet auf einen Mitspieler. false heißt: Er ist weg, der Computer spielt für ihn.
+    async function humanTurn(seat) {
+      for (const s of RIVALS) if (notes[s] && notes[s] !== 'Passt') notes[s] = '';
+      show();
+      for (;;) {
+        const act = await room.wait(seat);
+        if (!act) return false;
+        const { kind } = act;
+        const swap = table.phase === 'swap';
+        const list = Array.isArray(act.cards) ? act.cards.map((key) => table.hands[seat].find((c) => c.suit + c.rank === key)) : [];
+        const known = list.every(Boolean) && new Set(list).size === list.length;
+        // Nur was die Regeln gerade erlauben, sonst bekommt er den Stand noch einmal.
+        const ok = swap ? (table.took ? kind === 'lay' && known && list.length === table.spare : kind === 'take' || kind === 'leave')
+          : kind === 'pass' ? !!table.need : kind === 'play' && known && list.length > 0 && table.fits(list);
+        if (ok) { await perform(seat, kind, list); return true; }
+        room.refuse(seat);
+      }
+    }
+    // Was der Mitspieler auf Platz me sehen darf, mit ihm selbst auf Platz 0. Fremde Karten sind nur eine Zahl.
+    function sightFor(me, start = false) {
+      const turned = (s) => (s < 0 ? s : (s - me + 5) % 5);
+      const { phase, turn, took, top, passed, out, aced, places, result, hands, rest, pile, gave } = table;
+      return {
+        phase, took, turn: turned(turn), top: turned(top), rounds: shared.rounds, rest: rest.length,
+        ...Object.fromEntries(Object.entries({ passed, out, aced, places, result }).map(([k, list]) => [k, list && list.map(turned)])),
+        hands: hands.map((_, s) => hands[(s + me) % 5]).map((h, s) => (s && phase !== 'done' ? h.length : packCards(h))),
+        pile: pile.map((p) => ({ seat: turned(p.seat), cards: packCards(p.cards) })),
+        gave: (start ? gave : []).map((x) => ({ from: turned(x.from), to: turned(x.to), cards: x.from === me || x.to === me ? packCards(x.cards) : x.cards.length })),
+      };
+    }
+    function tell(what, seat = -1, more = {}) {
+      if (room) room.tell((me) => ({ view: sightFor(me, what === 'start'), snap: what === 'back', ev: { what, seat: seat < 0 ? seat : (seat - me + 5) % 5, ...more } }));
+    }
+
+    // --- Gemeinsamer Tisch: Gast ---
+    // Übernimmt die Sicht des Spielleiters. Jede Karte auf der Bühne behält ihr Objekt, unbekannte bekommen beim Aufdecken ihr Gesicht.
+    function adopt({ view, ev }, anew) {
+      const t = new Arsch(null);
+      const old = anew ? t : table;
+      const free = new Set([...old.hands.flat(), ...old.rest, ...old.pile.flatMap((p) => p.cards)]);
+      const use = (c) => { free.delete(c); return c; };
+      const known = (keys, home) => readCards(keys).map((face) => {
+        const all = [...free];
+        const c = all.find((x) => x.suit === face.suit && x.rank === face.rank) || home.find((x) => free.has(x) && !x.suit) || all.find((x) => !x.suit) || {};
+        return use(Object.assign(c, face));
+      });
+      const hidden = (n, home) => Array.from({ length: n }, () => use(home.find((x) => free.has(x)) || [...free][0] || {}));
+      const played = ev && ev.cards ? known(ev.cards, old.hands[ev.seat]) : [];
+      const left = ev && ev.left ? known(ev.left, old.hands[ev.seat]) : [];
+      const last = view.pile.length - 1;
+      const onTop = played.length && last >= 0 && !ev.end; // Der neue Zug liegt schon im Stapel der Sicht.
+      const pile = view.pile.map((p, i) => ({ seat: p.seat, cards: onTop && i === last ? played : known(p.cards, []) }));
+      const hands = [];
+      view.hands.forEach((h, s) => { if (Array.isArray(h)) hands[s] = known(h, [...old.hands[s], ...old.rest]); });
+      // Beim Tausch weißt du, was du abgegeben hast.
+      const gifts = view.gave.map((x) => (x.from === 0 && Array.isArray(x.cards) ? known(x.cards, []) : null));
+      const rest = [];
+      view.hands.forEach((h, s) => {
+        if (Array.isArray(h)) return;
+        const given = view.gave.flatMap((x, i) => (x.to === s && gifts[i]) || []);
+        hands[s] = [...given, ...hidden(h - given.length, [...old.hands[s], ...old.rest])];
+      });
+      rest.push(...hidden(view.rest, old.rest));
+      const gave = view.gave.map((x, i) => {
+        const n = Array.isArray(x.cards) ? x.cards.length : x.cards;
+        const list = gifts[i] || (x.to === 0 ? hands[0].filter((c) => x.cards.includes(c.suit + c.rank)) : hands[x.to].slice(0, n));
+        return { from: x.from, to: x.to, cards: list };
+      });
+      const { phase, turn, took, top, passed, out, aced, places, result } = view;
+      table = Object.assign(t, { phase, turn, took, top, passed, out, aced, places, result, hands, rest, pile, gave });
+      hands[0] = table.sorted(hands[0]);
+      shared = { rounds: view.rounds };
+      for (const c of cards) c.key = c.data.suit ? c.data.suit + c.data.rank : '';
+      // Fehlt einer Karte ihr Bild, käme sie vom Stapel dazu. Ohne Bild bliebe die Bühne stehen.
+      if (!anew) for (const c of [...hands.flat(), ...rest, ...played, ...left]) if (!spriteOf(c)) cards.push({ data: c, key: c.suit ? c.suit + c.rank : '', ...deck(), faceUp: false, flip: 1, lift: 0 });
+      return { played, left };
+    }
+    // Spielt nach, was der Spielleiter schickt, bis der Tisch zu ist.
+    async function follow() {
+      const here = room;
+      for (;;) {
+        const msg = await here.next();
+        if (!msg || !table) { game.setBusy(false); return; }
+        game.setBusy(true);
+        mine = false;
+        picked = [];
+        $('aTurn').hidden = $('aCards').hidden = true;
+        const { ev, snap } = msg;
+        if (!snap && ev.what === 'start') await startRound(msg);
+        else if (snap || !cards.length) {
+          adopt(msg.snap ? { view: msg.view } : msg, true);
+          notes = {};
+          for (const s of table.passed) notes[s] = 'Passt';
+          $('aMessage').hidden = true;
+          seen = copy();
+          refresh(true);
+        } else {
+          $('aMessage').hidden = true;
+          const { played } = adopt(msg);
+          if (ev.what === 'swap') await showSwap(ev.seat);
+          else await showMove(ev.seat, ev.what === 'play' ? played : null, ev.end);
+        }
+        if (table.phase === 'done') await finish();
+        else if (table.turn === 0) yourTurn();
+        else show();
+      }
     }
 
     // Hält den Stand fest, noch bevor die letzte Karte liegt.
     let record = false;
     function conclude() {
       const { result } = table;
+      record = false;
+      if (room) {
+        shared = { rounds: shared.rounds + 1 };
+        room.state = { ...shared, places: [...result], round: null };
+        room.save();
+        return;
+      }
       const now = result.indexOf(0) <= MIDDLE ? save.streak + 1 : 0; // Vize-Arschloch und Arschloch beenden die Serie
       record = now > save.best && now > 1;
       Object.assign(save, { places: [...result], rounds: save.rounds + 1, round: null, streak: now, best: max(save.best, now) });
@@ -416,23 +566,53 @@ globalThis.BJ = globalThis.BJ || {};
       say(() => {
         const you = place === MIDDLE ? 'Du bist Mittelmann.' : place === LAST ? `Du bist das Arschloch${aced ? ', das Ass kam zuletzt' : ''}.` : `Du bist ${TITLES[place]}.`;
         const rest = [[0, 'König'], [LAST, 'das Arschloch']].filter(([i]) => i !== place).map(([i, what], k) => `${k ? name(result[i]) : upper(name(result[i]))} ${k ? '' : 'ist '}${what}`).join(', ');
-        return `${you} ${rest}.${beaten ? ' Neuer Rekord!' : ''}`;
+        return `${you} ${rest}.${beaten ? ' Neuer Rekord!' : ''}${guest() ? ` ${room.hostName} startet die nächste Runde.` : ''}`;
       });
       if (!place) { sound.blackjack(); scene.hand.pose = 'fist'; talk(result[LAST], 'lose', game.style().arsch); }
       else if (place === LAST) { sound.lose(); game.quake(2, 240); talk(result[0], 'win', game.style().arsch); }
       else sound[place === 1 ? 'win' : 'push']();
       await wait(600);
       home();
-      $('aAfter').hidden = false;
-      $('aNext').focus({ preventScroll: true });
+      if (!guest()) {
+        $('aAfter').hidden = false;
+        $('aNext').focus({ preventScroll: true });
+      }
       game.setBusy(false);
     }
-    function seatGuests() { scene.guests = RIVALS.map((s) => ({ index: s - 1, x: seatX(s) })); }
+    function seatGuests() { scene.guests = RIVALS.map((s) => ({ index: game.who(s).figure, x: seatX(s) })); }
 
-    function open() {
+    // Setzt sich an den gemeinsamen Tisch.
+    function openShared() {
+      const { state } = room;
+      mine = false;
+      picked = [];
+      notes = {};
+      cards = [];
+      scene.cards = [];
+      seen = { hands: [[], [], [], [], []], pile: [], rest: [] };
+      shared = { rounds: (state && state.rounds) || 0 };
+      table = new Arsch((!guest() && state && state.places) || null);
+      Object.assign(scene.hand, park());
+      seatGuests();
+      show();
+      if (guest()) { follow(); return; }
+      room.snapshot = (me) => ({ view: sightFor(me) });
+      if (state && state.round && table.revive(state.round)) {
+        game.setBusy(true);
+        seen = copy();
+        for (const s of table.passed) notes[s] = 'Passt';
+        refresh(true);
+        tell('back');
+        proceed();
+      } else startRound();
+    }
+
+    function open(net = null) {
+      room = net;
       $('aMessage').hidden = $('aAfter').hidden = true;
       Object.assign(scene, { coins: [], deckCount: 0 });
       Object.assign(scene.hand, { pose: 'rest', card: null });
+      if (room) { openShared(); return; }
       if (paused) {
         // Weiter mit der Runde, die beim Gang ins Menü offen blieb
         table = paused;
@@ -471,7 +651,7 @@ globalThis.BJ = globalThis.BJ || {};
       sheet({
         title: 'Spielstand beschädigt',
         text: `${all ? 'Die Plätze ließen' : 'Die angefangene Runde ließ'} sich nicht wiederherstellen${all ? ', ihr fangt ohne Tausch neu an' : ' und beginnt neu'}. Serie (${save.streak}) und Rekord (${save.best}) bleiben.`,
-        primary: 'Weiter', onPrimary: startRound, secondary: 'Hauptmenü', onSecondary: game.leave,
+        primary: 'Weiter', onPrimary: () => startRound(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
 
@@ -492,8 +672,10 @@ globalThis.BJ = globalThis.BJ || {};
     // Gibt zurück, ob der Tisch offen war.
     function close() {
       if (!table) return false;
-      if (mine) paused = table;
+      if (room) { cards = []; mine = false; }
+      else if (mine) paused = table;
       else cards = [];
+      room = null;
       table = null;
       Object.assign(scene, { cards: [], guests: null, deckCount: 52 });
       return true;

@@ -1,0 +1,137 @@
+// Verbindung zwischen den Handys: Platzvergabe, Reihenfolge, Verluste, Geheimhaltung, Wiederkommen.
+import test, { afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { Broker, socketFor } from './vermittler.js';
+
+const brokers = { a: new Broker(), b: new Broker() };
+globalThis.BJ = { RELAYS: ['a', 'b'], Socket: socketFor(brokers) };
+await import('../js/net.js');
+const { Room, cleanCode, cleanName, newCode } = globalThis.BJ;
+
+const rooms = [];
+const room = (o) => { const r = new Room(o); rooms.push(r); return r; };
+afterEach(() => { for (const r of rooms.splice(0)) r.end('pause'); for (const b of Object.values(brokers)) Object.assign(b, { lose: () => false, down: false, log: [] }); });
+const until = async (ok, ms = 6000) => { for (let t = 0; t < ms; t += 10) { if (ok()) return; await new Promise((r) => setTimeout(r, 10)); } throw new Error(`Zustand nicht erreicht: ${ok}`); };
+const table = async (names = ['Eva']) => {
+  const host = room({ host: true, name: 'Max', game: 'arsch' });
+  await host.ready;
+  const guests = [];
+  for (const name of names) { const g = room({ host: false, code: host.code, name }); guests.push(g); await until(() => g.me > 0); }
+  return [host, ...guests];
+};
+const read = async (r, count) => { const out = []; while (out.length < count) out.push(await r.next()); return out; };
+
+test('Raumcode und Namen werden bereinigt', () => {
+  assert.match(newCode(), /^[A-HJKMNP-Z2-9]{5}$/);
+  assert.equal(cleanCode(' ab-c 2x9'), 'ABC2X');
+  assert.equal(cleanName('  Der\n lange   Johannes '), 'Der lange');
+});
+
+test('Gäste bekommen der Reihe nach Plätze, der fünfte Gast passt nicht mehr hin', async () => {
+  const [host, a, b, c, d] = await table(['Eva', 'Eva', '', 'Tom']);
+  assert.deepEqual([a.me, b.me, c.me, d.me], [1, 2, 3, 4]);
+  await until(() => d.players.length === 5);
+  assert.deepEqual(d.players.map((p) => p.name), ['Max', 'Eva', 'Eva 2', 'Gast', 'Tom']);
+  const late = room({ host: false, code: host.code, name: 'Zu spät' });
+  await until(() => late.over);
+  assert.equal(late.why, 'voll');
+});
+
+test('Jeder Gast bekommt nur seine Sicht, die Vermittler sehen keinen Klartext', async () => {
+  const [host, a, b] = await table(['Eva', 'Tom']);
+  host.snapshot = (seat) => ({ view: `geheim${seat}` });
+  host.tell((seat) => ({ view: `geheim${seat}` }));
+  const [x] = await read(a, 1);
+  const [y] = await read(b, 1);
+  assert.deepEqual([x.view, y.view], ['geheim1', 'geheim2']);
+  for (const { data } of brokers.a.log) assert.ok(!/geheim|Eva|Max/.test(data.toString('latin1')) && !data.includes(host.code));
+  // Ein Gast kann nicht entschlüsseln, was an einen anderen geht.
+  const topic = `${host.topic}/${b.id}`;
+  const { data } = brokers.a.log.findLast((m) => m.topic === topic);
+  const packet = new Uint8Array(data.subarray(data.indexOf(topic) + topic.length));
+  for (const key of [a.key, a.pairKey]) await assert.rejects(crypto.subtle.decrypt({ name: 'AES-GCM', iv: packet.slice(9, 21) }, key, packet.slice(21)));
+});
+
+test('Alle Schritte kommen genau einmal und in der Reihenfolge an, auch wenn viel verloren geht', async () => {
+  const [host, a] = await table();
+  let now = 0;
+  host.snapshot = () => ({ view: now });
+  let i = 0;
+  const drop = () => i++ % 3 !== 0; // zwei von drei Nachrichten verschwinden
+  for (const b of Object.values(brokers)) b.lose = drop;
+  const got = [];
+  const reading = (async () => { while (got.at(-1) !== 12) got.push((await a.next()).view); })();
+  for (now = 1; now <= 12; now++) { host.tell(() => ({ view: now })); await new Promise((r) => setTimeout(r, 40)); if (now === 12) break; }
+  await Promise.race([reading, new Promise((_, no) => setTimeout(() => no(new Error(`hängt bei ${got}`)), 15000).unref())]);
+  assert.deepEqual(got, [...new Set(got)].sort((x, y) => x - y));
+});
+
+test('Ein Zug wird wiederholt, bis er ankommt, zählt aber nur einmal, und nur vom Richtigen', async () => {
+  const [host, a, b] = await table(['Eva', 'Tom']);
+  host.snapshot = () => ({ view: 0 });
+  host.tell(() => ({ view: 1 }));
+  await a.next(); await b.next();
+  let lost = 2;
+  for (const x of Object.values(brokers)) x.lose = (topic) => topic.endsWith('/h') && lost-- > 0;
+  const move = host.wait(1);
+  a.act('zug');
+  b.act('falsch');
+  assert.equal(await move, 'zug');
+  let more = 0;
+  const second = host.wait(1).then((x) => { if (x) more++; });
+  host.tell(() => ({ view: 2 }));
+  assert.equal((await a.next()).view, 2);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(more, 0);
+  a.leave();
+  await second; // Ist der Gast weg, geht es ohne ihn weiter.
+  assert.equal(host.human(1), false);
+});
+
+test('Fällt ein Vermittler aus, merkt niemand etwas; fallen beide aus, geht es danach weiter', async () => {
+  const [host, a] = await table();
+  let view = 1;
+  host.snapshot = () => ({ view });
+  host.tell(() => ({ view }));
+  assert.equal((await a.next()).view, 1);
+  brokers.a.down = true;
+  brokers.a.cut();
+  view = 2;
+  host.tell(() => ({ view }));
+  assert.equal((await a.next()).view, 2);
+  brokers.b.cut();
+  view = 3;
+  host.tell(() => ({ view }));
+  assert.equal((await a.next()).view, 3);
+});
+
+test('Nach dem Neuladen sitzen beide wieder am selben Platz', async () => {
+  const kept = {};
+  const host = room({ host: true, name: 'Max', keep: (s) => { kept.host = structuredClone(s); } });
+  await host.ready;
+  const first = room({ host: false, code: host.code, name: 'Eva' });
+  const a = room({ host: false, code: host.code, name: 'Tom', keep: (s) => { kept.a = structuredClone(s); } });
+  await until(() => a.me > 0 && first.me > 0);
+  const { me } = a;
+  host.snapshot = () => ({ view: 'x' });
+  host.tell(() => ({ view: 'x' }));
+  host.save();
+  await a.next();
+  a.end('pause');
+  host.end('pause');
+  const again = room({ ...kept.host, host: true, saved: kept.host });
+  await again.ready;
+  again.snapshot = () => ({ view: 'y' });
+  const back = room({ ...kept.a, host: false, saved: kept.a });
+  await until(() => back.me > 0);
+  assert.deepEqual([again.code, back.me, again.guests.length], [host.code, me, 2]);
+  assert.equal((await back.next()).view, 'y');
+});
+
+test('Schließt der Spielleiter den Tisch, erfahren es die Gäste', async () => {
+  const [host, a] = await table();
+  const end = a.next();
+  host.leave();
+  assert.equal(await end, null);
+  assert.equal(a.why, 'zu');
+});

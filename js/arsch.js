@@ -58,7 +58,8 @@ globalThis.BJ = globalThis.BJ || {};
     get active() { return [0, 1, 2, 3, 4].filter((s) => !this.left(s)); }
     left(s) { return this.out.includes(s) || this.aced.includes(s); }
     get need() { return this.pile.length ? { rank: rankOf(this.pile.at(-1).cards), count: this.pile.at(-1).cards.length } : null; }
-    sort() { this.hands = this.hands.map((h) => sorted(this.rules, h)); }
+    sorted(cards) { return sorted(this.rules, cards); }
+    sort() { this.hands = this.hands.map((h) => this.sorted(h)); }
 
     start() {
       if (this.phase !== 'idle' && this.phase !== 'done') throw new Error('Runde läuft');
