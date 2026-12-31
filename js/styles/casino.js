@@ -557,6 +557,7 @@ globalThis.BJ = globalThis.BJ || {};
       lid: { face: '#f4f2ec', ring: '#c9a24a', line: '#11141f', side: '#8a8d98' },
     },
     arsch: {
+      suits: { schellen: 'Karo', herz: 'Herz', laub: 'Pik', eichel: 'Kreuz' },
       win: ['Ihre besten Karten, bitte.', 'Unten ist es kühl, nicht wahr?', 'Holen Sie mir einen Drink, Arschloch.'],
       lose: ['Lange sitzen Sie da oben nicht.', 'Eure Majestät. Vorläufig.', 'Das merke ich mir.'],
     },

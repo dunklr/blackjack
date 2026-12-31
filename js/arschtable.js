@@ -1,7 +1,7 @@
 // Arschloch am Tisch: Ablauf, Bewegung und Bedienung. Gezählt wird, wie viele Runden in Folge du Mittelmann oder besser wirst.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Arsch, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseGift, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, called, whole } = BJ;
+  const { Arsch, ARSCH_RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseGift, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, called, whole } = BJ;
   const KEY = 'siebzehn-und-vier-arschloch';
   const SHORT = ['K', 'VK', 'M', 'VA', 'A'];
   const NAMES = { 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', B: 'Bube', D: 'Dame', K: 'König', A: 'Ass' };
@@ -480,6 +480,20 @@ globalThis.BJ = globalThis.BJ || {};
       });
     }
 
+    // Die vier Siebenen in der Reihenfolge der Farben, für die Regeln im jetzigen Stil gezeichnet
+    function showSuits() {
+      const { suits, order: [low] } = ARSCH_RULES;
+      const names = game.style().arsch.suits;
+      $('suitList').replaceChildren(...suits.map((suit) => {
+        const item = document.createElement('li');
+        const pic = Object.assign(document.createElement('canvas'), { width: CARD_W, height: CARD_H });
+        pic.getContext('2d').drawImage(scene.kit.art.faces[suit + low], 0, 0);
+        pic.style.width = `${CARD_W * scene.L.u}px`;
+        item.append(pic, Object.assign(document.createElement('span'), { textContent: names[suit] }));
+        return item;
+      }));
+    }
+
     // Gibt zurück, ob der Tisch offen war.
     function close() {
       if (!table) return false;
@@ -523,6 +537,7 @@ globalThis.BJ = globalThis.BJ || {};
       get best() { return save.best; },
       get active() { return !!table; },
       refresh,
+      showSuits,
     };
   }
 

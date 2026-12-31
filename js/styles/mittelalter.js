@@ -511,6 +511,7 @@ globalThis.BJ = globalThis.BJ || {};
       lid: { face: '#f3e4bb', ring: '#a5242f', line: '#3a1d1a', side: '#8b7568' },
     },
     arsch: {
+      suits: { schellen: 'Schellen (Karo)', herz: 'Herz', laub: 'Laub (Pik)', eichel: 'Eichel (Kreuz)' },
       win: ['Knie nieder, Arschloch!', 'Deine besten Karten nehme ich gern.', 'Hol mir einen Krug, Arschloch!'],
       lose: ['Genieß die Krone. Nicht lange.', 'Das zahle ich dir heim, Majestät.', 'Ein König aus Blech.'],
     },

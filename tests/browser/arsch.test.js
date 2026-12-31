@@ -174,3 +174,26 @@ test('Beschädigter Spielstand: Hinweis, Serie und Rekord bleiben', async () => 
     await g.done();
   }
 });
+
+test('Regeln zeigen die Farben als Karten: Karo, Herz, Pik, Kreuz, passend zum Stil', async () => {
+  const g = await start({ size: { width: 360, height: 640 } });
+  await g.press('arsch');
+  const look = () => g.page.evaluate(() => {
+    document.querySelector('nav [data-rules]').click();
+    const box = document.getElementById('rules').getBoundingClientRect();
+    const items = [...document.querySelectorAll('#suitList li')];
+    const out = { names: items.map((i) => i.textContent), pics: items.map((i) => i.firstChild.toDataURL()), fits: items.every((i) => i.getBoundingClientRect().left > box.left && i.getBoundingClientRect().right < box.right) };
+    document.getElementById('rules').close();
+    return out;
+  });
+  const old = await look();
+  assert.deepEqual(old.names, ['Schellen (Karo)', 'Herz', 'Laub (Pik)', 'Eichel (Kreuz)']);
+  await ready(g);
+  await g.press('nextStyle');
+  const now = await look();
+  assert.deepEqual(now.names, ['Karo', 'Herz', 'Pik', 'Kreuz']);
+  assert.ok(old.fits && now.fits);
+  assert.equal(new Set([...old.pics, ...now.pics]).size, 8);
+  clean(g);
+  await g.done();
+});

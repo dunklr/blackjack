@@ -803,6 +803,7 @@
   for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => {
     const { view } = document.body.dataset;
     for (const part of rules.querySelectorAll('[data-for]')) part.hidden = view !== 'title' && view !== part.dataset.for;
+    arsch.showSuits();
     rules.showModal();
     rules.scrollTop = 0;
   };
