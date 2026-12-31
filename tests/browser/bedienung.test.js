@@ -435,3 +435,34 @@ for (const style of ['mittelalter', 'casino']) for (const [format, size] of Obje
     await g.done();
   });
 }
+
+// --- Schocken: offene Würfe und wer dran ist (Max, 31.12.2026) ---
+const note = (g, seat) => g.text(`sNote${seat}`);
+test('Schocken: Der einzige Wurf eines Gegners liegt offen, wenn zwei erlaubt waren', async () => {
+  const round = { phase: 'roll', turn: 0, order: [3, 4, 0, 1, 2], begin: 3, dark: false, limit: 2, players: [idle, idle, idle, { ...cup(6, 4, 2), from: [2, 2, 2], used: 2 }, cup(5, 5, 4)] };
+  const g = await start({ saves: { schock: match({ round, begin: 3, lids: [0, 0, 0, 0, 0] }) } });
+  await g.press('schock');
+  await g.until(() => g.shown('sTurn'));
+  assert.deepEqual([await note(g, 3), await note(g, 4)], ['6-4-2', '5-5-4']);
+  clean(g);
+  await g.done();
+});
+test('Schocken: Die Anzeige bleibt beim Werfer, bis sein letzter Wurf steht', async () => {
+  // Nur ein Wurf erlaubt: Jeder Wurf ist der letzte, in der Partie ist danach sofort der Nächste dran.
+  const round = { phase: 'roll', turn: 0, order: [3, 4, 0, 1, 2], begin: 3, dark: false, limit: 1, players: [idle, idle, idle, cup(6, 4, 2), cup(5, 5, 4)] };
+  const g = await start({ saves: { schock: match({ round, begin: 3, lids: [0, 0, 0, 0, 0] }) } });
+  await g.press('schock');
+  await g.until(() => g.shown('sTurn'));
+  await g.press('sRoll');
+  const lit = [];
+  for (let t = 0; t < 8000 && !(await g.shown('sAfter')); t += 50) {
+    const on = await g.page.evaluate(() => [1, 2, 3, 4].filter((s) => document.getElementById(`sSeat${s}`).classList.contains('active')).join());
+    for (const seat of [1, 2]) if (await note(g, seat) === '1. Wurf') assert.equal(on, String(seat));
+    if (lit.at(-1) !== on) lit.push(on);
+    if (t < 400) assert.equal(on, '', 'Du würfelst noch');
+    await g.run(50);
+  }
+  assert.deepEqual(lit, ['', '1', '2', '']);
+  clean(g);
+  await g.done();
+});
