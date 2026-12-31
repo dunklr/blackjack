@@ -708,7 +708,8 @@
     root.setProperty('--lid', `url(${scene.kit.dice.lid.toDataURL()})`);
     $('double').textContent = style.text.double;
     for (const el of document.querySelectorAll('[data-text]')) el.textContent = style.text[el.dataset.text];
-    for (const b of $('styles').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.id === style.id);
+    $('styleName').textContent = style.label;
+    for (const b of $('styles').children) b.setAttribute('aria-pressed', b.dataset.id === style.id);
     for (const id in texts) live(id, texts[id]);
     showTitleTexts();
     if (duel) showHearts();
@@ -882,18 +883,41 @@
   for (const b of document.querySelectorAll('#bets button')) {
     b.onclick = () => { if (!busy && duel) playRound(b.dataset.bet === 'all' ? duel.gold : Number(b.dataset.bet)); };
   }
-  $('styles').append(...STYLES.map((s) => {
+  // Stilwahl: ein kleines Untermenü am Knopf „Stil“, im Hauptmenü und am Tisch. Jeder Stil aus STYLES bekommt eine Zeile.
+  const styles = $('styles');
+  let stylesAt = null; // der Knopf, an dem das Untermenü hängt
+  styles.replaceChildren(...STYLES.map((s) => {
     const b = document.createElement('button');
-    b.className = 'small';
+    b.className = 'btn';
     b.dataset.id = s.id;
     b.textContent = s.label;
-    b.onclick = () => applyStyle(s);
+    b.onclick = () => {
+      styles.close();
+      if (s === style) return;
+      applyStyle(s);
+      if (duel && !$('bets').hidden) showBets(); // Fokus zurück, damit Enter die Runde startet
+    };
     return b;
   }));
-  $('nextStyle').onclick = () => {
-    applyStyle(STYLES[(STYLES.indexOf(style) + 1) % STYLES.length]);
-    if (duel && !$('bets').hidden) showBets(); // Fokus zurück, damit Enter die Runde startet
+  // Über dem Knopf, in der Knopfspalte im Querformat rechts daneben, immer ganz im Bild.
+  function placeStyles() {
+    if (!styles.open) return;
+    const at = stylesAt.getBoundingClientRect();
+    const gap = 4 * scene.L.u;
+    const beside = scene.L.wide && stylesAt.id === 'showStyles';
+    const x = beside ? stylesAt.parentElement.getBoundingClientRect().right + 2 * gap : at.left;
+    const y = beside ? at.bottom - styles.offsetHeight : at.top - gap - styles.offsetHeight;
+    styles.style.left = `${Math.max(gap, Math.min(x, innerWidth - styles.offsetWidth - gap))}px`;
+    styles.style.top = `${Math.max($('clearTop').offsetHeight + gap, y)}px`;
+  }
+  for (const id of ['titleStyle', 'showStyles']) $(id).onclick = () => {
+    if (styles.open) return;
+    stylesAt = $(id);
+    styles.showModal();
+    placeStyles();
+    styles.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
   };
+  styles.onclick = (e) => { if (e.target === styles) styles.close(); }; // Tipp daneben
   const rules = $('rules');
   for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => {
     const { view } = document.body.dataset;
@@ -913,7 +937,7 @@
   listen('click', wake); // Fast jeder Tipp ändert die Bühne.
   listen('keydown', (e) => {
     document.body.classList.add('keys');
-    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || styles.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const move = { k: 'hit', h: 'stand', d: 'double', t: 'split' }[e.key.toLowerCase()];
     if (move) act(move);
     const chip = $('bets').hidden ? null : document.querySelectorAll('#bets [data-bet]')[Number(e.key) - 1];
@@ -931,6 +955,7 @@
     document.body.classList.toggle('low', L.wide ? L.horizon < 130 : L.horizon - 97 < $('clearTop').offsetHeight / L.u + 46); // zu wenig Platz über dem Kopf
     if (old && document.body.dataset.view === 'title') titleCards();
     arrange();
+    placeStyles();
     moved = [...tweens];
     wake();
   }
