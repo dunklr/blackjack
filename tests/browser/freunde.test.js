@@ -194,7 +194,7 @@ test('Spielleiter schließt den Tisch, falscher Code, leere Eingaben', async () 
 const PAGES = {
   schock: { label: 'Schocken', next: 'sNext', message: 'sMessage', play: ['sSix', 'sStay', 'sRoll'] },
   poker: { label: 'Poker', next: 'pNext', message: 'pMessage', play: ['pRaise', 'pCall', 'pCall', 'pCall', 'pFold'] },
-  jack: { label: 'Blackjack', next: 'jNext', message: 'jMessage', play: ['jSplit', 'jDouble', 'jHit', 'jStand'] },
+  jack: { label: 'Blackjack', next: 'jNext', message: 'jMessage', play: ['jYes', 'jNo', 'jSplit', 'jDouble', 'jHit', 'jStand'] },
 };
 const tap = (g, ids) => g.page.evaluate((list) => {
   const on = (e) => e && e.getBoundingClientRect().width && !e.disabled;
@@ -367,5 +367,44 @@ test('Spielleiter wechselt, während ein Gast am Zug ist', async () => {
   await pickGame(h, 'poker');
   await until([h, a], async () => (await look(h)).view === 'poker' && await a.shown('pTurn'));
   await runRound([h, a], 'poker');
+  await clean([h, a]);
+});
+
+test('Blackjack: Zeigt die Bank ein Ass, entscheidet jeder selbst über die Versicherung', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'Eva', [h]);
+  await pickGame(h, 'jack');
+  // Die Bank beginnt mit einem Ass: Es kommt als sechste Karte vom Stapel.
+  await h.page.evaluate(() => {
+    const { deal } = BJ.Jack.prototype;
+    BJ.Jack.prototype.deal = function rigged() {
+      const { rng } = this;
+      for (;;) {
+        const before = { golds: [...this.golds], bets: [...this.bets] };
+        deal.call(this);
+        if (this.bank[0].rank === 'A') return;
+        Object.assign(this, before, { phase: 'bet', hands: [[], [], [], [], []], bank: [], result: null, turn: -1, rng });
+      }
+    };
+  });
+  await h.press('fGo');
+  await until([h, a], async () => await h.shown('jBets') && a.shown('jBets'));
+  for (const g of [h, a]) await g.page.evaluate(() => document.querySelector('#jBets [data-bet="50"]').click());
+  await until([h, a], async () => await h.shown('jInsure') && a.shown('jInsure'));
+  assert.equal(await a.text('jYes'), 'Versichern 25');
+  await a.press('jYes');
+  assert.equal(await a.text('jGold'), '25');
+  await until([h, a], async () => (await state(h, 'jack')).round.insured[1] === 25);
+  // Der Spielleiter lädt neu, bevor er sich entschieden hat.
+  await h.reload();
+  await h.press('withFriends');
+  await h.press('fBack');
+  await until([h, a], async () => /fortsetzen/.test(await h.text('fGo')));
+  await h.press('fGo');
+  await until([h, a], async () => h.shown('jInsure'));
+  await h.press('jNo');
+  await runRound([h, a], 'jack');
+  await until([h, a], async () => (await a.text('jGold')) === String((await state(h, 'jack')).golds[1]));
   await clean([h, a]);
 });

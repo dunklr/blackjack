@@ -1,16 +1,17 @@
-// Blackjack am gemeinsamen Tisch ohne Grafik: bis zu fünf gegen die Bank, jeder mit eigenem Gold. Herzen gibt es nur im Duell (engine.js).
+// Blackjack am gemeinsamen Tisch ohne Grafik: bis zu fünf gegen die Bank wie im europäischen Kasino, jeder mit eigenem Gold. Herzen gibt es nur im Duell (engine.js).
 globalThis.BJ = globalThis.BJ || {};
 {
   const { newDeck, handValue, isBlackjack, START_GOLD, packCards, readCards, need, whole } = BJ;
   const SEATS = 5;
+  const DECKS = 6;
   const total = (cards) => handValue(cards).total;
 
   class Jack {
     constructor(golds = Array(SEATS).fill(START_GOLD), rounds = 0, rng = Math.random) {
-      Object.assign(this, { golds: [...golds], rounds, rng, phase: 'idle' }); // idle, bet, play, bank, done
+      Object.assign(this, { golds: [...golds], rounds, rng, phase: 'idle' }); // idle, bet, insure, play, bank, done
       this.clear();
     }
-    clear() { Object.assign(this, { bets: Array(SEATS).fill(0), hands: Array.from({ length: SEATS }, () => []), bank: [], turn: -1, active: 0, result: null, deck: [] }); }
+    clear() { Object.assign(this, { bets: Array(SEATS).fill(0), insured: Array(SEATS).fill(0), hands: Array.from({ length: SEATS }, () => []), bank: [], turn: -1, active: 0, result: null, deck: [] }); }
 
     // Neue Runde. Wer pleite ist, fängt mit frischem Gold an.
     start() {
@@ -25,26 +26,46 @@ globalThis.BJ = globalThis.BJ || {};
       this.golds[seat] -= amount;
       this.bets[seat] = amount;
     }
-    // Zwei gemischte Spiele, damit die Karten auch bei fünf Leuten reichen
+    // Jede Runde sechs frisch gemischte Spiele. Die Bank nimmt nur eine Karte, die zweite zieht sie erst nach allen anderen.
     deal() {
       if (this.phase !== 'bet' || !this.bets.every(Boolean)) throw new Error('Es fehlen Einsätze');
-      this.deck = [...newDeck(this.rng), ...newDeck(this.rng)];
+      this.deck = Array.from({ length: DECKS }, () => newDeck(this.rng)).flat();
       for (let i = this.deck.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]]; }
       this.hands = this.bets.map((bet) => [{ cards: [], bet, doubled: false }]);
-      for (let i = 0; i < 2; i++) { for (const [h] of this.hands) h.cards.push(this.deck.pop()); this.bank.push(this.deck.pop()); }
+      for (let i = 0; i < 2; i++) { for (const [h] of this.hands) h.cards.push(this.deck.pop()); if (!i) this.bank.push(this.deck.pop()); }
+      // Zeigt die Bank ein Ass, darf sich jeder dagegen versichern, dass sie Blackjack bekommt. null: noch nicht entschieden
+      if (this.bank[0].rank === 'A') {
+        this.insured = this.bets.map((_, s) => (this.premium(s) ? null : 0));
+        if (this.insured.includes(null)) { this.phase = 'insure'; return; }
+      }
+      this.begin();
+    }
+    // Die Versicherung kostet den halben Einsatz. 0: nicht möglich
+    premium(seat) { const n = Math.floor(this.bets[seat] / 2); return n <= this.golds[seat] ? n : 0; }
+    insure(seat, yes) {
+      if (this.phase !== 'insure' || this.insured[seat] !== null) throw new Error('Versicherung nicht möglich');
+      this.insured[seat] = yes ? this.premium(seat) : 0;
+      this.golds[seat] -= this.insured[seat];
+    }
+    // Wer sich nicht entschieden hat, ist nicht versichert.
+    begin() {
+      this.insured = this.insured.map((n) => n || 0);
       this.phase = 'play';
-      if (isBlackjack(this.bank)) { this.settle(); return; }
       this.turn = -1;
       this.nextSeat();
     }
+    // Steht noch eine Hand, für die der Endwert der Bank zählt? Bei Blackjack zählt nur, ob sie auch einen hat.
+    get open() { return this.hands.some((list) => list.some((h) => total(h.cards) <= 21 && !(list.length === 1 && isBlackjack(h.cards)))); }
+    get chance() { return total(this.bank) >= 10 && this.bank.length === 1; } // Ass oder Zehn: Blackjack ist noch möglich
     get hand() { return this.hands[this.turn][this.active]; }
     // Weiter zur nächsten Hand oder zum nächsten Platz, der noch etwas entscheiden kann
     nextSeat() {
       while (++this.turn < SEATS) { this.active = 0; if (total(this.hand.cards) < 21) return; }
       this.turn = -1;
       this.active = 0;
-      // Die Bank zieht nur, wenn noch jemand gegen sie steht.
-      if (this.hands.some((list) => list.some((h) => total(h.cards) <= 21 && !(list.length === 1 && isBlackjack(h.cards))))) this.phase = 'bank';
+      // Die Bank zieht nur, wenn es noch auf sie ankommt.
+      const natural = this.hands.some((list) => list.length === 1 && isBlackjack(list[0].cards));
+      if (this.open || (this.chance && (natural || this.insured.some(Boolean)))) this.phase = 'bank';
       else this.settle();
     }
     nextHand() {
@@ -65,7 +86,9 @@ globalThis.BJ = globalThis.BJ || {};
         const [a, b] = hand.cards;
         this.golds[turn] -= hand.bet;
         this.hands[turn] = [a, b].map((c) => ({ cards: [c, this.deck.pop()], bet: hand.bet, doubled: false }));
-        if (total(this.hand.cards) === 21) this.nextHand();
+        // Geteilte Asse bekommen nur je eine Karte.
+        if (a.rank === 'A') this.nextSeat();
+        else if (total(this.hand.cards) === 21) this.nextHand();
         return;
       }
       if (move === 'double') { this.golds[turn] -= hand.bet; hand.bet *= 2; hand.doubled = true; }
@@ -75,7 +98,7 @@ globalThis.BJ = globalThis.BJ || {};
     // Die Bank zieht bis 16 und steht ab 17. Gibt zurück, ob sie eine Karte genommen hat.
     bankStep() {
       if (this.phase !== 'bank') throw new Error('Die Bank ist nicht dran');
-      if (total(this.bank) < 17) { this.bank.push(this.deck.pop()); return true; }
+      if (this.bank.length < 2 || (this.open && total(this.bank) < 17)) { this.bank.push(this.deck.pop()); return true; }
       this.settle();
       return false;
     }
@@ -84,7 +107,7 @@ globalThis.BJ = globalThis.BJ || {};
       const d = total(this.bank);
       const bank = isBlackjack(this.bank);
       const nets = this.hands.map((list, s) => {
-        let back = 0;
+        let back = bank ? this.insured[s] * 3 : 0; // Die Versicherung zahlt 2:1.
         for (const { cards, bet } of list) {
           const p = total(cards);
           const own = list.length === 1 && isBlackjack(cards);
@@ -94,7 +117,7 @@ globalThis.BJ = globalThis.BJ || {};
           else if (p === d) back += bet;
         }
         this.golds[s] += back;
-        return back - list.reduce((sum, h) => sum + h.bet, 0);
+        return back - list.reduce((sum, h) => sum + h.bet, this.insured[s]);
       });
       this.result = { nets, bank: d, natural: bank };
       this.phase = 'done';
@@ -102,17 +125,18 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     pack() {
-      const { golds, rounds, phase, bets, hands, bank, turn, active, deck } = this;
-      return { golds: [...golds], rounds, phase, bets: [...bets], hands: hands.map((l) => l.map((h) => ({ ...h, cards: packCards(h.cards) }))), bank: packCards(bank), turn, active, deck: packCards(deck) };
+      const { golds, rounds, phase, bets, insured, hands, bank, turn, active, deck } = this;
+      return { golds: [...golds], rounds, phase, bets: [...bets], insured: [...insured], hands: hands.map((l) => l.map((h) => ({ ...h, cards: packCards(h.cards) }))), bank: packCards(bank), turn, active, deck: packCards(deck) };
     }
     static revive(saved) {
       try {
-        const { golds, rounds, phase, bets, turn, active } = saved;
-        need(['bet', 'play', 'bank'].includes(phase) && whole(rounds, 1) && golds.length === SEATS && bets.length === SEATS && [...golds, ...bets].every((n) => whole(n)));
+        const { golds, rounds, phase, bets, insured, turn, active } = saved;
+        need(['bet', 'insure', 'play', 'bank'].includes(phase) && whole(rounds, 1) && golds.length === SEATS && bets.length === SEATS && [...golds, ...bets].every((n) => whole(n)));
+        need(insured.length === SEATS && insured.every((n) => whole(n) || (n === null && phase === 'insure')));
         const hands = saved.hands.map((l) => l.map((h) => ({ cards: readCards(h.cards), bet: h.bet, doubled: !!h.doubled })));
         const [bank, deck] = [saved.bank, saved.deck].map(readCards);
-        need(hands.length === SEATS && (phase !== 'play' || hands[turn][active]) && (phase === 'bet' || (bank.length > 1 && deck.length && hands.every((l) => l.length))));
-        return Object.assign(new Jack(golds, rounds), { phase, bets, hands, bank, turn, active, deck });
+        need(hands.length === SEATS && (phase !== 'play' || hands[turn][active]) && (phase === 'bet' || (bank.length && deck.length && hands.every((l) => l.length))));
+        return Object.assign(new Jack(golds, rounds), { phase, bets, insured, hands, bank, turn, active, deck });
       } catch { return null; }
     }
   }

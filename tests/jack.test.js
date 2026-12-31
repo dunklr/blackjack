@@ -13,7 +13,7 @@ function deal(hands, bank, next = [], bets = [10, 10, 10, 10, 10]) {
   t.start();
   bets.forEach((n, s) => t.bet(s, n));
   t.deal();
-  Object.assign(t, { hands: hands.map((h, s) => [{ cards: hand(h), bet: bets[s], doubled: false }]), bank: hand(bank), deck: hand([...next].reverse()), phase: 'play', result: null, turn: -1, active: 0, golds: bets.map((n) => 100 - n) });
+  Object.assign(t, { hands: hands.map((h, s) => [{ cards: hand(h), bet: bets[s], doubled: false }]), bank: hand(bank), insured: Array(5).fill(0), deck: hand([...next].reverse()), phase: 'play', result: null, turn: -1, active: 0, golds: bets.map((n) => 100 - n) });
   t.nextSeat();
   return t;
 }
@@ -38,7 +38,7 @@ test('Die Bank zieht bis 16 und steht ab 17, auch mit Ass', () => {
 });
 
 test('Teilen: zwei Hände mit gleichem Einsatz, 21 daraus ist kein Blackjack, Teilen geht nur einmal', () => {
-  const t = deal([['A', 'A'], T, T, T, T], ['10', '7'], ['K', 'A', '9']);
+  const t = deal([['K', 'D'], T, T, T, T], ['10'], ['A', '5', '6', '7']);
   assert.equal(t.options.split, true);
   t.act('split');
   assert.equal(t.active, 1); // Ass und König sind 21, weiter mit der zweiten Hand
@@ -47,7 +47,8 @@ test('Teilen: zwei Hände mit gleichem Einsatz, 21 daraus ist kein Blackjack, Te
   assert.equal(t.turn, 1);
   for (let i = 0; i < 4; i++) t.act('stand');
   t.bankStep();
-  assert.equal(t.result.nets[0], 20);
+  t.bankStep();
+  assert.equal(t.result.nets[0], 20); // 21 gegen 17, 21 gegen 17, je 1:1
 });
 
 test('Verdoppeln: doppelter Einsatz, genau eine Karte', () => {
@@ -77,12 +78,12 @@ test('3000 Runden mit Computern: Karten stimmen, Gold geht auf, jeder Stand läs
     const before = [...t.golds];
     for (let s = 0; s < 5; s++) t.bet(s, betJack(t.golds[s], s));
     t.deal();
-    while (t.phase === 'play' || t.phase === 'bank') {
+    while (t.phase !== 'done') {
       if (i % 20 === 0) { const back = Jack.revive(JSON.parse(JSON.stringify(t.pack()))); assert.deepEqual(back.pack(), t.pack()); t = back; }
-      if (t.phase === 'bank') t.bankStep();
+      if (t.phase === 'insure') { for (let s = 0; s < 5; s++) if (t.insured[s] === null) t.insure(s, (i + s) % 2 === 0); t.begin(); } else if (t.phase === 'bank') t.bankStep();
       else { const m = decideJack(t.hand.cards, t.bank[0], t.options); assert.ok(t.options[m], m); t.act(m); }
     }
-    assert.equal(t.hands.flat().reduce((n, h) => n + h.cards.length, t.bank.length + t.deck.length), 104);
+    assert.equal(t.hands.flat().reduce((n, h) => n + h.cards.length, t.bank.length + t.deck.length), 312);
     t.golds.forEach((n, s) => { assert.equal(n, before[s] + t.result.nets[s]); assert.ok(n >= 0); });
     for (const h of t.hands.flat()) assert.ok(handValue(h.cards).total < 32);
   }
@@ -90,4 +91,51 @@ test('3000 Runden mit Computern: Karten stimmen, Gold geht auf, jeder Stand läs
 
 test('Kaputte Stände werden abgelehnt', () => {
   for (const bad of [null, {}, { phase: 'play', rounds: 1, golds: [1, 1, 1, 1, 1], bets: [1, 1, 1, 1, 1], turn: 0, active: 0, hands: [], bank: [], deck: [] }]) assert.equal(Jack.revive(bad), null);
+});
+
+test('Geteilte Asse bekommen nur je eine Karte', () => {
+  const t = deal([['A', 'A'], T, T, T, T], ['10', '7'], ['K', '5']);
+  t.act('split');
+  assert.equal(t.turn, 1);
+  assert.deepEqual(t.hands[0].map((h) => h.cards.length), [2, 2]);
+  for (let i = 0; i < 4; i++) t.act('stand');
+  t.bankStep();
+  assert.equal(t.result.nets[0], 0); // 21 gewinnt, 16 verliert
+});
+
+test('Bank-Blackjack nach dem Zug der anderen: Auch der doppelte Einsatz ist weg, nur ein Blackjack bleibt stehen', () => {
+  const t = deal([['6', '5'], ['A', 'K'], T, T, T], ['K'], ['10', 'A']);
+  t.act('double');
+  for (let i = 0; i < 3; i++) t.act('stand');
+  assert.equal(t.bankStep(), true);
+  assert.equal(t.bankStep(), false);
+  assert.deepEqual(t.result.nets, [-20, 0, -10, -10, -10]);
+});
+
+test('Alle überkauft: Die Bank zieht nicht. Nur Blackjacks: Sie zieht bei Zehn oder Ass genau eine Karte', () => {
+  const none = deal([['K', '6'], T, T, T, T].map(() => ['K', '6']), ['5'], ['K', 'K', 'K', 'K', 'K', '9']);
+  for (let i = 0; i < 5; i++) none.act('hit');
+  assert.deepEqual([none.phase, none.bank.length], ['done', 1]);
+  const bj = Array(5).fill(['A', 'K']);
+  assert.equal(deal(bj, ['9']).phase, 'done');
+  const t = deal(bj, ['10'], ['2', '9']);
+  assert.deepEqual([t.phase, t.bankStep(), t.bankStep(), t.bank.length], ['bank', true, false, 2]);
+  assert.deepEqual(t.result.nets, [15, 15, 15, 15, 15]);
+});
+
+test('Versicherung: halber Einsatz, zahlt 2:1 bei Blackjack der Bank, sonst ist sie weg', () => {
+  for (const [next, nets] of [['K', [0, -10, -10, -10, -10]], ['9', [-15, -10, -10, -10, -10]]]) {
+    const t = deal([['K', '6'], T, T, T, T], ['A']);
+    Object.assign(t, { phase: 'insure', insured: [null, null, null, null, 0], turn: -1, deck: hand([next]) });
+    t.insure(0, true);
+    t.insure(1, false);
+    assert.throws(() => t.insure(0, true));
+    assert.throws(() => t.insure(4, true));
+    assert.deepEqual([t.golds[0], t.insured], [85, [5, 0, null, null, 0]]);
+    assert.deepEqual(Jack.revive(JSON.parse(JSON.stringify(t.pack()))).pack(), t.pack());
+    t.begin();
+    for (let i = 0; i < 5; i++) t.act('stand');
+    t.bankStep(); t.bankStep();
+    assert.deepEqual(t.result.nets, nets);
+  }
 });

@@ -12,10 +12,10 @@ globalThis.BJ = globalThis.BJ || {};
     let net = null;
     let mine = false; // Du bist am Zug
     let sprites = new Map(); // Karte -> Bild
-    let ownBet = null; // löst den eigenen Einsatz ein
+    let answer = null; // nimmt deinen Einsatz oder deine Antwort zur Versicherung an
     let lastBet = 10;
-    let askAll = null; // fragt beim Spielleiter alle, die noch setzen müssen
-    let waitingFor = []; // Plätze, deren Einsatz noch fehlt, nur beim Spielleiter
+    let askAll = null; // fragt beim Spielleiter alle, die noch antworten müssen
+    let waitingFor = []; // Plätze, deren Antwort noch fehlt, nur beim Spielleiter
     const guest = () => !!net && !net.isHost;
 
     // --- Plätze ---
@@ -49,9 +49,7 @@ globalThis.BJ = globalThis.BJ || {};
       return map;
     }
     const deck = () => ({ x: scene.L.W + 4, y: scene.L.boardY });
-    const keyOf = (c) => (c.suit ? c.suit + c.rank : '');
-    // Offen liegt alles außer der zweiten Karte der Bank, bis sie dran ist.
-    const isOpen = (c) => !!c.suit && (c !== table.bank[1] || table.phase === 'bank' || table.phase === 'done');
+    const keyOf = (c) => c.suit + c.rank;
     const park = () => { const { L } = scene; return { x: L.handX + (L.wide ? 92 : 66), y: ownY() + 26 }; };
     const home = () => { scene.hand.pose = 'rest'; return tween(scene.hand, park(), 220); };
     function stack(map = spots()) { scene.cards = [...map.keys()].map((c) => sprites.get(c)).filter(Boolean); }
@@ -77,22 +75,22 @@ globalThis.BJ = globalThis.BJ || {};
       await flip();
     }
     async function flip() {
-      const list = [...sprites.values()].filter((p) => !p.faceUp && isOpen(p.data));
+      const list = [...sprites.values()].filter((p) => !p.faceUp);
       if (!list.length) return;
       await Promise.all(list.map((p) => tween(p, { flip: 0.05 }, 70)));
-      for (const p of list) Object.assign(p, { faceUp: true, key: keyOf(p.data) });
+      for (const p of list) p.faceUp = true;
       sound.flip();
       await Promise.all(list.map((p) => tween(p, { flip: 1 }, 70)));
     }
     function layAll() {
-      sprites = new Map([...spots()].map(([c, to]) => [c, { data: c, key: keyOf(c), ...to, faceUp: isOpen(c), flip: 1, lift: 0 }]));
+      sprites = new Map([...spots()].map(([c, to]) => [c, { data: c, key: keyOf(c), ...to, faceUp: true, flip: 1, lift: 0 }]));
       stack();
     }
 
     // --- Anzeige ---
     const name = (seat) => (seat ? game.called(seat) : 'du');
     const valueText = (cards) => { const { total, soft } = handValue(cards); return isBlackjack(cards) ? 'Blackjack' : total > 21 ? `${total} zu viel` : soft && total < 21 ? `${total - 10}/${total}` : String(total); };
-    const staked = (seat) => (table.hands[seat].length ? table.hands[seat].reduce((n, h) => n + h.bet, 0) : table.bets[seat]);
+    const staked = (seat) => (table.hands[seat].length ? table.hands[seat].reduce((n, h) => n + h.bet, table.insured[seat] || 0) : table.bets[seat]);
     const visible = (cards) => cards.length > 0 && cards.every((c) => sprites.get(c) && sprites.get(c).faceUp);
     function show() {
       const { L } = scene;
@@ -123,15 +121,17 @@ globalThis.BJ = globalThis.BJ || {};
       });
       const bank = table.bank.filter((c) => sprites.get(c) && sprites.get(c).faceUp);
       $('jBank').hidden = !bank.length;
-      $('jBank').textContent = `Bank ${bank.length && bank.length < table.bank.length ? `${handValue(bank).total}+?` : bank.length ? valueText(bank) : ''}`;
+      $('jBank').textContent = `Bank ${bank.length ? valueText(bank) : ''}`;
       if (L.wide) place($('jBank'), bankX(), bankY() + 13); else place($('jBank'), 32, L.boardY + 12);
       showInfo();
       showControls();
     }
+    // Fehlt von diesem Platz noch der Einsatz oder die Antwort zur Versicherung?
+    const open = (seat) => (table.phase === 'bet' ? !table.bets[seat] : table.phase === 'insure' && table.insured[seat] === null);
     function showInfo() {
       const { phase, turn } = table;
-      const missing = waitingFor.filter((s) => !table.bets[s]);
-      const text = phase === 'bet' && table.bets[0] ? (guest() || !missing.length ? 'Warte auf die anderen' : `Warte auf ${missing.map(name).join(' und ')}`) : phase === 'play' && turn > 0 && game.who(turn).name ? `${upper(name(turn))} ist dran` : '';
+      const missing = waitingFor.filter(open);
+      const text = phase === 'insure' && open(0) ? 'Versichern? Zahlt 2 zu 1, wenn die Bank Blackjack bekommt.' : (phase === 'bet' || phase === 'insure') && !open(0) ? (guest() || !missing.length ? 'Warte auf die anderen' : `Warte auf ${missing.map(name).join(' und ')}`) : phase === 'play' && turn > 0 && game.who(turn).name ? `${upper(name(turn))} ist dran` : '';
       $('jInfo').hidden = !text;
       $('jInfo').textContent = text;
     }
@@ -139,6 +139,8 @@ globalThis.BJ = globalThis.BJ || {};
       const betting = mine && table.phase === 'bet';
       const playing = mine && table.phase === 'play';
       $('jBets').hidden = !betting;
+      $('jInsure').hidden = !(mine && table.phase === 'insure');
+      $('jYes').textContent = `Versichern ${table.premium(0)}`;
       $('jMoves').hidden = !playing;
       for (const b of $('jBets').children) b.disabled = b.dataset.bet !== 'all' && Number(b.dataset.bet) > table.golds[0];
       if (!playing) return;
@@ -168,52 +170,77 @@ globalThis.BJ = globalThis.BJ || {};
       await takeBets();
     }
     async function showStart() { await clear(); show(); home(); }
-    // Alle setzen gleichzeitig. Für freie Plätze und wer weg ist, setzt der Computer.
-    async function takeBets() {
+    // Fragt alle zugleich, dich und die Mitspieler. take(platz, antwort) führt sie aus und sagt, ob sie gültig war.
+    // Gibt zurück, ob es am Tisch weitergeht.
+    async function everyone(take) {
       const here = net;
-      const asked = new Map(); // Platz -> läuft, bis der Einsatz da ist oder der Mitspieler weg
+      const asked = new Map(); // Platz -> läuft, bis die Antwort da ist oder der Mitspieler weg
       const ask = async (seat) => {
         for (;;) {
           const act = await here.wait(seat);
           if (!act || net !== here || !table) return;
-          if (whole(act.bet, 1, table.golds[seat])) { table.bet(seat, act.bet); keep(); show(); return; }
+          if (take(seat, act)) { keep(); show(); return; }
           here.refuse(seat);
         }
       };
-      // Auch wer erst jetzt dazukommt oder wieder da ist, darf noch setzen.
+      // Auch wer erst jetzt dazukommt oder wieder da ist, darf noch antworten.
       askAll = () => {
         for (const s of RIVALS) {
-          if (asked.has(s) || table.bets[s] || !here.human(s)) continue;
+          if (asked.has(s) || !open(s) || !here.human(s)) continue;
           asked.set(s, null); // Das Fragen selbst kann wieder hierher führen.
           asked.set(s, ask(s).then(() => { asked.delete(s); }));
         }
         waitingFor = [...asked.keys()];
       };
       askAll();
-      const own = async () => {
-        if (table.bets[0]) return;
+      if (open(0)) {
         yourTurn();
-        const bet = await new Promise((done) => { ownBet = done; });
-        ownBet = null;
-        if (!bet || net !== here) return;
-        mine = false;
-        table.bet(0, bet);
-        keep();
-        sound.coin();
-        show();
-      };
-      await own();
+        const act = await new Promise((done) => { answer = done; });
+        answer = null;
+        if (net === here && table) {
+          mine = false;
+          if (act && take(0, act)) keep();
+          show();
+        }
+      } else show();
       while (asked.size) await Promise.all(asked.values());
+      if (net !== here || !table) return false;
       askAll = null;
-      if (net !== here || !table) return;
-      if (here.over || !table.bets[0]) { game.setBusy(false); return; }
-      game.setBusy(true);
       waitingFor = [];
+      if (here.over || open(0)) { game.setBusy(false); return false; }
+      game.setBusy(true);
+      return true;
+    }
+    // Alle setzen gleichzeitig. Für freie Plätze und wer weg ist, setzt der Computer.
+    async function takeBets() {
+      const fine = await everyone((seat, { bet: n }) => {
+        if (!whole(n, 1, table.golds[seat])) return false;
+        table.bet(seat, n);
+        if (!seat) sound.coin();
+        return true;
+      });
+      if (!fine) return;
       for (const s of RIVALS) if (!table.bets[s]) table.bet(s, betJack(table.golds[s], s));
       table.deal();
       keep();
       tell('deal');
       await showDeal();
+      if (net.over) { game.setBusy(false); return; }
+      if (table.phase === 'insure') await takeInsurance(); else await proceed();
+    }
+    // Der Computer versichert sich nie, auf Dauer verliert man damit.
+    async function takeInsurance() {
+      const fine = await everyone((seat, { insure: yes }) => {
+        if (typeof yes !== 'boolean') return false;
+        table.insure(seat, yes);
+        if (!seat && yes) sound.coin();
+        return true;
+      });
+      if (!fine) return;
+      table.begin();
+      keep();
+      tell('begin');
+      show();
       await proceed();
     }
     async function showDeal() {
@@ -230,7 +257,8 @@ globalThis.BJ = globalThis.BJ || {};
       if (table.phase === 'bet') {
         const list = [...$('jBets').children].filter((b) => !b.disabled);
         (list.filter((b) => b.dataset.bet !== 'all' && Number(b.dataset.bet) <= lastBet).at(-1) || list[0]).focus({ preventScroll: true });
-      } else $('jHit').focus({ preventScroll: true });
+      } else if (table.phase === 'insure') $('jNo').focus({ preventScroll: true });
+      else $('jHit').focus({ preventScroll: true });
     }
     async function proceed() {
       while (table.phase === 'play') {
@@ -253,7 +281,6 @@ globalThis.BJ = globalThis.BJ || {};
       }
       while (table.phase === 'bank') {
         if (net.over) { game.setBusy(false); return; }
-        await flip();
         show();
         await wait(450);
         table.bankStep();
@@ -304,7 +331,7 @@ globalThis.BJ = globalThis.BJ || {};
       const broke = SEATS.filter((s) => !table.golds[s]);
       live('jMessage', () => {
         const { money } = game.style().text;
-        const what = natural ? 'Die Bank hat Blackjack.' : bank > 21 ? `Die Bank hat sich mit ${bank} überkauft.` : `Die Bank hat ${bank}.`;
+        const what = natural ? 'Die Bank hat Blackjack.' : table.bank.length < 2 ? 'Die Bank braucht nicht mehr zu ziehen.' : bank > 21 ? `Die Bank hat sich mit ${bank} überkauft.` : `Die Bank hat ${bank}.`;
         const you = nets[0] > 0 ? `Du gewinnst ${nets[0]} ${money}.` : nets[0] < 0 ? `Du verlierst ${-nets[0]} ${money}.` : 'Dein Einsatz kommt zurück.';
         const out = broke.length ? ` ${upper(broke.map(name).join(' und '))} ${broke.length > 1 ? 'sind' : broke[0] ? 'ist' : 'bist'} pleite, neu geht es mit ${START_GOLD} weiter.` : '';
         return `${what} ${you}${out}${guest() ? ` ${net.hostName} startet die nächste Runde.` : ''}`;
@@ -312,13 +339,12 @@ globalThis.BJ = globalThis.BJ || {};
       $('jMessage').hidden = false;
     }
 
-    // --- Was die anderen sehen: alles außer dem Stapel und der verdeckten Karte der Bank ---
+    // --- Was die anderen sehen: alles außer dem Stapel, und beim Setzen nicht die Einsätze der anderen ---
     function sightFor(me) {
       const at = turner(me);
-      const { golds, rounds, phase, bets, hands, bank, turn, active, result } = table;
-      const open = phase === 'bank' || phase === 'done';
+      const { golds, rounds, phase, bets, insured, hands, bank, turn, active, result } = table;
       return {
-        rounds, phase, active, turn: at.seat(turn), golds: at.by(golds), bets: at.by(bets.map((n, s) => (phase === 'bet' && s !== me ? 0 : n))), bank: packCards(open ? bank : bank.slice(0, 1)),
+        rounds, phase, active, turn: at.seat(turn), golds: at.by(golds), bets: at.by(bets.map((n, s) => (phase === 'bet' && s !== me ? 0 : n))), bank: packCards(bank), insured: at.by(insured),
         hands: at.by(hands.map((l) => l.map((h) => ({ ...h, cards: packCards(h.cards) })))), result: result && { ...result, nets: at.by(result.nets) },
       };
     }
@@ -333,10 +359,7 @@ globalThis.BJ = globalThis.BJ || {};
         const i = pool.findIndex((x) => x.suit === c.suit && x.rank === c.rank);
         return i < 0 ? c : pool.splice(i, 1)[0];
       });
-      const faces = face(bank, old ? old.bank.filter((c) => c.suit) : []);
-      const hidden = old && old.bank.find((c) => !c.suit);
-      if (hidden && faces.length > 1) { Object.assign(hidden, faces[1]); faces[1] = hidden; } else if (faces.length === 1) faces.push(hidden || {});
-      table = Object.assign(new Jack(), view, { bank: faces, hands: hands.map((l, s) => l.map((h) => ({ ...h, cards: face(h.cards, pools[s]) }))) });
+      table = Object.assign(new Jack(), view, { bank: face(bank, old ? [...old.bank] : []), hands: hands.map((l, s) => l.map((h) => ({ ...h, cards: face(h.cards, pools[s]) }))) });
     }
     async function follow() {
       const here = net;
@@ -352,10 +375,10 @@ globalThis.BJ = globalThis.BJ || {};
         if (start) await showStart();
         else if (snap || fresh) { $('jMessage').hidden = true; layAll(); refresh(true); if (table.phase === 'done') { showEnd(); show(); } } else if (ev.what === 'deal') await showDeal();
         else if (ev.what === 'act') await showMove(ev.seat, ev.move);
-        else { await flip(); show(); await showBank(); }
+        else if (ev.what === 'bank') await showBank();
         if (table.phase === 'done' && !snap && !fresh) await finish();
         fresh = false;
-        if ((table.phase === 'bet' && !table.bets[0]) || (table.phase === 'play' && table.turn === 0)) yourTurn();
+        if (open(0) || (table.phase === 'play' && table.turn === 0)) yourTurn();
         else { show(); if (table.phase === 'done') game.setBusy(false); }
       }
     }
@@ -372,8 +395,20 @@ globalThis.BJ = globalThis.BJ || {};
         sound.coin();
         net.act({ bet: amount });
         show();
-      } else if (ownBet) ownBet(amount);
+      } else if (answer) answer({ bet: amount });
     }
+    function insure(yes) {
+      if (!mine || table.phase !== 'insure') return;
+      if (guest()) {
+        mine = false;
+        table.insure(0, yes);
+        if (yes) sound.coin();
+        net.act({ insure: yes });
+        show();
+      } else if (answer) answer({ insure: yes });
+    }
+    $('jYes').onclick = () => insure(true);
+    $('jNo').onclick = () => insure(false);
     async function act(move) {
       if (!mine || table.phase !== 'play' || !table.options[move]) return;
       mine = false;
@@ -391,7 +426,7 @@ globalThis.BJ = globalThis.BJ || {};
     $('jNext').onclick = () => { if (!$('jAfter').hidden) { $('jAfter').hidden = true; startRound(); } };
 
     const seatGuests = () => { scene.guests = RIVALS.map((s) => ({ index: game.who(s).figure, x: seatX(s) })); };
-    function open(link) {
+    function start(link) {
       net = link;
       const { state } = net;
       const fine = state && Array.isArray(state.golds) && state.golds.length === 5 && state.golds.every((n) => whole(n));
@@ -413,7 +448,7 @@ globalThis.BJ = globalThis.BJ || {};
       layAll();
       refresh(true);
       tell('back');
-      if (table.phase === 'bet') takeBets(); else proceed();
+      if (table.phase === 'bet') takeBets(); else if (table.phase === 'insure') takeInsurance(); else proceed();
     }
     function close() {
       if (!table) return false;
@@ -421,7 +456,7 @@ globalThis.BJ = globalThis.BJ || {};
       net = null;
       mine = false;
       askAll = null;
-      if (ownBet) ownBet(null);
+      if (answer) answer(null);
       sprites = new Map();
       Object.assign(scene, { cards: [], guests: null, deckCount: 52 });
       return true;
@@ -436,7 +471,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
       show();
     }
-    return { open, close, refresh, get active() { return !!table; } };
+    return { open: start, close, refresh, get active() { return !!table; } };
   }
 
   Object.assign(BJ, { jackTable });
