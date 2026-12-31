@@ -394,9 +394,9 @@ test('T1 Funktioniert der Speicher, erscheint kein Hinweis', async () => {
   await g.done();
 });
 
-// --- Abnahme: schnelle Klicks, Menü, Neuladen, beide Stile, beide Formate ---
+// --- Abnahme: schnelle Klicks, Menü, Neuladen, alle Stile, beide Formate ---
 const SIZES = { quer: { width: 1280, height: 800 }, hoch: { width: 390, height: 780 }, 'Handy quer': { width: 844, height: 390 } };
-for (const style of ['mittelalter', 'casino']) for (const [format, size] of Object.entries(SIZES)) {
+for (const style of ['mittelalter', 'casino', 'raumstation']) for (const [format, size] of Object.entries(SIZES)) {
   test(`Alle fünf Spiele: Klickgewitter, Menü und Neuladen (${style}, ${format})`, async () => {
     const g = await start({ size, saves: { blackjack: { style } } });
     const buttons = {

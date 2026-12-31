@@ -6,6 +6,7 @@ Du wählst den Stil auf dem Startbild und wechselst ihn jederzeit im Spiel mit *
 
 - **Mittelalter:** Panzerhand, Burg und Schenke, altdeutsche Karten, Goldmünzen.
 - **Agenten-Casino:** Smokinghand mit Armbanduhr, Filztisch, französische Karten, Chips. Alle Figuren sind frei erfunden.
+- **Raumstation:** Hand im Raumanzug, die Bar „Zur letzten Boje“ mit Blick auf Planeten, Hologrammkarten, Credits. Auch hier ist alles frei erfunden.
 
 ## Spielen
 
@@ -15,14 +16,14 @@ Repository herunterladen (**Code → Download ZIP**), entpacken und `index.html`
 |---|---|
 | K | Karte ziehen |
 | H | Halten |
-| D | Doppelschlag (im Casino: Verdoppeln): genau eine Karte, die Hand zählt zwei Herzen |
+| D | Doppelschlag (in den anderen Stilen: Verdoppeln): genau eine Karte, die Hand zählt zwei Herzen |
 | T | Teilen: aus zwei gleich hohen Karten werden zwei Hände |
 
 Du hast fünf Herzen. Wer eine Runde verliert, verliert ein Herz, ein Blackjack von dir nimmt dem Gegner zwei. Der Gegner zieht bis 16 und steht ab 17. Besiegst du einen Gegner, nimmst du deine übrigen Herzen mit zum nächsten und bekommst ein goldenes dazu. Nach dem letzten Gegner gibt es keins mehr, die Partie ist dann gewonnen. Die goldenen gehen zuerst verloren. Ohne Herzen ist das Spiel vorbei, und du fängst beim ersten Gegner neu an. Der Fortschritt bleibt im Browser gespeichert, zwischen zwei Runden auch der Kartenstapel: Ein Gang ins Menü mischt ihn nicht neu. Gemischt wird, wenn vor einer Runde weniger als 20 Karten übrig sind, und bei jedem neuen Gegner.
 
 ### Gold
 
-Du startest mit 100 Gold und setzt vor jeder Runde 10, 25, 50, 100 oder alles (Tasten 1 bis 5). Ein Sieg zahlt 1:1, ein Blackjack 3:2 (halbe Beträge zu deinen Gunsten aufgerundet, 25 Einsatz bringen 38 Gewinn), bei Gleichstand kommt der Einsatz zurück. Doppelschlag und Teilen kosten den Einsatz noch einmal. Besiegte Gegner lassen 50, 75, 100 und 150 Gold da. Ist der Beutel leer, ist das Spiel ebenfalls vorbei. Du beginnst dann wieder mit fünf Herzen und 100 Gold, nur der Rekord bleibt. Im Casino heißt das Gold Chips, gerechnet wird gleich. Der Stand nach dem Sieg über den letzten Gegner ist dein Ergebnis, das beste bleibt als Rekord stehen.
+Du startest mit 100 Gold und setzt vor jeder Runde 10, 25, 50, 100 oder alles (Tasten 1 bis 5). Ein Sieg zahlt 1:1, ein Blackjack 3:2 (halbe Beträge zu deinen Gunsten aufgerundet, 25 Einsatz bringen 38 Gewinn), bei Gleichstand kommt der Einsatz zurück. Doppelschlag und Teilen kosten den Einsatz noch einmal. Besiegte Gegner lassen 50, 75, 100 und 150 Gold da. Ist der Beutel leer, ist das Spiel ebenfalls vorbei. Du beginnst dann wieder mit fünf Herzen und 100 Gold, nur der Rekord bleibt. Im Casino heißt das Gold Chips, auf der Raumstation Credits, gerechnet wird gleich. Der Stand nach dem Sieg über den letzten Gegner ist dein Ergebnis, das beste bleibt als Rekord stehen.
 
 ### Roulette
 

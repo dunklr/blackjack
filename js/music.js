@@ -1,4 +1,4 @@
-// Hintergrundmusik: zwei eigene Stücke, als Noten notiert und im Browser zu einer Schleife ausgerechnet.
+// Hintergrundmusik: drei eigene Stücke, als Noten notiert und im Browser zu einer Schleife ausgerechnet.
 globalThis.BJ = globalThis.BJ || {};
 // Alles steckt in einer Funktion, damit sound.js sie als Text in einen Worker geben kann. Das Spiel ruckelt dann nicht.
 BJ.studio = function studio() {
@@ -265,5 +265,85 @@ BJ.studio = function studio() {
     return tape.finish(0.1);
   }
 
-  return { RATE, mittelalter: tavern, casino: lounge };
+  // --- Instrumente der Raumstation ---
+  // Weiche Fläche: zwei leicht verstimmte Töne je Seite, langsam ein- und ausgeblendet
+  function pad(tape, f, at, seconds, vol) {
+    const len = seconds + 1.2;
+    for (const [pan, tune] of [[-0.8, 0.9972], [0.8, 1.0031]]) {
+      const w = 2 * PI * f * tune / RATE;
+      tape.add(at, len, vol, pan, (i) => {
+        const t = i / RATE;
+        const env = min(1, t / 0.9) * min(1, max(0, len - t) / 1.2);
+        const open = 0.45 + 0.25 * sin(2 * PI * 0.13 * (at + t)); // der Klang öffnet und schließt sich
+        return (sin(w * i) + open * sin(2 * w * i) + open * open * 0.6 * sin(3 * w * i)) * env;
+      });
+    }
+  }
+  // Glasiger Rechnerton mit Echo, das von Seite zu Seite springt
+  function blip(tape, f, at, seconds, vol, pan, echo) {
+    const w = 2 * PI * f / RATE;
+    for (let k = 0; k < 4; k++) {
+      tape.add(at + k * echo, seconds + 0.2, vol * 0.45 ** k, k % 2 ? -pan : pan, (i) => {
+        const t = i / RATE;
+        return sin(w * i + 1.4 * exp(-t * 9) * sin(2 * w * i)) * min(1, t / 0.004) * exp(-t * 6);
+      });
+    }
+  }
+  // Gleitende Leitstimme, erinnert an singendes Glas
+  function glass(tape, from, f, at, seconds, vol) {
+    let phase = 0;
+    const len = seconds + 0.25;
+    tape.add(at, len, vol, 0.15, (i) => {
+      const t = i / RATE;
+      const slide = f * (from / f) ** exp(-t * 22);
+      phase += 2 * PI * slide * (1 + 0.006 * sin(2 * PI * 4.7 * t) * min(1, t * 2)) / RATE;
+      return (sin(phase) + 0.12 * sin(2 * phase)) * min(1, t / 0.05) * min(1, max(0, len - t) / 0.25);
+    });
+  }
+
+  // --- Raumstation: ruhig schwebend in fis-Moll. Flächen, Rechnertöne mit Echo, gleitende Stimme, tiefer Puls ---
+  function orbit() {
+    const rnd = dice(23);
+    const E = 60 / 88 / 2;
+    const A = 'C#5:5 E5:3 | F#5:3 E5:1 B4:4 | A4:2 B4:2 C#5:4 | G#4:6 r:2 | F#4:2 A4:2 E5:4 | D#5:3 C#5:1 B4:4 | A4:3 G#4:3 B4:2';
+    const B = 'A5:4 G#5:2 E5:2 | F#5:6 r:2 | E5:2 F#5:1 E5:1 C#5:4 | D5:3 B4:3 r:2 | A5:3 B5:1 G#5:4 | F#5:2 E5:2 C#5:4 | B4:3 D5:3 C#5:2 | E#5:6 r:2'.replace('E#5', 'F5');
+    const parts = [null, `${A} | F#4:6 r:2`, B, `${A} | F#4:6 r:2`];
+    // Bass, dann die Fläche
+    const CHORD = {
+      'F#m': 'F#2 A3 C#4 E4 G#4', D: 'D2 A3 C#4 F#4', A: 'A2 G#3 C#4 E4', E: 'E2 G#3 B3 F#4',
+      B: 'B2 A3 D#4 F#4', Bm: 'B2 A3 D4 F#4', 'C#': 'C#2 G#3 B3 F4',
+    };
+    const chordsA = ['F#m', 'E', 'D', 'E', 'F#m', 'B', 'D', 'F#m'];
+    const plan = [chordsA, chordsA, ['D', 'D', 'A', 'Bm', 'D', 'A', 'Bm', 'C#'], chordsA];
+    const bar = 8 * E;
+    const tape = new Tape(parts.length * 8 * bar);
+    parts.forEach((text, p) => {
+      const at = p * 8 * bar;
+      let before = 0;
+      for (const n of text ? melody(text).notes : []) {
+        glass(tape, before || n.f, n.f, at + n.at * E, n.len * E * 0.95, 0.12);
+        before = n.f;
+      }
+      plan[p].forEach((name, b) => {
+        const t = at + b * bar;
+        const [root, ...tones] = CHORD[name].split(' ').map(pitch);
+        tones.forEach((f) => pad(tape, f, t, bar, 0.045));
+        for (const [k, len, vol] of [[0, 3, 0.3], [3, 2, 0.17], [6, 2, 0.21]]) bass(tape, root, t + k * E, len * E, vol);
+        // Rechnertöne steigen und fallen, in jedem Takt etwas anders
+        [0, 1, 2, 3, 2, 1].forEach((k, i) => {
+          if (rnd() < 0.2) return;
+          blip(tape, tones[k % tones.length] * 2, t + [0, 1, 2.5, 4, 5, 6.5][i] * E, 0.35, 0.075, i % 2 ? 0.6 : -0.5, 1.5 * E);
+        });
+        if (p) {
+          drum(tape, rnd, t, 0.2, 58);
+          drum(tape, rnd, t + 5 * E, 0.1, 58);
+          for (const k of [2, 6]) hiss(tape, rnd, t + k * E, 0.12, 0.1, 0.3, 0.02);
+        }
+      });
+    });
+    tape.room(0.7, [[0.041, 0.36], [0.067, 0.33], [0.103, 0.29], [0.157, 0.24], [0.229, 0.19], [0.313, 0.14]]);
+    return tape.finish(0.1);
+  }
+
+  return { RATE, mittelalter: tavern, casino: lounge, raumstation: orbit };
 };
