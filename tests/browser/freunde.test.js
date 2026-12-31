@@ -289,8 +289,8 @@ test('Roulette: eine Zahl für alle, jeder mit eigener Kasse; Spielwechsel ohne 
   await until(all, async () => { for (const g of all) await tap(g, PAGES.schock.play); return (await Promise.all(all.map((g) => ended(g, PAGES.schock)))).every(Boolean); });
   await h.press('showTable');
   await pickGame(h, 'roulette');
-  await until(all, async () => (await look(a)).view === 'roulette' && await a.text('rGold') === String(s.golds[1] || 100));
-  assert.equal(await h.text('rGold'), String(s.golds[0] || 100));
+  await until(all, async () => (await look(a)).view === 'roulette' && await a.text('rGold') === '100');
+  assert.equal(await h.text('rGold'), '100', 'Nach dem Wechsel fängt alles frisch an');
   assert.equal(await h.saved('roulette'), null, 'Die eigene Kasse bleibt unberührt');
   await clean(all);
 });
@@ -377,7 +377,7 @@ test('Spielleiter wechselt, während ein Gast am Zug ist', async () => {
   await until([h, a], async () => (await look(h)).view === 'jack' && (await look(a)).view === 'jack');
   await h.press('showTable');
   await pickGame(h, 'poker');
-  await until([h, a], async () => (await look(h)).view === 'poker' && await a.shown('pTurn'));
+  await until([h, a], async () => { await tap(h, ['pCall']); return (await look(h)).view === 'poker' && a.shown('pTurn'); });
   await runRound([h, a], 'poker');
   await clean([h, a]);
 });
@@ -465,5 +465,44 @@ test('Roulette: Drehen geht erst, wenn alle fertig sind oder passen, jede Runde 
   assert.equal(await locked(), true);
   await h.page.evaluate(() => document.querySelectorAll('.field')[8].click());
   assert.equal(await locked(), false);
+  await clean(all);
+});
+
+test('Beim Poker ausgeschieden: Nach dem Spielwechsel fangen alle frisch an, auch zurück beim Poker', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'Eva', [h]);
+  const all = [h, a];
+  // Der Spielleiter hat schon alles verloren.
+  await h.page.evaluate(() => {
+    const { start } = BJ.Poker.prototype;
+    let once = false;
+    BJ.Poker.prototype.start = function rigged() {
+      if (!once) { once = true; this.players[0].stack = 0; this.players[2].stack += 100; }
+      return start.call(this);
+    };
+  });
+  await pickGame(h, 'poker');
+  await h.press('fGo');
+  await until(all, async () => a.shown('pTurn'));
+  assert.equal(await h.text('pBet'), 'Du bist raus');
+  await h.press('showTable');
+  await pickGame(h, 'jack');
+  await until(all, async () => await h.shown('jBets') && a.shown('jBets'));
+  assert.deepEqual([await h.text('jGold'), await a.text('jGold')], ['100', '100']);
+  // Alles gesetzt und mitten in der Runde gewechselt: Auch das zählt danach nicht mehr.
+  await h.page.evaluate(() => document.querySelector('#jBets [data-bet="all"]').click());
+  await until(all, async () => (await h.text('jGold')) === '0');
+  await h.press('showTable');
+  await pickGame(h, 'poker');
+  await until(all, async () => (await look(h)).view === 'poker' && (await look(a)).view === 'poker');
+  await runRound(all, 'poker');
+  const { hands, stacks } = await state(h, 'poker');
+  assert.equal(hands, 1);
+  assert.equal(stacks.reduce((x, y) => x + y, 0), 500);
+  await h.press('showTable');
+  await pickGame(h, 'jack');
+  await until(all, async () => await h.shown('jBets') && a.shown('jBets'));
+  assert.deepEqual([await h.text('jGold'), await a.text('jGold'), await a.text('jRound')], ['100', '100', 'Runde 1']);
   await clean(all);
 });
