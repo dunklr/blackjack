@@ -29,7 +29,7 @@ async function endsWell(g) {
   const s = await g.saved('arsch');
   assert.equal(s.round, null);
   assert.deepEqual([...s.places].sort(), [0, 1, 2, 3, 4]);
-  assert.equal(s.streak, s.places[4] === 0 ? 0 : 2);
+  assert.equal(s.streak, s.places.indexOf(0) > 2 ? 0 : 2);
   assert.equal(await g.shown('sheet'), false);
 }
 
@@ -108,6 +108,24 @@ test('Ass als letzte Karte: Warnung, danach automatisch Arschloch', async () => 
   assert.equal((await g.saved('arsch')).streak, 0);
   clean(g);
   await g.done();
+});
+
+test('Serie: Mittelmann zählt weiter, Vize-Arschloch beendet sie', async () => {
+  const all = ['7', '8', '9', '10', 'B', 'D', 'K', 'A'].flatMap((r) => ['schellen', 'herz', 'laub', 'eichel'].map((s) => s + r));
+  for (const [out, hands, streak, role] of [
+    [[1, 2], [['eichelK'], [], [], ['eichel7', 'eichel8'], ['schellen7', 'schellen8']], 2, 'Mittelmann'],
+    [[1, 2, 3], [['eichelK'], [], [], [], ['schellen7', 'schellen8']], 0, 'Vize-Arschloch'],
+  ]) {
+    const rest = ['schellenD', 'herzD'];
+    const round = { phase: 'play', turn: 0, step: 3, took: false, top: -1, passed: [], out, aced: [], hands, rest, gone: all.filter((c) => !hands.flat().includes(c) && !rest.includes(c)), pile: [], gave: [['schellenA', 'herzA'], ['laubA']] };
+    const g = await start({ saves: save([1, 2, 3, 4, 0], { round }) });
+    await g.press('arsch');
+    await playOut(g);
+    const s = await g.saved('arsch');
+    assert.deepEqual([await g.text('aRole'), s.streak, s.best], [role, streak, 3]);
+    clean(g);
+    await g.done();
+  }
 });
 
 test('Menü, Neuladen und Drehen mitten in der Runde ändern keine Karte', async () => {

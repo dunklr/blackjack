@@ -10,7 +10,6 @@ globalThis.BJ = globalThis.BJ || {};
     suits: ['schellen', 'herz', 'laub', 'eichel'], // wie beim Skat: Karo, Herz, Pik, Kreuz. Die niedrigste vorhandene 7 beginnt die erste Runde.
     swap: [2, 1], // König und Arschloch, Vizekönig und Vize-Arschloch
     noFinish: 'A', // Wer damit endet, ist automatisch Arschloch
-    passOut: true, // Wer passt, ist bis zum nächsten Stapel raus
   };
   const TITLES = ['König', 'Vizekönig', 'Mittelmann', 'Vize-Arschloch', 'Arschloch'];
 
@@ -143,7 +142,7 @@ globalThis.BJ = globalThis.BJ || {};
       this.hands[seat] = this.hands[seat].filter((c) => !cards.includes(c));
       this.pile.push({ seat, cards: [...cards] });
       this.top = seat;
-      if (!this.rules.passOut) this.passed = [];
+      this.passed = []; // Wer gepasst hat, darf jetzt wieder. Der Stapel endet erst, wenn nach einem Zug alle anderen passen.
       if (ruined) {
         this.gone.push(...this.hands[seat]);
         this.hands[seat] = [];

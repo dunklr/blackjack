@@ -91,8 +91,8 @@ test('Der Mittelmann darf die zwei Karten auch liegen lassen', () => {
   assert.equal(t.phase, 'play');
 });
 
-test('Legen: gleich viele und höher. Wer passt, ist bis zum nächsten Stapel raus', () => {
-  const t = set(['8 8 K', '9 9 10', '7 10 10', '7 B B', '7 7 9']);
+test('Legen: gleich viele und höher. Wer passt, darf wieder legen, sobald er dran ist', () => {
+  const t = set(['8 8 K K 7', '9 9 10', '7 10 10', '7 B B', '7 7 9']);
   assert.throws(() => t.pass(), 'wer ausspielt, muss legen');
   assert.throws(() => t.play(pick(t, '8 K')));
   t.play(pick(t, '8 8'));
@@ -103,9 +103,21 @@ test('Legen: gleich viele und höher. Wer passt, ist bis zum nächsten Stapel ra
   t.pass();
   assert.equal(t.turn, 0);
   t.pass();
-  assert.equal(t.turn, 2); // Platz 1 ist übersprungen
-  assert.equal(t.pass(), true);
+  assert.equal(t.turn, 1); // hat vorhin gepasst und ist trotzdem wieder dran
+  t.pass();
+  assert.equal(t.turn, 2);
+  assert.equal(t.pass(), true); // nach den Buben haben alle anderen gepasst
   assert.deepEqual([t.turn, t.pile.length, t.passed.length], [3, 0, 0]);
+});
+
+test('Erst passen, dann im selben Stapel drüberlegen', () => {
+  const t = set(['7 9', 'K 8', '9 7', '7 8', '7 8']);
+  t.play(pick(t, '7'));
+  t.pass();
+  t.play(pick(t, '9'));
+  t.pass(); t.pass(); t.pass();
+  t.play(pick(t, 'K'));
+  assert.deepEqual([t.turn, t.passed, t.pile.length], [2, [], 3]);
 });
 
 test('Gleich hoch reicht nicht', () => {
@@ -170,25 +182,24 @@ test('Ist der Beste fertig, spielt der Nächste aus. Der Letzte ist das Arschloc
 });
 
 test('Ganze Runden: Karten vollständig, immer ein Zug möglich, jede Lage übersteht Schließen', () => {
-  for (const rules of [ARSCH_RULES, { ...ARSCH_RULES, passOut: false }]) {
-    for (let n = 0; n < 120; n++) {
-      const rng = seeded(n);
-      const t = new Arsch(n % 4 ? [0, 1, 2, 3, 4].sort(() => rng() - 0.5) : null, rng, rules);
-      t.start();
-      for (let i = 0; t.phase !== 'done'; i++) {
-        assert.ok(i < 400, 'Runde endet nicht');
-        const twin = new Arsch(t.places, rng, rules);
-        assert.ok(twin.revive(trip(t.pack())), JSON.stringify(t.pack()));
-        assert.deepEqual(twin.pack(), t.pack());
-        assert.deepEqual(twin.view(t.turn), t.view(t.turn));
-        if (t.phase === 'play' && !t.pile.length) assert.ok(t.options.length);
-        const { turn } = t;
-        step(t, decideArsch, ARSCH_TEMPERS[turn % 4], rng);
-        const all = [...t.hands.flat(), ...t.rest, ...t.gone, ...t.pile.flatMap((p) => p.cards)];
-        assert.equal(new Set(all).size, rules.order.length * 4);
-      }
-      assert.deepEqual([...t.result].sort(), [0, 1, 2, 3, 4]);
+  const rules = ARSCH_RULES;
+  for (let n = 0; n < 240; n++) {
+    const rng = seeded(n);
+    const t = new Arsch(n % 4 ? [0, 1, 2, 3, 4].sort(() => rng() - 0.5) : null, rng, rules);
+    t.start();
+    for (let i = 0; t.phase !== 'done'; i++) {
+      assert.ok(i < 400, 'Runde endet nicht');
+      const twin = new Arsch(t.places, rng, rules);
+      assert.ok(twin.revive(trip(t.pack())), JSON.stringify(t.pack()));
+      assert.deepEqual(twin.pack(), t.pack());
+      assert.deepEqual(twin.view(t.turn), t.view(t.turn));
+      if (t.phase === 'play' && !t.pile.length) assert.ok(t.options.length);
+      const { turn } = t;
+      step(t, decideArsch, ARSCH_TEMPERS[turn % 4], rng);
+      const all = [...t.hands.flat(), ...t.rest, ...t.gone, ...t.pile.flatMap((p) => p.cards)];
+      assert.equal(new Set(all).size, rules.order.length * 4);
     }
+    assert.deepEqual([...t.result].sort(), [0, 1, 2, 3, 4]);
   }
 });
 

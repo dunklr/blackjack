@@ -64,7 +64,7 @@ Der Erste gibt mit seinen Würfen vor, wie oft die anderen höchstens dürfen. V
 
 ### Arschloch
 
-Das Kartenspiel mit 32 Karten gegen alle vier Gegner, nach Hausregeln. Jeder bekommt sechs Karten, zwei bleiben übrig. Wer ausspielt, legt eine oder mehrere gleiche Karten, die anderen legen gleich viele höhere oder passen. Wer passt, ist bis zum nächsten Stapel raus. Gezählt wird die Serie von Runden, in denen du nicht Arschloch wirst, die längste ist der Rekord.
+Das Kartenspiel mit 32 Karten gegen alle vier Gegner, nach Hausregeln. Jeder bekommt sechs Karten, zwei bleiben übrig. Wer ausspielt, legt eine oder mehrere gleiche Karten, die anderen legen gleich viele höhere oder passen. Wer passt, darf wieder legen, sobald er dran ist. Der Stapel endet, wenn nach einem Zug alle anderen passen. Gezählt wird die Serie von Runden, in denen du mindestens Mittelmann wirst, die längste ist der Rekord.
 
 - **Plätze:** König, Vizekönig, Mittelmann, Vize-Arschloch, Arschloch.
 - **Beginn:** in der ersten Runde die Karo 7 (liegt sie bei den übrigen Karten, dann Herz, Pik, Kreuz), danach das Arschloch.

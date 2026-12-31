@@ -1,4 +1,4 @@
-// Arschloch am Tisch: Ablauf, Bewegung und Bedienung. Gezählt wird, wie viele Runden in Folge du nicht Arschloch wirst.
+// Arschloch am Tisch: Ablauf, Bewegung und Bedienung. Gezählt wird, wie viele Runden in Folge du Mittelmann oder besser wirst.
 globalThis.BJ = globalThis.BJ || {};
 {
   const { Arsch, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseGift, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, called, whole } = BJ;
@@ -7,6 +7,7 @@ globalThis.BJ = globalThis.BJ || {};
   const NAMES = { 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', B: 'Bube', D: 'Dame', K: 'König', A: 'Ass' };
   const LIFT = 8;
   const LAST = TITLES.length - 1;
+  const MIDDLE = 2;
   const $ = (id) => document.getElementById(id);
   const cardsText = (n) => (n === 1 ? 'eine Karte' : `${['', '', 'zwei', 'drei', 'vier'][n]} Karten`);
 
@@ -354,6 +355,7 @@ globalThis.BJ = globalThis.BJ || {};
       scene.speaker = seat - 1;
       if (seat) scene.talkUntil = performance.now() + 380;
       if (list) {
+        for (const s of RIVALS) notes[s] = ''; // Nach einem Zug dürfen alle wieder
         await toPile(seat, list);
         if (table.aced.includes(seat)) await stuck(seat);
         else if (table.out.includes(seat) && table.phase !== 'done') { if (!seat) { sound.win(); scene.hand.pose = 'fist'; } else sound.push(); }
@@ -403,7 +405,7 @@ globalThis.BJ = globalThis.BJ || {};
     let record = false;
     function conclude() {
       const { result } = table;
-      const now = result[LAST] ? save.streak + 1 : 0;
+      const now = result.indexOf(0) <= MIDDLE ? save.streak + 1 : 0; // Vize-Arschloch und Arschloch beenden die Serie
       record = now > save.best && now > 1;
       Object.assign(save, { places: [...result], rounds: save.rounds + 1, round: null, streak: now, best: max(save.best, now) });
       store();
@@ -417,7 +419,7 @@ globalThis.BJ = globalThis.BJ || {};
       const aced = table.aced.includes(0);
       const beaten = record;
       say(() => {
-        const you = place === 2 ? 'Du bist Mittelmann.' : place === LAST ? `Du bist das Arschloch${aced ? ', das Ass kam zuletzt' : ''}.` : `Du bist ${TITLES[place]}.`;
+        const you = place === MIDDLE ? 'Du bist Mittelmann.' : place === LAST ? `Du bist das Arschloch${aced ? ', das Ass kam zuletzt' : ''}.` : `Du bist ${TITLES[place]}.`;
         const rest = [[0, 'König'], [LAST, 'das Arschloch']].filter(([i]) => i !== place).map(([i, what], k) => `${k ? name(result[i]) : upper(name(result[i]))} ${k ? '' : 'ist '}${what}`).join(', ');
         return `${you} ${rest}.${beaten ? ' Neuer Rekord!' : ''}`;
       });
