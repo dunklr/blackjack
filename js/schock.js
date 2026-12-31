@@ -100,8 +100,8 @@ globalThis.BJ = globalThis.BJ || {};
       return this.dark || used === THROWS || (seat !== this.begin && used === this.limit);
     }
 
-    // Nur wer anwürfelt, würfelt für alle sichtbar. Die anderen kennen ihren ersten und zweiten Wurf allein.
-    open(seat) { return seat === this.begin && !this.blind(seat); }
+    // Jeder andere Wurf liegt für alle offen, egal wer ihn geworfen hat. Wer früher aufhört, zeigt also, was er hat.
+    open(seat) { return !this.blind(seat); }
 
     // Plätze der Sechsen, von denen eine zur Eins werden darf: mindestens zwei müssen aus demselben Wurf stammen.
     sixes(seat) {
@@ -200,8 +200,8 @@ globalThis.BJ = globalThis.BJ || {};
       this.phase = 'idle';
     }
 
-    // Was ein Platz sehen kann: den eigenen Wurf, solange er nicht verdeckt ist, die offenen Würfe des Ersten,
-    // von allen anderen nur die Würfel, die neben dem Becher liegen, und die Deckel.
+    // Was ein Platz sehen kann: alle offenen Würfe, von verdeckten nur die Würfel,
+    // die neben dem Becher liegen, und die Deckel.
     view(seat) {
       const me = this.players[seat];
       return {

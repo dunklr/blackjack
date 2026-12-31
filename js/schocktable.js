@@ -14,6 +14,7 @@ globalThis.BJ = globalThis.BJ || {};
     let table = null; // laufende Partie, null außerhalb
     let paused = null; // Partie mit offener Runde, während du im Menü bist
     let mine = false; // Du bist am Zug
+    let thrower = null; // Wer gerade würfelt. Nach seinem letzten Wurf steht in der Partie schon der Nächste
     let places = []; // je Platz: Becher, drei Würfel und ob der Becher darübersteht
     let notes = {};
     let held = []; // welche deiner Würfel liegen bleiben
@@ -118,7 +119,8 @@ globalThis.BJ = globalThis.BJ || {};
       $('sStreak').textContent = `Serie ${save.streak}`;
       const pile = shownPile();
       const dark = table.dark && phase !== 'idle' && phase !== 'call';
-      const setLimit = phase === 'roll' && !dark && table.turn !== table.begin;
+      const active = thrower ?? table.turn; // -1, wenn alle fertig sind
+      const setLimit = (phase === 'roll' || thrower !== null) && !dark && active !== table.begin;
       const count = mine && phase === 'roll' && table.players[0].used;
       $('sPile').textContent = dark ? 'Dunkel im Ersten, doppelt' : count && count === table.limit - 1 ? `Der ${table.limit}. Wurf bleibt verdeckt` : count ? `Wurf ${count} von höchstens ${table.limit}` : setLimit ? (table.limit === 1 ? 'Nur 1 Wurf, verdeckt' : `Höchstens ${throws(table.limit)}`) : pile ? `Stapel ${pile}` : 'Stapel leer';
       place($('sPile'), pileX(), L.boardY + 33);
@@ -126,7 +128,7 @@ globalThis.BJ = globalThis.BJ || {};
         showPlate(seat, {
           hidden: !scene.guests.some((g) => g.index === seat - 1),
           parts: [icon(), String(lidsOf(seat)), ...marks(seat)],
-          active: (phase === 'roll' || phase === 'call') && table.turn === seat,
+          active: active === seat,
           folded: phase !== 'done' && !field.includes(seat),
         });
         showNote(seat, notes[seat], min(L.boardY - 12, L.dealerY + CARD_H - 9));
@@ -296,6 +298,7 @@ globalThis.BJ = globalThis.BJ || {};
         } else {
           table.roll(m.hold, m.six);
           keepRound();
+          thrower = seat;
           // Was liegen bleibt, liegt offen neben dem Becher.
           const spot = places[seat];
           Object.assign(spot, { over: true, laid: p.out.length });
@@ -304,13 +307,14 @@ globalThis.BJ = globalThis.BJ || {};
           notes[seat] = table.dark ? 'Dunkel' : `${p.used}. Wurf`;
           show();
           await shake(seat);
-          // Nur wer anwürfelt, zeigt den ersten und zweiten Wurf. Alles andere bleibt unter dem Becher.
+          // Nur der letzte erlaubte Wurf bleibt unter dem Becher.
           if (table.open(seat)) {
             await lift(seat);
             notes[seat] = rateDice(p.dice, table.whole(seat)).name;
             show();
             await wait(520);
           } else await wait(table.dark ? 60 : 260);
+          thrower = null;
         }
         show();
       }
@@ -339,6 +343,7 @@ globalThis.BJ = globalThis.BJ || {};
       } else {
         table.roll([0, 1, 2].filter((i) => held[i]), turned);
         keepRound();
+        thrower = 0;
         held = [];
         turned = -1;
         // Was liegen bleibt, wartet offen neben dem Becher.
@@ -351,6 +356,7 @@ globalThis.BJ = globalThis.BJ || {};
         await shake(0);
         if (!table.blind(0)) await peek();
         else { home(); show(); await wait(250); }
+        thrower = null;
       }
       await proceed();
     }

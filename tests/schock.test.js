@@ -150,19 +150,25 @@ test('Der dritte Wurf bleibt auch für den Werfer verdeckt', () => {
   assert.deepEqual(g.players[0].dice, [5, 5, 1]);
 });
 
-test('Nur wer anwürfelt, würfelt offen', () => {
-  const g = table({}, [6, 4, 2], [1, 3, 5], [3, 3, 2], [4, 4], [5, 5, 3]);
+test('Nur der letzte erlaubte Wurf ist verdeckt, bei jedem', () => {
+  const g = table({}, [6, 4, 2], [1, 3, 5], [3, 3, 2], [4, 3, 3], [5]);
   g.call(false);
   g.roll(); g.roll(); // zweiter Wurf, auch offen
   assert.deepEqual(g.view(1).others[0].dice, [1, 3, 5]);
-  g.stay();
+  g.stay(); // zwei Würfe vorgegeben
+  // Platz 1 würfelt nur einmal: Der Wurf liegt für alle offen, vor und nach dem Stehenlassen.
   g.roll();
-  assert.deepEqual([g.view(1).dice, g.view(0).others[0].dice, g.view(2).others[1].dice], [[3, 3, 2], [], []]);
-  g.roll([2]); // nur die liegen gelassene Zwei ist zu sehen
-  assert.deepEqual([g.view(1).dice, g.view(2).others[1].dice], [[], [2]]);
-  const before = JSON.stringify([0, 2, 3, 4].map((s) => g.view(s)));
-  g.players[1].dice = [1, 1, 2];
-  assert.equal(JSON.stringify([0, 2, 3, 4].map((s) => g.view(s))), before);
+  assert.deepEqual([g.view(1).dice, g.view(0).others[0].dice, g.view(2).others[1].dice], [[3, 3, 2], [3, 3, 2], [3, 3, 2]]);
+  g.stay();
+  assert.deepEqual([g.turn, g.open(1), g.view(0).others[0].dice, g.view(2).others[1].dice], [2, true, [3, 3, 2], [3, 3, 2]]);
+  // Platz 2 nimmt den zweiten: Nur was liegen geblieben ist, ist zu sehen.
+  g.roll();
+  assert.deepEqual(g.view(3).others.find((o) => o.used === 1 && o.dice[0] === 4).dice, [4, 3, 3]);
+  g.roll([1, 2]);
+  assert.deepEqual([g.open(2), g.view(2).dice, g.view(0).others[1].dice], [false, [], [3, 3]]);
+  const before = JSON.stringify([0, 1, 2, 3, 4].map((s) => g.view(s)));
+  g.players[2].dice = [1, 3, 3];
+  assert.equal(JSON.stringify([0, 1, 2, 3, 4].map((s) => g.view(s))), before);
 });
 
 test('Dritter und dunkler Wurf bleiben auch beim Ersten verdeckt', () => {
