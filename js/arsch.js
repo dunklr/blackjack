@@ -8,7 +8,7 @@ globalThis.BJ = globalThis.BJ || {};
   const RULES = {
     order: ['7', '8', '9', '10', 'B', 'D', 'K', 'A'], // niedrig nach hoch
     suits: ['schellen', 'herz', 'laub', 'eichel'], // wie beim Skat: Karo, Herz, Pik, Kreuz. Die niedrigste vorhandene 7 beginnt die erste Runde.
-    swap: [2, 1], // König und Arschloch, Vizekönig und Vize-Arschloch
+    swap: [2, 1], // König und Arschloch, Vizekönig und Vize-Arschloch: die Oberen geben ihre schlechtesten, die Unteren ihre besten
     noFinish: 'A', // Wer damit endet, ist automatisch Arschloch
   };
   const TITLES = ['König', 'Vizekönig', 'Mittelmann', 'Vize-Arschloch', 'Arschloch'];
@@ -50,7 +50,7 @@ globalThis.BJ = globalThis.BJ || {};
     reset() {
       Object.assign(this, {
         hands: Array.from({ length: SEATS }, () => []), rest: [], gone: [], pile: [], passed: [], out: [], aced: [], // out: fertig, aced: mit einem Ass hängen geblieben
-        top: -1, turn: -1, step: 0, gave: [], took: false, result: null,
+        top: -1, turn: -1, gave: [], took: false, result: null,
       });
     }
 
@@ -74,16 +74,16 @@ globalThis.BJ = globalThis.BJ || {};
       this.rest = deck.slice(SEATS * each);
       this.sort();
       if (!this.places) { this.begin(); return; }
-      // Die Unteren geben ihre besten Karten ab. Was sie zurückbekommen, suchen die Oberen aus.
-      this.phase = 'swap';
-      this.gave = this.rules.swap.map((n, i) => {
-        const from = this.places[SEATS - 1 - i];
-        const cards = this.hands[from].slice(-n);
-        this.move(cards, from, this.places[i]);
-        return cards;
+      // Alle vier geben gleichzeitig ab, jeder aus den Karten, die er bekommen hat.
+      this.gave = this.rules.swap.flatMap((n, i) => {
+        const [high, low] = [this.places[i], this.places[SEATS - 1 - i]];
+        return [{ from: low, to: high, cards: this.hands[low].slice(-n) }, { from: high, to: low, cards: this.hands[high].slice(0, n) }];
       });
+      for (const { from, to, cards } of this.gave) this.move(cards, from, to);
       this.sort();
-      this.turn = this.steps[0].seat;
+      // Danach darf der Mittelmann die übrigen Karten aufnehmen.
+      this.phase = 'swap';
+      this.turn = this.places[2];
     }
     // In der ersten Runde fängt an, wer die Karo 7 hat, danach das Arschloch. Liegt die Karo 7 bei den übrigen Karten, zählt die nächste 7.
     begin() {
@@ -95,40 +95,23 @@ globalThis.BJ = globalThis.BJ || {};
       this.hands[from] = this.hands[from].filter((c) => !cards.includes(c));
       this.hands[to] = [...this.hands[to], ...cards];
     }
-    // Wer beim Tauschen nacheinander entscheidet
-    get steps() {
-      const { places, rules } = this;
-      const list = rules.swap.map((n, i) => ({ seat: places[i], to: places[SEATS - 1 - i], n }));
-      list.push({ seat: places[2], to: null, n: this.deck.length % SEATS });
-      return list;
-    }
-    get swap() { return this.phase === 'swap' ? this.steps[this.step] : null; }
-
     // Der Mittelmann nimmt die übrigen Karten auf oder lässt sie liegen.
     take(yes) {
-      const s = this.swap;
-      if (!s || s.to !== null || this.took) throw new Error('Nichts aufzunehmen');
-      if (!yes) { this.next(); return; }
+      if (this.phase !== 'swap' || this.took) throw new Error('Nichts aufzunehmen');
+      if (!yes) { this.begin(); return; }
       this.took = true;
-      this.hands[s.seat] = sorted(this.rules, [...this.hands[s.seat], ...this.rest]);
+      this.hands[this.turn] = sorted(this.rules, [...this.hands[this.turn], ...this.rest]);
       this.rest = [];
     }
-    // Karten zurückgeben oder als Mittelmann ablegen
-    give(cards) {
-      const s = this.swap;
-      const hand = s && this.hands[s.seat];
-      if (!s || (s.to === null && !this.took) || cards.length !== s.n || new Set(cards).size !== s.n || !cards.every((c) => hand.includes(c))) throw new Error('Tausch nicht erlaubt');
-      if (s.to === null) {
-        this.hands[s.seat] = hand.filter((c) => !cards.includes(c));
-        this.rest = [...cards];
-      } else { this.move(cards, s.seat, s.to); this.sort(); }
-      this.next();
+    // Danach legt er gleich viele beliebige wieder ab.
+    lay(cards) {
+      const hand = this.hands[this.turn];
+      if (this.phase !== 'swap' || !this.took || cards.length !== this.spare || new Set(cards).size !== cards.length || !cards.every((c) => hand.includes(c))) throw new Error('Ablegen nicht erlaubt');
+      this.hands[this.turn] = hand.filter((c) => !cards.includes(c));
+      this.rest = [...cards];
+      this.begin();
     }
-    next() {
-      this.step++;
-      if (this.step < this.steps.length) this.turn = this.swap.seat;
-      else this.begin();
-    }
+    get spare() { return this.deck.length % SEATS; } // Karten, die beim Verteilen übrig bleiben
 
     fits(cards) { return fits(this.rules, cards, this.need); }
     ruins(cards) { return ruins(this.rules, this.hands[this.turn], cards); }
@@ -187,45 +170,39 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Speichern ---
     pack() {
-      const { phase, turn, step, took, top, passed, out, aced, hands, rest, gone, pile, gave } = this;
+      const { phase, turn, took, top, passed, out, aced, hands, rest, gone, pile } = this;
       return {
-        phase, turn, step, took, top, passed: [...passed], out: [...out], aced: [...aced], hands: hands.map(packCards), rest: packCards(rest), gone: packCards(gone),
-        pile: pile.map((p) => ({ seat: p.seat, cards: packCards(p.cards) })), gave: gave.map(packCards),
+        phase, turn, took, top, passed: [...passed], out: [...out], aced: [...aced], hands: hands.map(packCards), rest: packCards(rest), gone: packCards(gone),
+        pile: pile.map((p) => ({ seat: p.seat, cards: packCards(p.cards) })),
       };
     }
     // Setzt eine gespeicherte Runde fort. Gibt zurück, ob das ging.
     revive(saved) {
       try {
-        const { phase, turn, step, took, top } = saved;
+        const { phase, turn, took, top } = saved;
         const { rules } = this;
         const seats = (list) => { need(Array.isArray(list) && new Set(list).size === list.length && list.every((s) => whole(s, 0, SEATS - 1))); return [...list]; };
         const hands = saved.hands.map((h) => sorted(rules, readCards(h)));
         const [rest, gone] = [saved.rest, saved.gone].map(readCards);
         const pile = saved.pile.map(({ seat, cards }) => { need(whole(seat, 0, SEATS - 1)); return { seat, cards: readCards(cards) }; });
-        const gave = saved.gave.map(readCards);
         const [passed, out, aced] = [saved.passed, saved.out, saved.aced].map(seats);
         const left = seats([...out, ...aced]);
         const all = [...hands.flat(), ...rest, ...gone, ...pile.flatMap((p) => p.cards)];
         need(['swap', 'play'].includes(phase) && hands.length === SEATS && whole(turn, 0, SEATS - 1));
         need(all.length === this.deck.length && allDifferent(all) && all.every((c) => rules.order.includes(c.rank)));
-        need(gave.length === (this.places ? rules.swap.length : 0));
         const each = Math.floor(this.deck.length / SEATS);
         if (phase === 'swap') {
-          need(this.places);
-          const { steps } = this;
-          need(whole(step, 0, steps.length - 1) && turn === steps[step].seat && typeof took === 'boolean' && (!took || steps[step].to === null));
+          need(this.places && turn === this.places[2] && typeof took === 'boolean');
           need(!pile.length && !gone.length && !passed.length && !left.length && top === -1);
-          const count = Array(SEATS).fill(each);
-          steps.slice(step).forEach((s) => { if (s.to !== null) { count[s.seat] += s.n; count[s.to] -= s.n; } else if (took) count[s.seat] += s.n; });
-          need(hands.every((h, s) => h.length === count[s]) && rest.length === (took ? 0 : this.deck.length % SEATS));
+          need(hands.every((h, s) => h.length === each + (took && s === turn ? this.spare : 0)) && rest.length === (took ? 0 : this.spare));
         } else {
-          need(rest.length === this.deck.length % SEATS && left.length < SEATS - 1);
+          need(rest.length === this.spare && left.length < SEATS - 1);
           need(hands.every((h, s) => h.length <= each && !h.length === left.includes(s)) && !left.includes(turn) && !passed.includes(turn));
           need(hands.every((h) => h.length !== 1 || h[0].rank !== rules.noFinish));
           need(pile.every((p, i) => sameRank(p.cards) && (!i || (p.cards.length === pile[0].cards.length && beats(rules, rankOf(p.cards), rankOf(pile[i - 1].cards))))));
           need(pile.length ? top === pile.at(-1).seat && turn !== top && !passed.includes(top) : top === -1 && !passed.length);
         }
-        Object.assign(this, { phase, turn, step, took: !!took, top, passed, out, aced, hands, rest, gone, pile, gave, result: null });
+        Object.assign(this, { phase, turn, took: !!took, top, passed, out, aced, hands, rest, gone, pile, gave: [], result: null });
         return true;
       } catch { return false; }
     }
@@ -305,8 +282,8 @@ globalThis.BJ = globalThis.BJ || {};
     if (top.worth < 50 && rated.length > 1 && rng() < temper.slip) return rated[1].worth > top.worth - 0.8 ? rated[1].cards : top.cards;
     return top.cards;
   }
-  // Welche n Karten gibt er her? Die, ohne die der Rest am besten dasteht.
-  function chooseGift(view, n) {
+  // Welche n Karten legt der Mittelmann ab? Die, ohne die der Rest am besten dasteht.
+  function chooseLay(view, n) {
     const { burden } = judge(view);
     let best = null;
     const go = (from, picked) => {
@@ -326,5 +303,5 @@ globalThis.BJ = globalThis.BJ || {};
   const WORDS = { 7: ['eine Sieben', 'Siebenen'], 8: ['eine Acht', 'Achten'], 9: ['eine Neun', 'Neunen'], 10: ['eine Zehn', 'Zehnen'], B: ['einen Buben', 'Buben'], D: ['eine Dame', 'Damen'], K: ['einen König', 'Könige'], A: ['ein Ass', 'Asse'] };
   const cardWords = (rank, n) => (n === 1 ? WORDS[rank][0] : `${COUNTS[n]} ${WORDS[rank][1]}`);
 
-  Object.assign(BJ, { Arsch, ARSCH_RULES: RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, arschPlays: plays, decideArsch, chooseGift, cardWords });
+  Object.assign(BJ, { Arsch, ARSCH_RULES: RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, arschPlays: plays, decideArsch, chooseLay, cardWords });
 }

@@ -1,7 +1,7 @@
 // Arschloch am Tisch: Ablauf, Bewegung und Bedienung. Gezählt wird, wie viele Runden in Folge du Mittelmann oder besser wirst.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Arsch, ARSCH_RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseGift, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, called, whole } = BJ;
+  const { Arsch, ARSCH_RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseLay, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, called, whole } = BJ;
   const KEY = 'siebzehn-und-vier-arschloch';
   const SHORT = ['K', 'VK', 'M', 'VA', 'A'];
   const NAMES = { 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', B: 'Bube', D: 'Dame', K: 'König', A: 'Ass' };
@@ -101,7 +101,7 @@ globalThis.BJ = globalThis.BJ || {};
     // --- Anzeige ---
     const name = (seat) => (seat ? called(game.style().rivals[seat - 1]) : 'du');
     const giver = (seat) => name(seat).replace(/^der /, 'dem '); // dritter Fall
-    const listText = (list) => { const words = list.map((c) => NAMES[c.rank]); return words[0] === words[1] ? cardWords(list[0].rank, 2) : words.join(' und '); };
+    const listText = (list) => { if (list.length === 1) return cardWords(list[0].rank, 1); const words = list.map((c) => NAMES[c.rank]); return words[0] === words[1] ? cardWords(list[0].rank, 2) : words.join(' und '); };
     const roles = () => (table.phase === 'done' ? table.result : table.places);
     function marks(seat) {
       const at = roles() ? roles().indexOf(seat) : -1;
@@ -115,11 +115,7 @@ globalThis.BJ = globalThis.BJ || {};
     function infoText() {
       const { phase } = table;
       const top = seen.pile.at(-1);
-      if (mine && phase === 'swap') {
-        const { to, n } = table.swap;
-        if (to === null) return table.took ? `Leg ${cardsText(n)} ab` : 'Mittelmann: Die übrigen zwei gehören dir';
-        return `${upper(cardsText(n))} für ${name(to).replace(/^der /, 'den ')} aussuchen`;
-      }
+      if (mine && phase === 'swap') return table.took ? `Leg ${cardsText(table.spare)} ab` : 'Mittelmann: Die übrigen zwei gehören dir';
       if (phase !== 'play') return '';
       if (mine && picked.length && table.fits(picked) && table.ruins(picked)) {
         return table.hands[0].length > picked.length ? 'Vorsicht: Dann bleibt dir nur das Ass!' : 'Vorsicht: Ass als letzte Karte!';
@@ -155,19 +151,19 @@ globalThis.BJ = globalThis.BJ || {};
       showControls();
     }
     // Welche Karten kommen in Frage?
-    const usable = (data) => table.phase === 'swap' ? table.swap.to !== null || table.took : table.options.some((p) => p[0].rank === data.rank);
+    const usable = (data) => table.phase === 'swap' ? table.took : table.options.some((p) => p[0].rank === data.rank);
     function showControls() {
       $('aTurn').hidden = !mine;
       $('aCards').hidden = !mine;
-      const swap = mine && table.swap;
+      const swap = table.phase === 'swap';
       for (const c of cards) if (seen.hands[0].includes(c.data)) Object.assign(c, { dim: mine && !usable(c.data), lift: mine && picked.includes(c.data) ? LIFT : 0 });
       if (!mine) return;
-      const taking = swap && swap.to === null && !table.took;
+      const taking = swap && !table.took;
       $('aTake').hidden = $('aLeave').hidden = !taking;
-      $('aPass').hidden = !!swap || !table.need;
+      $('aPass').hidden = swap || !table.need;
       $('aPlay').hidden = taking;
-      $('aPlay').textContent = !swap ? 'Legen' : swap.to === null ? 'Ablegen' : 'Abgeben';
-      $('aPlay').disabled = swap ? picked.length !== swap.n : !picked.length || !table.fits(picked);
+      $('aPlay').textContent = swap ? 'Ablegen' : 'Legen';
+      $('aPlay').disabled = swap ? picked.length !== table.spare : !picked.length || !table.fits(picked);
       const { hands: [hand] } = table;
       const { u } = scene.L;
       $('aCards').replaceChildren(...hand.map((data, i) => {
@@ -185,9 +181,9 @@ globalThis.BJ = globalThis.BJ || {};
     // Ein Tipp wählt so viele gleiche Karten, wie gebraucht werden. Beim Ausspielen alle, ein weiterer Tipp nimmt eine zurück.
     function pick(data) {
       if (!mine || !usable(data)) return;
-      const { hands: [hand], swap, need } = table;
+      const { hands: [hand], phase, need } = table;
       const keys = document.activeElement && document.activeElement.classList.contains('pick');
-      if (swap) picked = picked.includes(data) ? picked.filter((c) => c !== data) : [...picked, data].slice(-swap.n);
+      if (phase === 'swap') picked = picked.includes(data) ? picked.filter((c) => c !== data) : [...picked, data].slice(-table.spare);
       else if (picked.includes(data)) picked = need ? [] : picked.filter((c) => c !== data);
       else {
         const same = hand.filter((c) => c.rank === data.rank);
@@ -258,14 +254,16 @@ globalThis.BJ = globalThis.BJ || {};
       table.start();
       keepRound();
       seatGuests();
-      // Zuerst liegen die Karten so, wie sie verteilt wurden, dann geben die Unteren ihre besten ab.
+      // Zuerst liegen die Karten so, wie sie verteilt wurden, dann wird getauscht.
       const now = copy();
       seen = copy();
-      table.gave.forEach((list, i) => {
-        const [low, high] = [table.places[LAST - i], table.places[i]];
-        seen.hands[high] = seen.hands[high].filter((c) => !list.includes(c));
-        seen.hands[low].push(...list);
-      });
+      for (const { from, to, cards: list } of table.gave) {
+        seen.hands[to] = seen.hands[to].filter((c) => !list.includes(c));
+        seen.hands[from].push(...list);
+      }
+      const { order, suits } = ARSCH_RULES;
+      const height = (c) => order.indexOf(c.rank) * 4 + suits.indexOf(c.suit);
+      for (const h of seen.hands) h.sort((a, b) => height(a) - height(b));
       lay();
       const jobs = [];
       const map = spots();
@@ -283,18 +281,19 @@ globalThis.BJ = globalThis.BJ || {};
       await turnUp(seen.hands[0].map(spriteOf));
       show();
       if (table.phase === 'swap') {
-        await wait(400);
-        const [king, vice, , low, last] = table.places;
-        notes[last] = 'Gibt zwei';
-        notes[low] = 'Gibt eine';
-        const [two, one] = table.gave;
-        const text = !king ? () => `${upper(name(last))} gibt dir ${listText(two)}.`
-          : !vice ? () => `${upper(name(low))} gibt dir ${cardWords(one[0].rank, 1)}.`
-            : !last ? () => `Als Arschloch gibst du ${giver(king)} ${listText(two)}.`
-              : !low ? () => `Als Vize-Arschloch gibst du ${giver(vice)} ${cardWords(one[0].rank, 1)}.` : null;
-        if (text) say(text);
+        for (const { from, cards: { length } } of table.gave) notes[from] = length === 1 ? 'Gibt eine' : 'Gibt zwei';
+        const off = table.gave.find((x) => x.from === 0);
+        const got = table.gave.find((x) => x.to === 0);
+        if (off) say(() => `Du gibst ${giver(off.to)} ${listText(off.cards)} und bekommst ${listText(got.cards)}.`);
+        show();
+        // Was du abgibst und was du bekommst, ragt kurz heraus.
+        const raise = (x) => { for (const data of x ? x.cards : []) spriteOf(data).lift = LIFT; };
+        raise(off);
+        await wait(off ? 1100 : 500);
         await exchange(now);
-        await wait(500);
+        raise(got);
+        await wait(off ? 900 : 400);
+        show();
       }
       await proceed();
     }
@@ -317,28 +316,24 @@ globalThis.BJ = globalThis.BJ || {};
           picked = [];
           show();
           game.setBusy(false);
-          const { swap } = table;
-          $(swap ? (swap.to === null && !table.took ? 'aTake' : 'aPlay') : table.need ? 'aPass' : 'aPlay').focus({ preventScroll: true });
+          $(table.phase === 'swap' ? (table.took ? 'aPlay' : 'aTake') : table.need ? 'aPass' : 'aPlay').focus({ preventScroll: true });
           return;
         }
-        if (table.phase === 'swap') await rivalSwap(table.turn);
+        if (table.phase === 'swap') await middleSwap(table.turn);
         else await rivalTurn(table.turn);
       }
       await finish();
     }
 
-    async function rivalSwap(seat) {
+    async function middleSwap(seat) {
       show();
       await wait(500);
-      const { to, n } = table.swap;
-      if (to === null) table.take(true);
-      const list = chooseGift(table.view(seat), n);
-      table.give(list);
+      table.take(true);
+      table.lay(chooseLay(table.view(seat), table.spare));
       keepRound();
-      notes[seat] = to === null ? 'Tauscht' : `Gibt ${n === 1 ? 'eine' : 'zwei'}`;
-      if (to === 0) say(() => `${upper(name(seat))} gibt dir ${n === 1 ? cardWords(list[0].rank, 1) : listText(list)} zurück.`);
+      notes[seat] = 'Tauscht';
       await exchange(copy());
-      await wait(to === 0 ? 900 : 250);
+      await wait(250);
     }
 
     async function rivalTurn(seat) {
@@ -371,11 +366,11 @@ globalThis.BJ = globalThis.BJ || {};
 
     async function act(kind) {
       if (!mine || !table) return;
-      const { swap } = table;
-      const taking = swap && swap.to === null && !table.took;
+      const swap = table.phase === 'swap';
+      const taking = swap && !table.took;
       if (kind === 'take' || kind === 'leave') { if (!taking) return; }
       else if (kind === 'pass') { if (swap || !table.need) return; }
-      else if (taking || (swap ? picked.length !== swap.n : !picked.length || !table.fits(picked))) return;
+      else if (taking || (swap ? picked.length !== table.spare : !picked.length || !table.fits(picked))) return;
       const list = picked;
       mine = false;
       picked = [];
@@ -383,7 +378,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('aMessage').hidden = $('aTurn').hidden = $('aCards').hidden = true;
       if (swap) {
         if (taking) table.take(kind === 'take');
-        else table.give(list);
+        else table.lay(list);
         keepRound();
         await exchange(copy());
         home();

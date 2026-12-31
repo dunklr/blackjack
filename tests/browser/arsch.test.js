@@ -33,22 +33,15 @@ async function endsWell(g) {
   assert.equal(await g.shown('sheet'), false);
 }
 
-for (const [role, places, cards, need] of [['König', [0, 1, 2, 3, 4], 8, 2], ['Vizekönig', [1, 0, 2, 3, 4], 7, 1], ['Vize-Arschloch', [1, 2, 3, 0, 4], 6, 0], ['Arschloch', [1, 2, 3, 4, 0], 6, 0]]) {
+for (const [role, places, line] of [['König', [0, 1, 2, 3, 4], /^Du gibst dem Tod .+ und bekommst .+\.$/], ['Vizekönig', [1, 0, 2, 3, 4], /^Du gibst dem Ritter eine/], ['Vize-Arschloch', [1, 2, 3, 0, 4], /^Du gibst Anselm eine?/], ['Arschloch', [1, 2, 3, 4, 0], /^Du gibst dem Wirt /]]) {
   test(`Tausch als ${role}, dann die ganze Runde`, async () => {
     const g = await start({ saves: save(places) });
     await g.press('arsch');
     await ready(g);
     assert.equal(await g.text('aRole'), role);
-    assert.equal(await count(g), cards);
-    if (need) {
-      assert.ok(await g.off('aPlay'));
-      for (let i = 0; i < need; i++) await tap(g, i);
-      await g.press('aPlay');
-      await g.press('aPlay'); // doppelt gedrückt zählt einmal
-      await ready(g);
-      const { round } = await g.saved('arsch');
-      assert.equal(total(round), 32);
-    }
+    const { round } = await g.saved('arsch');
+    assert.deepEqual([round.phase, total(round)], ['play', 32]); // du musst nichts auswählen
+    assert.match(await g.text('aMessage'), line);
     if (places[4] === 0) assert.equal(await g.off('aPass'), true, 'das Arschloch spielt aus');
     await playOut(g);
     await endsWell(g);
@@ -93,7 +86,7 @@ test('Ass als letzte Karte: Warnung, danach automatisch Arschloch', async () => 
   const all = ['7', '8', '9', '10', 'B', 'D', 'K', 'A'].flatMap((r) => ['schellen', 'herz', 'laub', 'eichel'].map((s) => s + r));
   const hands = [['laub9', 'eichelA'], ['herz7', 'herz8'], ['laub7', 'laub8'], ['eichel7', 'eichel8'], ['schellen7', 'schellen8']];
   const rest = ['schellenK', 'herzK'];
-  const round = { phase: 'play', turn: 0, step: 3, took: false, top: -1, passed: [], out: [], aced: [], hands, rest, gone: all.filter((c) => !hands.flat().includes(c) && !rest.includes(c)), pile: [], gave: [['schellenA', 'herzA'], ['laubA']] };
+  const round = { phase: 'play', turn: 0, took: false, top: -1, passed: [], out: [], aced: [], hands, rest, gone: all.filter((c) => !hands.flat().includes(c) && !rest.includes(c)), pile: [] };
   const g = await start({ saves: save([1, 2, 3, 4, 0], { round }) });
   await g.press('arsch');
   await ready(g);
@@ -117,7 +110,7 @@ test('Serie: Mittelmann zählt weiter, Vize-Arschloch beendet sie', async () => 
     [[1, 2, 3], [['eichelK'], [], [], [], ['schellen7', 'schellen8']], 0, 'Vize-Arschloch'],
   ]) {
     const rest = ['schellenD', 'herzD'];
-    const round = { phase: 'play', turn: 0, step: 3, took: false, top: -1, passed: [], out, aced: [], hands, rest, gone: all.filter((c) => !hands.flat().includes(c) && !rest.includes(c)), pile: [], gave: [['schellenA', 'herzA'], ['laubA']] };
+    const round = { phase: 'play', turn: 0, took: false, top: -1, passed: [], out, aced: [], hands, rest, gone: all.filter((c) => !hands.flat().includes(c) && !rest.includes(c)), pile: [] };
     const g = await start({ saves: save([1, 2, 3, 4, 0], { round }) });
     await g.press('arsch');
     await playOut(g);

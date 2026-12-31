@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import '../js/engine.js';
 import '../js/arsch.js';
 
-const { Arsch, ARSCH_RULES, ARSCH_TEMPERS, arschPlays, decideArsch, chooseGift } = globalThis.BJ;
+const { Arsch, ARSCH_RULES, ARSCH_TEMPERS, arschPlays, decideArsch, chooseLay } = globalThis.BJ;
 const seeded = (seed) => { let a = seed; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 2 ** 32; }; };
 const trip = (x) => JSON.parse(JSON.stringify(x));
 const C = (text) => text.split(' ').filter(Boolean).map((t, i) => ({ rank: t, suit: ['eichel', 'laub', 'herz', 'schellen'][i % 4] }));
@@ -19,8 +19,8 @@ const pick = (t, text) => { const hand = [...t.hands[t.turn]]; return text.split
 // Ein Schritt eines Gegners, egal in welcher Lage
 function step(t, move = decideArsch, temper = ARSCH_TEMPERS[1], rng = Math.random) {
   if (t.phase === 'swap') {
-    if (t.swap.to === null && !t.took) t.take(true);
-    else t.give(chooseGift(t.view(t.turn), t.swap.n));
+    if (!t.took) t.take(true);
+    else t.lay(chooseLay(t.view(t.turn), t.spare));
     return;
   }
   const m = move(t.view(t.turn), temper, rng);
@@ -53,32 +53,39 @@ test('Die Karo 7 beginnt die erste Runde, liegt sie weg, dann Herz, Pik, Kreuz. 
   assert.ok(seen.has('herz'));
 });
 
-test('Tausch: Die Unteren geben ihre besten, die Oberen beliebige, der Mittelmann nimmt die übrigen zwei', () => {
+test('Tausch: König und Vizekönig geben ihre schlechtesten, Arschloch und Vize-Arschloch ihre besten', () => {
+  const h = (c) => ARSCH_RULES.order.indexOf(c.rank) * 4 + ARSCH_RULES.suits.indexOf(c.suit);
+  const ids = (cards) => cards.map(h).sort((a, b) => a - b);
+  for (let n = 0; n < 200; n++) {
+    const places = [3, 1, 0, 4, 2];
+    const plain = new Arsch(null, seeded(n)); // gleiche Karten ohne Tausch
+    plain.start();
+    const t = new Arsch(places, seeded(n));
+    t.start();
+    const dealt = plain.hands.map(ids);
+    const [king, vice, middle, low, last] = places;
+    assert.deepEqual(ids(t.hands[king]), [...dealt[king].slice(2), ...dealt[last].slice(-2)].sort((a, b) => a - b));
+    assert.deepEqual(ids(t.hands[last]), [...dealt[last].slice(0, -2), ...dealt[king].slice(0, 2)].sort((a, b) => a - b));
+    assert.deepEqual(ids(t.hands[vice]), [...dealt[vice].slice(1), ...dealt[low].slice(-1)].sort((a, b) => a - b));
+    assert.deepEqual(ids(t.hands[low]), [...dealt[low].slice(0, -1), ...dealt[vice].slice(0, 1)].sort((a, b) => a - b));
+    assert.deepEqual(ids(t.hands[middle]), dealt[middle]);
+    assert.deepEqual([t.phase, t.turn], ['swap', middle]);
+  }
+});
+
+test('Der Mittelmann nimmt die übrigen zwei auf und legt zwei beliebige ab', () => {
   const t = new Arsch([3, 1, 0, 4, 2], seeded(5));
   t.start();
-  assert.equal(t.phase, 'swap');
-  assert.deepEqual(t.hands.map((h) => h.length), [6, 7, 4, 8, 5]);
-  const h = (c) => ARSCH_RULES.order.indexOf(c.rank);
-  assert.ok(t.gave[0].every((c) => t.hands[3].includes(c) && t.hands[2].every((d) => h(d) <= h(c))));
-  assert.ok(t.gave[1].every((c) => t.hands[1].includes(c) && t.hands[4].every((d) => h(d) <= h(c))));
-  assert.equal(t.turn, 3);
-  assert.throws(() => t.give(t.hands[3].slice(0, 1)));
-  assert.throws(() => t.take(true));
-  const low = t.hands[3].slice(0, 2);
-  t.give(low);
-  assert.ok(low.every((c) => t.hands[2].includes(c)));
-  assert.equal(t.turn, 1);
-  t.give(t.hands[1].slice(3, 4));
-  assert.equal(t.turn, 0);
-  assert.throws(() => t.give(t.hands[0].slice(0, 2)), 'erst aufnehmen');
+  assert.throws(() => t.lay(t.hands[0].slice(0, 2)), 'erst aufnehmen');
   const { rest } = t;
   t.take(true);
   assert.equal(t.hands[0].length, 8);
-  assert.throws(() => t.give(t.hands[0].slice(0, 1)), 'er muss zwei ablegen');
-  t.give([rest[0], t.hands[0].find((c) => !rest.includes(c))]);
+  assert.throws(() => t.take(true));
+  assert.throws(() => t.lay(t.hands[0].slice(0, 1)), 'er muss zwei ablegen');
+  t.lay([rest[0], t.hands[0].find((c) => !rest.includes(c))]);
   assert.deepEqual(t.hands.map((x) => x.length), Array(5).fill(6));
   assert.equal(t.rest.length, 2);
-  assert.equal(t.phase, 'play');
+  assert.deepEqual([t.phase, t.turn], ['play', 2]);
 });
 
 test('Der Mittelmann darf die zwei Karten auch liegen lassen', () => {
@@ -213,8 +220,7 @@ test('Kaputte Runden werden verworfen', () => {
   assert.equal(bad((s) => { s.hands[0].pop(); }), false);
   assert.equal(bad((s) => { s.hands[0][0] = s.hands[1][0]; }), false);
   assert.equal(bad((s) => { s.turn = 1; }), false);
-  assert.equal(bad((s) => { s.phase = 'play'; }), false);
-  assert.equal(bad((s) => { s.step = 9; }), false);
+  assert.equal(bad((s) => { s.took = true; }), false);
   assert.equal(new Arsch().revive(null), false);
 });
 
@@ -251,4 +257,13 @@ test('Gegner spielen besser als blindes Ablegen', () => {
     console.log(`# Gegner ${i + 1}: Platz im Schnitt ${(sum / 500 + 1).toFixed(2)}, am Ass hängen geblieben ${aced}`);
     assert.ok(sum / 500 < 1.9, `Gegner ${i + 1} landet im Schnitt auf ${sum / 500 + 1}`);
   }
+});
+
+test('Runden aus der ersten Fassung (mit step und gave) gehen weiter', () => {
+  const t = new Arsch([0, 1, 2, 3, 4], seeded(3));
+  t.start();
+  step(t);
+  step(t);
+  const old = { ...trip(t.pack()), step: 3, gave: [['herzA', 'laubA'], ['herzK']] };
+  assert.equal(new Arsch([0, 1, 2, 3, 4]).revive(old), true);
 });

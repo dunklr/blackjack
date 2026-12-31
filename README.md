@@ -68,7 +68,7 @@ Das Kartenspiel mit 32 Karten gegen alle vier Gegner, nach Hausregeln. Jeder bek
 
 - **Plätze:** König, Vizekönig, Mittelmann, Vize-Arschloch, Arschloch.
 - **Beginn:** in der ersten Runde die Karo 7 (liegt sie bei den übrigen Karten, dann Herz, Pik, Kreuz), danach das Arschloch.
-- **Tausch:** Das Arschloch gibt dem König seine zwei besten Karten, das Vize-Arschloch dem Vizekönig seine beste. König und Vizekönig suchen aus, was sie zurückgeben. Der Mittelmann darf die zwei übrigen Karten aufnehmen und legt zwei beliebige ab.
+- **Tausch:** Das Arschloch gibt dem König seine zwei besten Karten, das Vize-Arschloch dem Vizekönig seine beste. Der König gibt dafür seine zwei schlechtesten zurück, der Vizekönig seine schlechteste. Der Mittelmann darf die zwei übrigen Karten aufnehmen und legt zwei beliebige ab.
 - **Ass:** Wer als letzte Karte ein Ass legt oder behält, ist automatisch Arschloch. Trifft es zwei, ist der Erste das Arschloch, der andere Vize-Arschloch.
 
 Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner bekommen auch hier nur `view()`, ein Test prüft das.
