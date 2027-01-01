@@ -525,7 +525,7 @@ test('Stil wechseln nach einem gemeinsamen Spiel: kein Fehler, alles wechselt mi
   await until(all, async () => !(await h.off('rNext')));
   await to('jack');
   await to('roulette');
-  for (const g of all) await g.press('nextStyle');
+  for (const g of all) await g.nextStyle();
   assert.deepEqual([h.errors, a.errors], [[], []], 'Roulette');
   await to('jack');
   await until(all, async () => {
@@ -543,7 +543,7 @@ test('Stil wechseln nach einem gemeinsamen Spiel: kein Fehler, alles wechselt mi
   await until(all, async () => await view(h) === 'title' && await view(a) === 'title');
   for (const g of all) {
     const before = await g.page.evaluate(() => document.body.dataset.style);
-    await g.press('nextStyle');
+    await g.nextStyle();
     assert.notEqual(await g.page.evaluate(() => document.body.dataset.style), before);
   }
   await clean(all);
