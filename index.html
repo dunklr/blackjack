@@ -253,6 +253,31 @@
       </footer>
     </section>
 
+    <section id="knackPage" data-page="knack" aria-label="Knack">
+      <header>
+        <div class="fighter"><b>Du <span id="kMarks"></span></b><span id="kLives"></span></div>
+        <div class="fighter right"><span id="kStreak"></span><span id="kBest"></span></div>
+      </header>
+      <div id="kSeats"></div>
+      <output id="kSum" class="total" aria-label="Wert deiner Karten" hidden></output>
+      <p id="kInfo" role="status" hidden></p>
+      <div id="kCards" role="group" aria-label="Karten zum Tauschen" hidden></div>
+      <footer>
+        <p id="kMessage" class="message" role="status" hidden></p>
+        <div id="kTurn" class="row" hidden>
+          <button id="kKeep" class="btn gold">Behalten</button>
+          <button id="kOther" class="btn">Anderen nehmen</button>
+          <button id="kSwap" class="btn gold">Tauschen</button>
+          <button id="kAll" class="btn">Alle drei</button>
+          <button id="kPush" class="btn">Schieben</button>
+          <button id="kClose" class="btn">Zumachen</button>
+        </div>
+        <div id="kAfter" class="row" hidden>
+          <button id="kNext" class="btn gold">Nächste Runde</button>
+        </div>
+      </footer>
+    </section>
+
     <p id="speech" hidden></p>
     <p id="link" role="status" hidden></p>
     <nav>
@@ -390,6 +415,22 @@
       <li>Die Gegner kennen nur ihre eigenen Karten, die Ansagen und das, was aufgedeckt wurde.</li>
     </ul>
     </div>
+    <div data-for="knack">
+    <h3>Knack</h3>
+    <ul>
+      <li>Auch bekannt als Schwimmen oder 31. Gespielt wird mit 32 Karten, 7 bis Ass. Jeder hat drei Karten, drei liegen offen in der Mitte. Du sammelst möglichst viele Punkte in einer Farbe.</li>
+      <li><b>Punkte:</b> Das Ass zählt 11, Bube, Dame, König und 10 zählen 10, der Rest nach Zahl. Es zählt nur deine beste Farbe. Drei Gleiche, etwa drei Achten, sind 30,5.</li>
+      <li><b>Geber (G):</b> Er wechselt reihum und bekommt zwei Stapel. Einen schaut er an und behält ihn, oder er nimmt den anderen, ohne ihn vorher zu sehen. Der übrige kommt offen in die Mitte. Der Nächste nach dem Geber fängt an.</li>
+      <li><b>Tauschen:</b> Tippe eine eigene Karte und eine aus der Mitte an, dann „Tauschen“. „Alle drei“ tauscht deine ganze Hand. Zwei Karten gehen nicht.</li>
+      <li><b>Schieben:</b> Du tauschst nicht. Haben alle nacheinander geschoben, kommen drei neue Karten in die Mitte.</li>
+      <li><b>Zumachen:</b> Statt zu tauschen. Alle anderen sind noch genau einmal dran, dann wird aufgedeckt. Der Schlechteste verliert ein Leben. Haben mehrere gleich wenig, verliert jeder von ihnen eins.</li>
+      <li><b>Knack (31):</b> wird sofort aufgedeckt, der Schlechteste verliert ein Leben.</li>
+      <li><b>Feuer (drei Asse):</b> wird auch sofort aufgedeckt, und alle anderen verlieren ein Leben.</li>
+      <li><b>Leben:</b> Jeder hat drei. Sind sie weg, schwimmst du noch. Verlierst du dann wieder, bist du raus, und die Partie ist für dich vorbei. Wer übrig bleibt, gewinnt. Wären auf einmal alle raus, zählt die Runde nicht.</li>
+      <li><b>Serie:</b> Gezählt wird, wie viele Runden hintereinander du kein Leben verlierst, auch über mehrere Partien. Die längste ist dein Rekord. Mit „Neu“ endet die Serie.</li>
+      <li>Die Gegner kennen nur ihre eigenen Karten und das, was offen lag.</li>
+    </ul>
+    </div>
     <div data-for="jack">
     <h3>Mit Freunden</h3>
     <ul>
@@ -400,6 +441,7 @@
       <li><b>Roulette:</b> Jeder setzt für sich aus eigener Kasse, der Spielleiter dreht für alle. Drehen kann er erst, wenn jeder „Fertig“ oder „Passen“ getippt hat. Wer weg ist, setzt aus. Wer pleite ist, fängt mit 100 neu an.</li>
       <li><b>Poker:</b> Wer pleite ist, schaut zu, bis einem alles gehört. Danach beginnt eine neue Partie mit 100 für jeden.</li>
       <li><b>Schock:</b> Jede Partie wird ganz ausgespielt, auch das Finale ohne dich.</li>
+      <li><b>Knack:</b> Wer raus ist, schaut zu, bis einer übrig bleibt oder nur noch der Computer spielt. Danach beginnt eine neue Partie.</li>
       <li>Serien, Rekorde und deine Spielstände von allein bleiben unberührt.</li>
     </ul>
     </div>
@@ -492,6 +534,7 @@
   <script src="js/arsch.js"></script>
   <script src="js/maumau.js"></script>
   <script src="js/luegen.js"></script>
+  <script src="js/knack.js"></script>
   <script src="js/net.js"></script>
   <script src="js/shapes.js"></script>
   <script src="js/hands.js"></script>
@@ -517,6 +560,7 @@
   <script src="js/arschtable.js"></script>
   <script src="js/maumautable.js"></script>
   <script src="js/luegentable.js"></script>
+  <script src="js/knacktable.js"></script>
   <script src="js/jacktable.js"></script>
   <script src="js/together.js"></script>
   <script src="js/main.js"></script>

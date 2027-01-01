@@ -105,6 +105,16 @@ Das klassische Bluffspiel mit allen 52 Karten gegen alle vier Gegner. Wer eröff
 - **Gegner** bekommen nur `view()`: eigene Karten, Ansagen und Aufgedecktes. Sie rechnen aus, wie wahrscheinlich eine Ansage stimmt. Wie gern sie zweifeln und lügen, steht in `LUEGEN_TEMPERS` in `js/luegen.js`.
 - **Mit Freunden** bekommen Gäste von verdeckten Karten nur die Anzahl geschickt, auch das prüft ein Test.
 
+### Knack
+
+Auch Schwimmen oder 31, mit 32 Karten gegen alle vier Gegner. Jeder hat drei Karten, drei liegen offen in der Mitte. Gezählt wird die beste Farbe (Ass 11, Bilder 10), drei Gleiche zählen 30,5. Gezählt wird die Serie von Runden ohne verlorenes Leben, die längste ist der Rekord.
+
+- **Geber:** wechselt reihum, bekommt zwei Stapel, schaut einen an und behält ihn oder nimmt den anderen. Der übrige kommt in die Mitte.
+- **Am Zug:** eine Karte oder alle drei tauschen, schieben oder zumachen. Schieben alle nacheinander, kommen drei neue Karten. Nach dem Zumachen ist jeder andere noch einmal dran.
+- **Leben:** drei, danach schwimmt man einmal. Der Schlechteste verliert eins, bei Gleichstand jeder der Schlechtesten. Knack (31) deckt sofort auf, Feuer (drei Asse) auch, und dort verlieren alle anderen.
+
+Die Regeln stehen gesammelt in `KNACK_RULES` in `js/knack.js`. Die Gegner bekommen nur `view()`: eigene Karten, die Mitte und was andere offen genommen haben. Wann sie zumachen, schätzen sie mit Stichproben aus den unbekannten Karten.
+
 ### Mit Freunden
 
 Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter **Mit Freunden** einen Tisch, die anderen treten mit dem fünfstelligen Code oder über den Einladungslink bei, auch mitten in der Runde. Wer den Tisch geöffnet hat, startet jede Runde und kann unter **Tisch** ein anderes Spiel auswählen und starten, ohne dass jemand neu beitreten muss. Das gewählte Spiel beginnt dann für alle von vorn. Jeder Gast spielt mit der Hand der Figur, als die ihn die anderen sehen. Freie Plätze spielt der Computer, ebenso für alle, die länger als 15 Sekunden weg sind (beim Roulette spielt er nicht mit). Blackjack läuft gemeinsam nicht als Duell, sondern alle gegen die Bank, nach Kasinoregeln. Wer dabei pleite geht, entscheidet vor der nächsten Runde, ob er mit 100 wieder mitspielt oder zuschaut, bis ein anderes Spiel drankommt. Serien, Rekorde und die Spielstände von allein bleiben unberührt.
@@ -143,6 +153,8 @@ Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim
 | `js/maumautable.js` | Mau Mau: Ablauf, Bedienung, Serie und Rekord |
 | `js/luegen.js` | Lügen: Regeln und Gegner, ohne Grafik |
 | `js/luegentable.js` | Lügen: Ablauf, Bedienung, Serie und Rekord |
+| `js/knack.js` | Knack: Regeln, Leben und Gegner, ohne Grafik |
+| `js/knacktable.js` | Knack: Ablauf, Bedienung, Serie und Rekord |
 | `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
 | `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner und deine Kartenreihe |
 | `js/schock.js` | Schock: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
@@ -177,7 +189,7 @@ Zum Spielen brauchst du davon nichts. Für die Tests muss Node 22 oder neuer ins
 npm test
 ```
 
-prüft die Regeln und Spielstände aller sechs Spiele, ohne weitere Installation. Die Fälle aus dem Prüfbericht stehen in `tests/pruefbericht.test.js`.
+prüft die Regeln und Spielstände aller Spiele, ohne weitere Installation. Die Fälle aus dem Prüfbericht stehen in `tests/pruefbericht.test.js`.
 
 ```
 npm install --no-save playwright

@@ -25,7 +25,7 @@
 
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-  // --- Speichern, für alle sechs Spiele ---
+  // --- Speichern, für alle Spiele ---
   // Klappt das nicht, läuft das Spiel im Arbeitsspeicher weiter, und ein Hinweis erscheint einmal.
   const unread = new Set(); // Was sich nicht lesen ließ, wird auch nicht überschrieben.
   let warned = false;
@@ -720,6 +720,7 @@
     mau.refresh();
     jack.refresh();
     luegen.refresh();
+    knack.refresh();
   }
   function applyLanguage(id) {
     save.lang = setLanguage(id);
@@ -737,6 +738,7 @@
     { id: 'arsch', label: 'Arschloch', best: () => arsch.best, running: () => arsch.running, start: () => startArsch(), reset: () => arsch.reset() },
     { id: 'mau', label: 'Mau Mau', best: () => mau.best, running: () => mau.running, start: () => startMau(), reset: () => mau.reset() },
     { id: 'luegen', label: 'Lügen', best: () => luegen.best, running: () => luegen.running, start: () => startLuegen(), reset: () => luegen.reset() },
+    { id: 'knack', label: 'Knack', best: () => knack.best, running: () => knack.running, start: () => startKnack(), reset: () => knack.reset() },
   ];
   const menus = []; // alle Untermenüs, damit sie nach dem Drehen wieder am Knopf sitzen
   const picked = () => MODES.find((m) => m.id === save.pick) || MODES[0];
@@ -773,6 +775,7 @@
   const mau = BJ.mauTable(kit);
   const jack = BJ.jackTable(kit); // Blackjack mit Freunden, allein spielst du das Duell
   const luegen = BJ.luegenTable(kit);
+  const knack = BJ.knackTable(kit);
   // Gemeinsamer Tisch per Raumcode. games: was dort gespielt werden kann.
   const together = BJ.together({
     load, keep, signal: life.signal, choice,
@@ -784,8 +787,9 @@
       arsch: { label: 'Arschloch', open: (link) => startArsch(link) },
       mau: { label: 'Mau Mau', open: (link) => startMau(link) },
       luegen: { label: 'Lügen', open: (link) => startLuegen(link) },
+      knack: { label: 'Knack', open: (link) => startKnack(link) },
     },
-    changed: () => { for (const t of [arsch, mau, schock, poker, jack, roulette, luegen]) t.refresh(); wake(); },
+    changed: () => { for (const t of [arsch, mau, schock, poker, jack, roulette, luegen, knack]) t.refresh(); wake(); },
     // Der Spielleiter wechselt das Spiel: erst zurück ins Menü, von dort gleich weiter.
     swap(open) {
       $('sheet').hidden = true;
@@ -860,6 +864,13 @@
     mau.open(link);
   }
 
+  function startKnack(link = null) {
+    clearTable('knack');
+    scene.shape = 'rows';
+    resize();
+    knack.open(link);
+  }
+
   function startLuegen(link = null) {
     clearTable('luegen');
     scene.shape = 'rows';
@@ -883,7 +894,7 @@
     busy = false;
     document.body.dataset.view = 'title';
     scene.setFigure(-1);
-    if (poker.close() || schock.close() || arsch.close() || mau.close() || jack.close() || luegen.close()) { scene.shape = ''; resize(); }
+    if (poker.close() || schock.close() || arsch.close() || mau.close() || jack.close() || luegen.close() || knack.close()) { scene.shape = ''; resize(); }
     scene.showRival = false;
     scene.deckCount = 0; // der Stapel läge unter den Knöpfen
     scene.setRival(0);
@@ -1040,7 +1051,7 @@
     const { L } = scene;
     sprites.player.forEach((list, h) => list.forEach((c, i) => Object.assign(c, spot('player', i, list.length, h))));
     sprites.dealer.forEach((c, i) => Object.assign(c, spot('dealer', i, sprites.dealer.length)));
-    if (!busy && !roulette.active && !poker.active && !schock.active && !arsch.active && !mau.active && !jack.active && !luegen.active) Object.assign(scene.hand, rest());
+    if (!busy && !roulette.active && !poker.active && !schock.active && !arsch.active && !mau.active && !jack.active && !luegen.active && !knack.active) Object.assign(scene.hand, rest());
     scene.coins.forEach((c, i) => Object.assign(c, coinSpot(L, i)));
     if (duel) { showTotals(); drawGold(); } // nur zeigen: Nach dem Ende steht im Spielstand schon das neue Spiel
     roulette.refresh(true);
@@ -1050,6 +1061,7 @@
     mau.refresh(true);
     jack.refresh(true);
     luegen.refresh(true);
+    knack.refresh(true);
   }
   // Nach dem Drehen lässt das iPhone die Seite manchmal um die Statusleiste verschoben stehen. Man sieht es nicht,
   // aber Tipps treffen dann den Knopf daneben. Deshalb zurück an den Anfang.

@@ -14,7 +14,7 @@ const covered = (g, island) => g.page.evaluate((isle) => {
   for (const b of buttons) {
     const r = box(b);
     if (r.left < innerWidth / 2 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) found.push(`${b.id} steht falsch`);
-    for (const e of all('.pick, .die, .note, .total, .message, .seat, #aInfo, #lInfo, #sPile, #pPot, nav .small')) if (hit(r, box(e))) found.push(`${b.id || b.textContent} auf ${e.id || e.className}`);
+    for (const e of all('.pick, .die, .note, .total, .message, .seat, #aInfo, #lInfo, #kInfo, #sPile, #pPot, nav .small')) if (hit(r, box(e))) found.push(`${b.id || b.textContent} auf ${e.id || e.className}`);
     for (const o of buttons) if (o !== b && hit(r, box(o))) found.push(`${b.id} auf ${o.id}`);
   }
   // Die Kamerainsel am iPhone, mit laufender Musik verlängert, aus einem Bild von Max' Gerät gemessen. Sie kann links oder rechts sitzen.
@@ -31,7 +31,7 @@ const sizes = { iPhone: { size: { width: 874, height: 402 }, touch: true, insets
 
 for (const [format, { insets, ...options }] of Object.entries(sizes)) {
   test(`Knöpfe verdecken nichts (${format})`, async () => {
-    const g = await start({ ...options, saves: { arsch: { places: [1, 2, 0, 3, 4], rounds: 2, streak: 1, best: 3 }, mau: mauRound } });
+    const g = await start({ ...options, saves: { arsch: { places: [1, 2, 0, 3, 4], rounds: 2, streak: 1, best: 3 }, knack: { lives: [2, 0, 3, -1, 1], dealer: 4, streak: 1, best: 3, round: null }, mau: mauRound } });
     if (insets) await (await g.page.context().newCDPSession(g.page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
     const styles = await g.page.evaluate(() => document.getElementById('styles').children.length);
     const any = (...ids) => g.until(async () => { for (const id of ids) if (await g.shown(id)) return true; return false; });
@@ -86,6 +86,14 @@ for (const [format, { insets, ...options }] of Object.entries(sizes)) {
     await g.press('lPlay');
     await any('lTurn', 'lAfter');
     await check('Lügen, Zweifeln');
+    await g.press('menu');
+    await g.open('knack');
+    await any('kTurn');
+    await check('Knack, zwei Stapel');
+    await g.until(async () => { for (const id of ['kKeep', 'kNext']) if (await g.shown(id)) await g.press(id); return g.shown('kSwap'); }); // Ein Knack beim Verteilen beendet die Runde sofort.
+    await check('Knack, am Zug');
+    await g.until(async () => { if (await g.shown('kSwap')) await g.press((await g.shown('kClose')) ? 'kClose' : 'kPush'); return g.shown('kAfter'); });
+    await check('Knack, Ende');
     await g.press('menu');
     await g.until(() => g.shown('title'));
     await g.open('mau');

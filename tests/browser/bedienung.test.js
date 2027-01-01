@@ -402,7 +402,7 @@ test('Jeder Stil bringt alles mit, was die Spiele brauchen, und nur gültige Far
     // Aufbau eines Stils als Liste von Pfaden. Listen zählen nur als gefüllt oder leer.
     const paths = (o, at = '') => (Array.isArray(o) ? [`${at}[${o.length ? 'voll' : 'leer'}]`] : o && typeof o === 'object' ? Object.keys(o).flatMap((k) => paths(o[k], `${at}.${k}`)) : [at]);
     return {
-      shapes: BJ.STYLES.map((s) => ({ id: s.id, music: typeof BJ.studio()[s.id], paths: ['text', 'arsch', 'mau', 'luegen', 'schock', 'roulette'].flatMap((k) => paths(s[k], k)).concat(s.rivals.flatMap((r, i) => paths(r.lines, i))) })),
+      shapes: BJ.STYLES.map((s) => ({ id: s.id, music: typeof BJ.studio()[s.id], paths: ['text', 'arsch', 'mau', 'luegen', 'knack', 'schock', 'roulette'].flatMap((k) => paths(s[k], k)).concat(s.rivals.flatMap((r, i) => paths(r.lines, i))) })),
       known: BJ.RAMPS,
       tones: Object.entries(BJ.RAMPS).filter(([, r]) => r.length !== 6 || r.some((c) => !/^#[0-9a-f]{6}$/.test(c))).map(([k]) => k),
     };
@@ -433,6 +433,7 @@ for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (co
       schock: ['sRoll', 'sStay', 'sSix', 'sDark', 'sNext', 'sheetPrimary'],
       arsch: ['aPlay', 'aPass', 'aTake', 'aNext', 'sheetPrimary'],
       mau: ['mMau', 'mDraw', 'mPlay', 'mTurnRound', 'mNext', 'sheetPrimary'],
+      knack: ['kSwap', 'kPush', 'kKeep', 'kNext', 'kAll', 'kOther', 'kClose', 'sheetPrimary'],
       luegen: ['lPlay', 'lDoubt', 'lAccept', 'lShed', 'lNext', 'sheetPrimary'],
     };
     for (const [game, ids] of Object.entries(buttons)) {
@@ -460,6 +461,8 @@ for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (co
         if (m && m.round) assert.equal(new Set([...m.round.hands.flat(), ...m.round.stock, ...m.round.pile]).size, 52);
         const l = await g.saved('luegen');
         if (l && l.round) assert.equal(new Set([...l.round.hands.flat(), ...l.round.pile.flatMap((x) => x.cards)]).size, 52 - 4 * l.round.gone.length);
+        const k = await g.saved('knack');
+        if (k && k.round) assert.equal(new Set([...k.round.hands.flat(), ...k.round.middle, ...k.round.other, ...k.round.deck, ...k.round.gone]).size, 32);
         const p = await g.saved('poker');
         if (p && p.round) assert.equal(p.round.players.reduce((a, x) => a + x.stack + x.total, 0), p.stacks.reduce((a, b) => a + b, 0));
       }
@@ -503,7 +506,7 @@ test('Schocken: Die Anzeige bleibt beim Werfer, bis sein letzter Wurf steht', as
   await g.done();
 });
 
-for (const [id, own, move] of [['schock', 'sTurn', 'sRoll'], ['poker', 'pTurn', 'pCall'], ['arsch', 'aTurn']]) {
+for (const [id, own, move] of [['schock', 'sTurn', 'sRoll'], ['poker', 'pTurn', 'pCall'], ['arsch', 'aTurn'], ['knack', 'kTurn', 'kPush']]) {
   test(`Menü und zurück, auch mit gemeinsamem Tisch dazwischen: Der eigene Zug geht weiter (${id})`, async () => {
     const wires = new Broker();
     const g = await start({ size: { width: 402, height: 812 }, wires });
@@ -537,7 +540,7 @@ for (const [id, own, move] of [['schock', 'sTurn', 'sRoll'], ['poker', 'pTurn', 
       await g.page.evaluate(() => { [...document.querySelectorAll('.pick')].find((b) => !b.disabled)?.click(); });
       await g.press(await g.off('aPlay') ? 'aPass' : 'aPlay');
     } else await g.press(move);
-    await g.until(async () => await mine() || await g.shown({ schock: 'sAfter', poker: 'pAfter', arsch: 'aAfter' }[id]));
+    await g.until(async () => await mine() || await g.shown({ schock: 'sAfter', poker: 'pAfter', arsch: 'aAfter', knack: 'kAfter' }[id]));
     assert.deepEqual(g.errors, []);
     await g.done();
   });

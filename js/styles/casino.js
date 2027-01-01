@@ -416,6 +416,10 @@ globalThis.BJ = globalThis.BJ || {};
       cup: { body: 'black', rim: 'brass' },
       lid: { face: '#f4f2ec', ring: '#c9a24a', line: '#11141f', side: '#8a8d98' },
     },
+    knack: {
+      win: ['Ein Leben weniger. Nur eines?', 'Nehmen Sie schon mal die Schwimmweste.', 'Sie hätten schieben sollen.'],
+      lose: ['Ein Kratzer, mehr nicht.', 'Sie hatten ein gutes Blatt. Einmal.', 'Ich lebe noch.'],
+    },
     arsch: {
       suits: { schellen: 'Karo', herz: 'Herz', laub: 'Pik', eichel: 'Kreuz' },
       win: ['Ihre besten Karten, bitte.', 'Unten ist es kühl, nicht wahr?', 'Holen Sie mir einen Drink, Arschloch.'],

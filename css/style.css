@@ -41,7 +41,7 @@ body {
 canvas { position: fixed; inset: 0 auto auto 0; image-rendering: pixelated; }
 #clearTop { position: fixed; top: 0; width: 1px; height: var(--clear-top); visibility: hidden; }
 main > section { position: fixed; inset: 0; }
-[data-view='title'] nav, body:not([data-view='title']) #title, [data-view='title'] [data-page], [data-view='game'] [data-page]:not([data-page='game']), [data-view='roulette'] [data-page]:not([data-page='roulette']), [data-view='poker'] [data-page]:not([data-page='poker']), [data-view='schock'] [data-page]:not([data-page='schock']), [data-view='arsch'] [data-page]:not([data-page='arsch']), [data-view='mau'] [data-page]:not([data-page='mau']), [data-view='jack'] [data-page]:not([data-page='jack']), [data-view='luegen'] [data-page]:not([data-page='luegen']) { display: none !important; }
+[data-view='title'] nav, body:not([data-view='title']) #title, [data-view='title'] [data-page], [data-view='knack'] [data-page]:not([data-page='knack']), [data-view='game'] [data-page]:not([data-page='game']), [data-view='roulette'] [data-page]:not([data-page='roulette']), [data-view='poker'] [data-page]:not([data-page='poker']), [data-view='schock'] [data-page]:not([data-page='schock']), [data-view='arsch'] [data-page]:not([data-page='arsch']), [data-view='mau'] [data-page]:not([data-page='mau']), [data-view='jack'] [data-page]:not([data-page='jack']), [data-view='luegen'] [data-page]:not([data-page='luegen']) { display: none !important; }
 
 /* Knöpfe: Holz mit Metallkante, beim Drücken sinken sie ein. */
 .btn, .small { font: inherit; color: inherit; border: 0; cursor: pointer; }
@@ -170,13 +170,13 @@ footer > * { pointer-events: auto; }
 body:not(.narrow) .message { position: fixed; left: 50%; bottom: calc(100% - var(--horizon) * var(--u)); transform: translateX(-50%); width: max-content; max-width: min(92vw, calc(100vw - 2 * max(var(--clear-left), var(--clear-right)))); }
 .narrow #bets .btn { padding-inline: calc(4 * var(--u)); }
 /* Im Querformat stehen die Knöpfe unten rechts übereinander, damit sie die Karten in der Mitte nicht verdecken. */
-body:not(.narrow) :is(#moves, #bets, #pTurn, #pAfter, #sTurn, #sAfter, #aTurn, #aAfter, #mTurn, #mAfter, #lTurn, #lAfter) {
+body:not(.narrow) :is(#moves, #bets, #pTurn, #pAfter, #sTurn, #sAfter, #aTurn, #aAfter, #mTurn, #mAfter, #lTurn, #lAfter, #kTurn, #kAfter) {
   position: fixed; right: var(--clear-right); bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom, 0px));
   display: flex; flex-flow: column; align-items: stretch; justify-content: flex-end; gap: calc(4 * var(--u));
 }
-body:not(.narrow) :is(#moves, #bets, #sTurn, #sAfter, #aTurn, #aAfter, #mTurn, #mAfter, #lTurn, #lAfter, #pAfter) .btn { padding-inline: calc(5 * var(--u)); }
+body:not(.narrow) :is(#moves, #bets, #sTurn, #sAfter, #aTurn, #aAfter, #mTurn, #mAfter, #lTurn, #lAfter, #kTurn, #kAfter, #pAfter) .btn { padding-inline: calc(5 * var(--u)); }
 /* Die Meldung unten in der Mitte lässt auf beiden Seiten so viel Platz, wie „Nächste Runde“ braucht. */
-body:not(.narrow) :is(#sMessage, #aMessage, #mMessage, #lMessage) { max-width: calc(100vw - 2 * (max(66 * var(--u), 112px) + 6 * var(--u) + var(--clear-right))); }
+body:not(.narrow) :is(#sMessage, #aMessage, #mMessage, #lMessage, #kMessage) { max-width: calc(100vw - 2 * (max(66 * var(--u), 112px) + 6 * var(--u) + var(--clear-right))); }
 /* Drei übereinander reichen am PC bis an die Schrift unter den Deckeln, darum steht „6 zur 1“ links daneben. */
 body:not(.narrow) #sTurn:has(#sSix:not([hidden])) { display: grid; }
 body:not(.narrow) #sSix { grid-area: 2 / 1; }
@@ -238,9 +238,9 @@ body:not(.narrow) #rAfter .btn { padding-inline: calc(5 * var(--u)); }
 #oops p { max-width: 36em; line-height: 1.3; overflow-wrap: anywhere; }
 
 /* Poker */
-body:is([data-view='poker'], [data-view='schock'], [data-view='arsch'], [data-view='mau'], [data-view='jack'], [data-view='luegen']) #speech { left: calc(var(--at, 100) * var(--u)); right: auto; bottom: auto; top: max(calc(5 * var(--u)), var(--clear-top)); transform: translateX(-50%); width: max-content; max-width: calc(120 * var(--u)); text-align: center; }
-:is([data-view='poker'], [data-view='schock'], [data-view='arsch'], [data-view='mau'], [data-view='jack'], [data-view='luegen']) #speech::after { display: none; }
-:is([data-view='poker'], [data-view='schock'], [data-view='arsch'], [data-view='mau'], [data-view='jack'], [data-view='luegen']):not(.narrow) .message { position: static; transform: none; width: auto; max-width: calc(255 * var(--u)); }
+body:is([data-view='poker'], [data-view='schock'], [data-view='arsch'], [data-view='mau'], [data-view='jack'], [data-view='luegen'], [data-view='knack']) #speech { left: calc(var(--at, 100) * var(--u)); right: auto; bottom: auto; top: max(calc(5 * var(--u)), var(--clear-top)); transform: translateX(-50%); width: max-content; max-width: calc(120 * var(--u)); text-align: center; }
+:is([data-view='poker'], [data-view='schock'], [data-view='arsch'], [data-view='mau'], [data-view='jack'], [data-view='luegen'], [data-view='knack']) #speech::after { display: none; }
+:is([data-view='poker'], [data-view='schock'], [data-view='arsch'], [data-view='mau'], [data-view='jack'], [data-view='luegen'], [data-view='knack']):not(.narrow) .message { position: static; transform: none; width: auto; max-width: calc(255 * var(--u)); }
 .seat, .note, #pPot { position: absolute; transform: translateX(-50%); white-space: nowrap; line-height: 1; text-align: center; }
 .seat { transform: translate(-50%, -100%); min-width: calc(38 * var(--u)); padding: 2px 4px 3px; background: var(--ink); box-shadow: inset 0 0 0 1px #6b3a1c; font-size: max(16px, calc(8 * var(--u))); line-height: 0.95; }
 .seat b { display: block; font-weight: 400; }
@@ -346,6 +346,20 @@ body:not(.narrow) #lInfo { max-width: calc(80 * var(--u)); }
 #lRanks[open] { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(4 * var(--u)); }
 #lRanks .btn { padding-inline: calc(4 * var(--u)); }
 body:not(.narrow) #lRanks[open] { grid-template-columns: repeat(5, 1fr); }
+
+/* Knack */
+#kInfo { position: absolute; transform: translateX(-50%); width: max-content; max-width: calc(180 * var(--u)); line-height: 1; text-align: center; color: #f7d777; pointer-events: none; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
+body:not(.narrow) #kInfo { max-width: calc(60 * var(--u)); }
+#kLives, #kStreak, #kBest { line-height: 1; }
+.lives { display: inline-flex; }
+.seat .lives { vertical-align: -1px; }
+.seat .heart { width: 15px; height: 13px; }
+.seat .heart + .heart { margin-left: -1px; }
+/* Vier Knöpfe übereinander: etwas flacher, sonst reichen sie bis an die Ansage neben der Mitte. */
+body:not(.narrow) #kTurn { gap: calc(3 * var(--u)); }
+body:not(.narrow) #kTurn .btn { padding-block: calc(2 * var(--u)) calc(3 * var(--u)); }
+.narrow #kTurn { display: grid; grid-template-columns: 1fr 1fr; }
+.narrow #kTurn .btn { min-height: 40px; padding-block: calc(2 * var(--u)) calc(3 * var(--u)); }
 
 /* Mit Freunden */
 #link { position: fixed; z-index: 1; left: 50%; top: max(calc(24 * var(--u)), calc(var(--clear-top) + 24 * var(--u))); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding: 4px 10px 6px; line-height: 1; text-align: center; background: #75182a; color: #fff6dc; box-shadow: 0 0 0 var(--u) var(--ink); }
