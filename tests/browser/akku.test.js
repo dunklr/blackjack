@@ -132,3 +132,23 @@ test('Drehen, während die anderen am Zug sind: Danach schläft die Schleife wie
   await h.done();
   await a.done();
 });
+
+test('Der Roulettekessel kommt nach dem Wurf zur Ruhe, die Kugel bleibt in ihrem Fach', async () => {
+  const g = await start({ size: phone });
+  await count(g);
+  await g.page.evaluate(() => { const { render } = BJ.Scene.prototype; BJ.Scene.prototype.render = function spy(now) { if (this.wheel) window.__wheel = this.wheel; render.call(this, now); }; });
+  const wheel = () => g.page.evaluate(() => ({ rot: window.__wheel.rot, off: window.__wheel.ball.a - window.__wheel.rot - BJ.slotAngle(5) }));
+  await g.press('roulette');
+  await g.page.evaluate(() => document.querySelector('#board .field').click());
+  await g.roll('rSpin', number(5));
+  await g.until(async () => !(await g.off('rNext')));
+  const first = await wheel();
+  await calmDown(g);
+  const rest = await wheel();
+  await g.run(2000);
+  assert.equal((await wheel()).rot, rest.rot);
+  assert.ok(rest.rot > first.rot, 'dreht erst noch aus');
+  assert.ok(Math.abs(rest.off) < 1e-9 && Math.abs(first.off) < 1e-9);
+  assert.deepEqual(g.errors, []);
+  await g.done();
+});

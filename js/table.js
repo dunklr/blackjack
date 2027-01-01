@@ -155,7 +155,12 @@ globalThis.BJ = globalThis.BJ || {};
       const { L } = scene;
       return L.wide ? { x: Math.min(L.W - 34, L.cx + WHEEL_R + 34), y: L.horizon + 78 } : { x: L.W - 34, y: Math.min(L.H - 24, wheelY() + WHEEL_R - 8) };
     };
-    const rotAt = (t) => flight.rot + 0.3 * t + 1.7 * 1.8 * (1 - Math.exp(-t / 1.8));
+    const REST = 4; // So viele Sekunden nach der Kugel steht der Kessel still, das schont den Akku.
+    function rotAt(t) {
+      const after = Math.max(0, Math.min(REST, t - flight.time));
+      const turned = Math.min(t, flight.time) + after - after ** 2 / (2 * REST); // wird gleichmäßig langsamer
+      return flight.rot + 0.3 * turned + 1.7 * 1.8 * (1 - Math.exp(-turned / 1.8));
+    }
 
     // Der Ausgang steht vor dem Wurf fest, die Kugel läuft in ihr Fach.
     // Meldet, wie viele ms das Bild danach stehen bleiben darf. 0: Die Kugel läuft.
@@ -176,10 +181,11 @@ globalThis.BJ = globalThis.BJ || {};
         if (hop > flight.hop) { flight.hop = hop; sound.click(); }
       } else {
         wheel.ball = { a: wheel.rot + home, r: 0.54 };
-        wheel.win = (phase === 'payout' || phase === 'result') && Math.floor(now / 260) % 2 ? WHEEL.indexOf(flight.number) : null;
+        wheel.win = (phase === 'payout' || phase === 'result') && Math.floor(now / (2 * BJ.BEAT)) % 2 ? WHEEL.indexOf(flight.number) : null;
         if (flight.landed) { flight.landed(); flight.landed = null; }
       }
-      return x < 1 ? 0 : 33; // Danach dreht der Kessel so langsam aus, dass halb so viele Bilder reichen.
+      // Danach dreht der Kessel so langsam aus, dass halb so viele Bilder reichen. Steht er, blinkt nur noch das Fach.
+      return x < 1 ? 0 : t < flight.time + REST ? 33 : Infinity;
     }
 
     async function spin() {
