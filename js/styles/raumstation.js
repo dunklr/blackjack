@@ -1,7 +1,7 @@
 // Stil "Raumstation": die Bar „Zur letzten Boje“ und drei Decks dahinter, Hologrammkarten, Raumanzug. Alle Figuren sind frei erfunden.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, head, torso, wear, both, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
+  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, head, torso, wear, both, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY, propX, dealer } = BJ;
   Object.assign(RAMPS, {
     hull: ['#080b16', '#141a2c', '#222b44', '#364463', '#56688a', '#8fa4bf'],
     suit: ['#1a2032', '#4a546e', '#828da5', '#b6bfcd', '#dfe5e8', '#ffffff'],
@@ -190,7 +190,7 @@ globalThis.BJ = globalThis.BJ || {};
     const orbitY = h * 0.42;
     for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) {
       const u = ((x - cx) / (y + vanish)) * vanish;
-      const a = Math.abs(u);
+      const a = L.rim ? L.rim(x - cx, y) : Math.abs(u);
       const near = Math.hypot((x - cx) / (W * 0.62), (y - h * 0.38) / (h * 0.95));
       const light = 3.6 - near * near * 2.2;
       const e = L.runner - a;
@@ -219,7 +219,7 @@ globalThis.BJ = globalThis.BJ || {};
         ell(6, 16, 16, 4.5, 'hull', { soft: true, bias: -3 }), ell(0, 15, 9, 3, 'suit', { bias: -0.6 }), cap(0, 6, 0, 14, 1.6, 1.8, 'suit', { bias: 0.2 }),
         ell(0, -6, 14, 14, 'neon', { bias: -1.4 }), ell(0, -3, 12, 10.6, 'lime', { bias: 0.4, soft: true }), ell(0, -7, 11.4, 3, 'lime', { bias: 1.6, soft: true }),
         cap(4, -6, 12, -25, 1, 1, 'coral', { bias: 1, soft: true }), ell(-4, 0, 1.6, 1.6, 'lime', { bias: 3, soft: true }), ell(3, 3, 1.2, 1.2, 'lime', { bias: 3, soft: true }), cap(-10, -10, -7, -15, 0.9, 0.7, 'suit', { bias: 3, soft: true }),
-      ], { ox: cx - Math.min(L.propX || 172, cx - 26), oy: 36 });
+      ], { ox: propX(L), oy: 36 });
       raster(p, [ell(6, 14, 16, 5, 'hull', { soft: true, bias: -3 }), ell(0, 12, 13, 5, 'hull', { bias: 0.6 }), ell(0, 10, 9, 3, 'neon', { bias: 1 })], { ox: lampX(L), oy: lampY(L) + 12 - horizon - 6 });
     }
     return p.canvas();
@@ -415,6 +415,10 @@ globalThis.BJ = globalThis.BJ || {};
     id: 'raumstation',
     label: 'Raumstation',
     hand: { main: 'suit', sleeve: 'suit', trim: 'orange', glove: true, suit: true, r: 6 },
+    bank: { draw: () => dealer({ skin: 'umber', hair: 'violet', shirt: 'suit', vest: 'void', tie: 'neon', trim: 'neon', eyes: { iris: '#2cc4d4', lid: '#a26642' }, hat: [
+      // Leuchtender Stirnschirm
+      blob([[-14, -71, 14, -71, 3.2, 3.2], [-9, -68.5, 9, -68.5, 2.6, 2.6]], [], 'neon', { bevel: 4, melt: 3, detail: () => ({ bias: 0.5 }) }),
+    ] }) },
     rivals: [
       {
         name: 'Rostbert', short: 'Rostbert', draw: rostbert, hand: { main: 'rust', trim: 'steel', armor: true, r: 4.8 },

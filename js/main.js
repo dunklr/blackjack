@@ -797,28 +797,28 @@
   }
   function startPoker(link = null) {
     clearTable('poker');
-    scene.poker = true;
+    scene.shape = 'rows';
     resize();
     poker.open(link);
   }
 
   function startSchock(link = null) {
     clearTable('schock');
-    scene.poker = true;
+    scene.shape = 'rows';
     resize();
     schock.open(link);
   }
 
   function startJack(link) {
     clearTable('jack');
-    scene.poker = true;
+    scene.shape = 'arc';
     resize();
     jack.open(link);
   }
 
   function startArsch(link = null) {
     clearTable('arsch');
-    scene.poker = true;
+    scene.shape = 'rows';
     resize();
     arsch.open(link);
   }
@@ -839,7 +839,7 @@
     busy = false;
     document.body.dataset.view = 'title';
     scene.setFigure(-1);
-    if (poker.close() || schock.close() || arsch.close() || jack.close()) { scene.poker = false; resize(); }
+    if (poker.close() || schock.close() || arsch.close() || jack.close()) { scene.shape = ''; resize(); }
     scene.showRival = false;
     scene.deckCount = 0; // der Stapel läge unter den Knöpfen
     scene.setRival(0);
