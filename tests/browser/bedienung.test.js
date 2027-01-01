@@ -516,7 +516,7 @@ for (const [id, own, move] of [['schock', 'sTurn', 'sRoll'], ['poker', 'pTurn', 
     await g.press('withFriends');
     await g.page.evaluate(() => { document.getElementById('fName').value = 'Max'; document.getElementById('fOpen').click(); });
     await g.until(async () => { await new Promise((r) => setTimeout(r, 4)); return /Verbunden/.test(await g.text('fState')); });
-    await g.page.evaluate((game) => document.querySelector(`#fGames [data-game=${game}]`).click(), id);
+    await g.page.evaluate((game) => document.querySelector(`#fGames [data-id=${game}]`).click(), id);
     await g.press('fGo');
     await g.until(async () => { await new Promise((r) => setTimeout(r, 2)); return mine(); });
     await g.press('menu');
