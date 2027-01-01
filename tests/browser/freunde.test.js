@@ -506,3 +506,39 @@ test('Beim Poker ausgeschieden: Nach dem Spielwechsel fangen alle frisch an, auc
   assert.deepEqual([await h.text('jGold'), await a.text('jGold'), await a.text('jRound')], ['100', '100', 'Runde 1']);
   await clean(all);
 });
+
+test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem Spiel und Stil', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const watch = (g) => g.page.evaluate(() => {
+    const { render } = BJ.Scene.prototype;
+    BJ.Scene.prototype.render = function spied(now) {
+      render.call(this, now);
+      const own = this.figure < 0 ? this.style.hand : this.style.rivals[this.figure].hand;
+      const last = window.hand = { figure: this.figure, style: this.style.id, fits: this.kit.hand === this.kit.hands[this.figure], main: own.main };
+      return last;
+    };
+  });
+  const a = await guest(wires, code, 'Eva', [h]);
+  const b = await guest(wires, code, 'Tom', [h, a]);
+  const all = [h, a, b];
+  for (const g of all) await watch(g);
+  const figures = () => Promise.all(all.map((g) => g.page.evaluate(() => window.hand && window.hand.fits && window.hand.figure)));
+  await h.press('fGo');
+  for (const game of ['arsch', 'schock', 'poker', 'jack', 'roulette']) {
+    if (game !== 'arsch') { await h.press('showTable'); await pickGame(h, game); }
+    await until(all, async () => (await Promise.all(all.map(look))).every((s) => s.view === game));
+    await until(all, async () => String(await figures()) === '-1,0,1', 30);
+  }
+  // Stilwechsel mitten im Spiel: dieselbe Figur, andere Hand
+  await b.press('nextStyle');
+  await until(all, async () => (await b.page.evaluate(() => window.hand.style)) !== 'mittelalter', 30);
+  assert.deepEqual(await figures(), [-1, 0, 1]);
+  // Zurück im Menü und allein ist es wieder die eigene.
+  await a.press('menu');
+  await a.press('sheetSecondary');
+  await until(all, async () => (await look(a)).view === 'title');
+  await a.press('poker');
+  await until(all, async () => (await figures())[1] === -1, 60);
+  await clean(all);
+});
