@@ -116,6 +116,78 @@ test('Vier Gleiche: offen weg, du bleibst dran, den Wert kann niemand mehr neu a
   assert.throws(() => late.shed('D'));
 });
 
+test('Vier Asse auf der Hand: sofort verloren, die Runde ist vorbei', () => {
+  // Der Lügner nimmt das vierte Ass auf.
+  const t = set(five('A A A 2 3'));
+  t.pile = [{ seat: 4, cards: [{ rank: 'A', suit: 'schellen' }], sure: 0 }];
+  t.rank = 'K';
+  t.play(t.hands[0].filter((c) => c.rank === '2'));
+  const r = t.doubt();
+  assert.deepEqual([r.taker, t.phase, t.loser, t.winner], [0, 'done', 0, null]);
+  // Auch der Zweifler, der sich irrt
+  const u = set(five('K 2', 'A A A 3'));
+  u.pile = [{ seat: 4, cards: [{ rank: 'A', suit: 'schellen' }], sure: 0 }];
+  u.rank = 'K';
+  u.play(u.hands[0].filter((c) => c.rank === 'K'));
+  u.doubt();
+  assert.deepEqual([u.phase, u.loser, u.winner], ['done', 1, null]);
+  // Drei Asse reichen nicht.
+  const v = set(five('A A 2 3'));
+  v.pile = [{ seat: 4, cards: [{ rank: 'A', suit: 'schellen' }], sure: 0 }];
+  v.rank = 'K';
+  v.play(v.hands[0].filter((c) => c.rank === '2'));
+  v.doubt();
+  assert.deepEqual([v.phase, v.loser], ['play', null]);
+});
+
+test('Hat der andere schon alles gelegt und die Wahrheit gesagt, hat er gewonnen', () => {
+  const t = set(five('K', 'A A A 3'));
+  t.pile = [{ seat: 4, cards: [{ rank: 'A', suit: 'schellen' }], sure: 0 }];
+  t.rank = 'K';
+  t.play([...t.hands[0]]);
+  t.doubt();
+  assert.deepEqual([t.phase, t.winner, t.loser], ['done', 0, null]);
+});
+
+test('Asse darf niemand ansagen, nur wenn es gar keinen anderen Wert mehr gibt', () => {
+  const t = set(five('A 2'));
+  assert.ok(!t.free.includes('A'));
+  assert.throws(() => t.play([t.hands[0][0]], 'A'));
+  t.play([t.hands[0][0]], 'K'); // als etwas anderes ausgeben geht
+  const end = set(['A', 'A', 'A A', '', '']);
+  end.seats = [0, 1, 2];
+  end.gone = end.rules.order.filter((r) => r !== 'A');
+  assert.deepEqual(end.free, ['A']);
+});
+
+test('Gegner sagen nie Asse an, auch nicht, wenn sie nur noch Asse haben', () => {
+  for (const temper of TEMPERS) for (let n = 0; n < 100; n++) {
+    const t = set([n % 2 ? 'A A' : 'A A A 5', '5 6 7 8', '5 6 7', '8 9 10', 'B B B']);
+    const m = decideLuegen(t.view(0), temper, seeded(n + 1));
+    assert.ok(m.rank !== 'A' && t.fits(m.cards, m.rank));
+  }
+});
+
+test('Beim Austeilen bekommt niemand vier Asse, auch nicht zu zweit', () => {
+  for (let n = 0; n < 400; n++) {
+    const t = new Luegen(0, seeded(n + 1), undefined, n % 2 ? [0, 1] : [0, 1, 2, 3, 4]);
+    t.start();
+    assert.equal(new Set(packCards(t.hands.flat())).size, 52);
+    assert.ok(t.hands.every((h) => h.filter((c) => c.rank === 'A').length < 4));
+  }
+});
+
+test('Gegner mit drei Assen werden sie beim Lügen zuerst los', () => {
+  for (const temper of TEMPERS) {
+    const t = set(['A A A 3 4', '5 6 7 8', '5 6 7', '8 9 10', 'B B B']);
+    Object.assign(t, { rank: 'K', pile: [{ seat: 4, cards: C('K'), sure: 1 }] });
+    for (let n = 0; n < 30; n++) {
+      const m = decideLuegen(t.view(0), temper, seeded(n + 1));
+      if (m.kind === 'play') assert.equal(m.cards[0].rank, 'A');
+    }
+  }
+});
+
 test('Gegner sehen nur eigene Karten, Ansagen und Aufgedecktes', () => {
   for (let n = 0; n < 40; n++) {
     const rng = seeded(n + 1);
@@ -138,7 +210,7 @@ test('Was beim Aufdecken zu sehen war, gilt als bekannt, bis der Besitzer wieder
   t.play([t.hands[0][0]], 'K');
   t.doubt();
   assert.deepEqual(t.view(2).others.find((o) => o.seat === 0).shown.map((c) => c.rank), ['2']);
-  t.play([t.hands[1][0]], 'A');
+  t.play([t.hands[1][0]], 'D');
   t.turn = 0;
   t.play([t.hands[0][0]]);
   assert.deepEqual(t.view(2).others.find((o) => o.seat === 0).shown, []);
@@ -163,7 +235,8 @@ test('Gegner spielen ganze Runden nur mit erlaubten Zügen, und die Runde endet'
       assert.equal(all(t).length, 52);
       assert.ok(++moves < 1500, `Runde ${n} endet nicht`);
     }
-    assert.equal(t.hands[t.winner].length, 0);
+    if (t.winner === null) assert.equal(t.hands[t.loser].filter((c) => c.rank === 'A').length, 4);
+    else assert.equal(t.hands[t.winner].length, 0);
   }
 });
 

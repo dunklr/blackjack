@@ -40,6 +40,24 @@ test('Eröffnen: Die Ansage folgt der ersten Karte, lässt sich aber frei wähle
   await g.done();
 });
 
+test('Asse lassen sich nicht ansagen, nur als etwas anderes ausgeben', async () => {
+  const g = await start({ saves: save(['eichelA', 'laubA', 'herz2']), size: { width: 402, height: 812 } });
+  await g.open('luegen');
+  await ready(g);
+  await tap(g, 'Ass');
+  assert.equal(await g.off('lPlay'), true);
+  assert.equal(await g.text('lInfo'), 'Asse darfst du nicht ansagen, wähl einen Wert');
+  assert.equal(await g.page.evaluate(() => document.querySelectorAll('#lRanks [data-id=A]').length), 0);
+  await tap(g, 'Zwei');
+  assert.equal(await g.text('lPlay'), '2 Zweien ansagen');
+  await g.press('lRank');
+  await g.page.evaluate(() => document.querySelector('#lRanks [data-id=K]').click());
+  await g.press('lPlay');
+  assert.equal((await g.saved('luegen')).round.rank, 'K');
+  clean(g);
+  await g.done();
+});
+
 test('„Lüge!“ richtig und falsch: Der Stapel geht an den, der unrecht hatte', async () => {
   for (const [card, mine, line] of [['herz3', 3, /^Gelogen! .+ nimmt 3 Karten/], ['herzK', 6, /^Das hat gestimmt! Du nimmst 3 Karten/]]) {
     const g = await start({ saves: save(['eichel7', 'laub8', 'herzD'], { rank: 'K', pile: [{ seat: 3, cards: ['eichel4', 'laub4'] }, { seat: 4, cards: [card] }] }) });
@@ -82,6 +100,46 @@ test('Letzte Karte: glauben beendet die Runde, dein eigener Sieg verlängert die
   await h.done();
 });
 
+test('Vier Asse: du verlierst sofort und die Serie endet, bei einem Gegner bleibt sie stehen', async () => {
+  // Du zweifelst zu Unrecht und nimmst das vierte Ass auf.
+  const g = await start({ saves: save(['eichelA', 'laubA', 'herzA', 'herz2'], { rank: 'K', pile: [{ seat: 3, cards: ['schellenA'] }, { seat: 4, cards: ['herzK'] }] }) });
+  await g.open('luegen');
+  await ready(g);
+  await g.press('lDoubt');
+  let s = await g.saved('luegen');
+  assert.deepEqual([s.rounds, s.wins, s.streak, s.best, s.round], [3, 1, 0, 1, null]);
+  await g.until(() => g.shown('lAfter'));
+  assert.equal(await g.text('lMessage'), 'Du hast vier Asse und verlierst.');
+  clean(g);
+  await g.press('lNext');
+  await ready(g);
+  await g.done();
+  // Der Tod lügt und nimmt sie auf.
+  const pile = [{ seat: 3, cards: ['schellenA', 'eichelA', 'laubA', 'herzA'] }, { seat: 4, cards: ['herz3'] }];
+  const h = await start({ saves: save(['eichel7', 'laub8'], { rank: 'K', pile }), size: { width: 402, height: 812 } });
+  await h.open('luegen');
+  await ready(h);
+  await h.press('lDoubt');
+  s = await h.saved('luegen');
+  assert.deepEqual([s.rounds, s.wins, s.streak, s.round], [3, 1, 1, null]);
+  await h.until(() => h.shown('lAfter'));
+  assert.equal(await h.text('lMessage'), 'Der Tod hat vier Asse und verliert.');
+  assert.equal(await h.text('lNote4'), 'Vier Asse');
+  await h.page.screenshot({ path: process.env.BILD || undefined });
+  clean(h);
+  await h.done();
+});
+
+test('Alte Runde, in der schon jemand vier Asse hält, wird ohne Fehlermeldung neu gegeben', async () => {
+  const g = await start({ saves: save(['eichelA', 'laubA', 'herzA', 'schellenA', 'herz2']) });
+  await g.open('luegen');
+  await ready(g);
+  assert.equal(await g.shown('sheet'), false);
+  assert.ok((await g.saved('luegen')).round.hands.every((x) => x.filter((c) => c.endsWith('A')).length < 4));
+  clean(g);
+  await g.done();
+});
+
 test('Ganze Runde mit Menü, Neuladen und Drehen: Keine Karte ändert sich', async () => {
   const g = await start({ size: { width: 402, height: 812 } });
   await g.open('luegen');
@@ -100,7 +158,12 @@ test('Ganze Runde mit Menü, Neuladen und Drehen: Keine Karte ändert sich', asy
     if (await g.shown('lShed')) { await g.press('lShed'); continue; }
     const own = before.hands[0].map((c) => c.replace(/^[a-z]+/, ''));
     if (before.rank && (await g.shown('lAccept') || !own.includes(before.rank))) { await g.press('lDoubt'); continue; }
-    const value = before.rank || own[0];
+    const value = before.rank || own.find((r) => r !== 'A');
+    if (!value) { // nur noch Asse
+      await g.page.evaluate(() => { document.querySelector('#lCards .pick').click(); document.getElementById('lRank').click(); document.querySelector('#lRanks [data-id]:not(:disabled)').click(); });
+      await g.press('lPlay');
+      continue;
+    }
     await g.page.evaluate(([i, n]) => { for (let k = 0; k < n; k++) document.querySelectorAll('#lCards .pick')[i].click(); }, [[...new Set(own)].indexOf(value), own.filter((r) => r === value).length]);
     assert.equal(await g.text('lInfo'), 'Das stimmt');
     await g.press('lPlay');
