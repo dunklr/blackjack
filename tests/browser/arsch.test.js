@@ -182,7 +182,7 @@ test('Regeln zeigen die Farben als Karten: Karo, Herz, Pik, Kreuz, passend zum S
   const old = await look();
   assert.deepEqual(old.names, ['Schellen (Karo)', 'Herz', 'Laub (Pik)', 'Eichel (Kreuz)']);
   await ready(g);
-  await g.press('nextStyle');
+  await g.nextStyle();
   const now = await look();
   assert.deepEqual(now.names, ['Karo', 'Herz', 'Pik', 'Kreuz']);
   assert.ok(old.fits && now.fits);

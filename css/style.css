@@ -340,12 +340,16 @@ dialog form { text-align: center; }
 @media (prefers-reduced-motion: reduce) { .heart:is(.lost, .won, .gone) { animation: none; } }
 
 /* Stilwahl */
-#styles, #title .mute { position: absolute; bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom)); }
-#title .mute { right: calc(8 * var(--u)); padding: 0; min-height: 44px; }
-#styles { left: calc(8 * var(--u)); display: flex; gap: calc(8 * var(--u)); align-items: center; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink); }
-#styles .small { padding: 0; min-height: 44px; }
-#styles [aria-pressed='true'] { color: var(--gold); text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: max(1px, var(--u)); }
-.narrow #styles { flex-direction: column; align-items: flex-start; gap: 0; }
+#titleStyle, #title .mute { position: absolute; bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom)); padding: 0; min-height: 44px; }
+#title .mute { right: calc(8 * var(--u)); }
+#titleStyle { left: calc(8 * var(--u)); }
+#titleStyle span { color: var(--gold); }
+/* Untermenü: Den Platz am Knopf rechnet main.js aus. Dahinter bleibt es hell, damit man den Wechsel sieht. */
+dialog#styles { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 0; max-width: calc(100vw - 24px); padding: calc(5 * var(--u)); }
+#styles[open] { display: flex; flex-direction: column; gap: calc(4 * var(--u)); }
+#styles::backdrop { background: none; }
+#styles .btn { flex: none; }
+#styles [aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 
 /* Agenten-Casino */
 @font-face { font-family: 'Jersey Titel'; src: url(../fonts/jersey-25-latin-400-normal.woff2) format('woff2'); }
@@ -388,8 +392,7 @@ dialog form { text-align: center; }
   .narrow #title #best { margin-bottom: calc(3 * var(--u)); }
   .narrow #modes { gap: calc(2 * var(--u)); }
   .narrow #modes .extra .btn { min-height: 38px; padding-block: calc(1 * var(--u)) calc(2 * var(--u)); }
-  .narrow #styles { flex-direction: row; align-items: center; gap: calc(4 * var(--u)); bottom: 0; }
-  #title .mute { bottom: 0; }
+  #titleStyle, #title .mute { bottom: 0; }
 }
 @media (max-width: 1100px) {
   body:not(.narrow) #modes { gap: calc(3 * var(--u)); }

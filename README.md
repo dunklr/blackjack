@@ -2,7 +2,7 @@
 
 Ein Blackjack-Duell in Pixelgrafik gegen vier Gegner, und zwar um Herzen und Spielgold. Echtes Geld kommt nirgends vor. Deine Hand zieht, legt und verteidigt die Karten.
 
-Du wählst den Stil auf dem Startbild und wechselst ihn jederzeit im Spiel mit **Stil**. Die laufende Runde bleibt dabei erhalten.
+Ein Tipp auf **Stil** öffnet auf dem Startbild und jederzeit im Spiel ein kleines Menü, in dem du den Stil auswählst. Die laufende Runde bleibt dabei erhalten.
 
 - **Mittelalter:** Panzerhand, Burg und Schenke, altdeutsche Karten, Goldmünzen.
 - **Agenten-Casino:** Smokinghand mit Armbanduhr, Filztisch, französische Karten, Chips. Alle Figuren sind frei erfunden.
@@ -120,7 +120,7 @@ Alle Grafiken im Spiel entstehen im Code. Die einzige Bilddatei ist `icon.png`, 
 ### Neuer Stil
 
 1. `js/styles/casino.js` kopieren, `id` und `label` ändern und unter der nächsten freien Nummer in `BJ.STYLES` eintragen.
-2. Die Datei in `index.html` nach den anderen Stilen einbinden. Der Knopf auf dem Startbild entsteht von selbst.
+2. Die Datei in `index.html` nach den anderen Stilen einbinden. Der Eintrag im Stilmenü entsteht von selbst.
 3. Farben der Bedienung bei Bedarf in `css/style.css` unter `[data-style='…']` anpassen.
 
 ## Tests
