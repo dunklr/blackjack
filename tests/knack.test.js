@@ -77,6 +77,35 @@ test('Zumachen: Jeder andere ist genau noch einmal dran, dann verliert der Schle
   assert.deepEqual([t.result.kind, t.result.losers, t.lives], ['shown', [0], [2, 3, 3, 3, 3]]);
 });
 
+test('Alle drei tauschen macht zu und legt die Karten offen, auch gespeichert', () => {
+  const t = set(LOW, 'schellen7 schellen8 schellen9', { turn: 2 });
+  t.act({ kind: 'all' });
+  assert.deepEqual([t.closer, t.open, t.turn], [2, [2], 3]);
+  assert.deepEqual(packCards(t.view(3).others.find((o) => o.seat === 2).known), ['schellen7', 'schellen8', 'schellen9']);
+  t.act({ kind: 'all' }); // im letzten Zug: auch offen, zugemacht hat der Erste
+  assert.deepEqual([t.closer, t.open], [2, [2, 3]]);
+  const saved = JSON.parse(JSON.stringify(t.pack()));
+  const copy = new Knack({ lives: t.lives, dealer: t.dealer });
+  assert.ok(copy.revive(saved));
+  assert.deepEqual(copy.open, [2, 3]);
+  for (const open of [[9], [2, 2], [0], 'x']) assert.equal(copy.revive({ ...saved, open }), false);
+  delete saved.open; // Spielstand der vorigen Fassung
+  assert.ok(copy.revive(saved));
+  const order = [];
+  while (t.phase === 'play') { order.push(t.turn); t.act({ kind: 'push' }); }
+  assert.deepEqual([order, t.result.kind], [[4, 0, 1], 'shown']);
+});
+
+test('Gegner nehmen alle drei nur, wenn sie damit zumachen wollen', () => {
+  for (const temper of KNACK_TEMPERS) {
+    const see = (middle, more) => set(LOW, middle, more).view(0);
+    assert.deepEqual(decideKnack(see('schellenA schellenK schellen9'), temper, seeded(2)), { kind: 'all' });
+    assert.deepEqual(decideKnack(see('schellenA schellenK schellen10'), temper, seeded(2)), { kind: 'all' });
+    assert.notEqual(decideKnack(see('schellen7 schellen8 laubK'), temper, seeded(2)).kind, 'all');
+    assert.deepEqual(decideKnack(see('schellen7 schellen8 schellen9', { closer: 4 }), temper, seeded(2)), { kind: 'all' }, 'im letzten Zug zählt nur der Wert');
+  }
+});
+
 test('Gleichstand ganz unten: Beide verlieren ein Leben', () => {
   const t = set(['herz7 laub8 eichel9', 'herz8 laub9 eichel7', ...LOW.slice(2)], 'schellen7 schellen8 schellenK', { turn: 2 });
   t.act({ kind: 'close' });
@@ -128,6 +157,7 @@ test('Gegner spielen ganze Partien zu Ende, erlaubt und ohne fremde Karten zu ke
   const turns = [];
   const wins = Array(5).fill(0);
   const ends = { shown: 0, knack: 0, fire: 0 };
+  let swept = 0;
   for (let n = 0; n < 60; n++) {
     let t = new Knack({}, rng);
     while (t.winner < 0) {
@@ -143,12 +173,13 @@ test('Gegner spielen ganze Partien zu Ende, erlaubt und ohne fremde Karten zu ke
         assert.ok(t.turns < 200);
       }
       ends[t.result.kind]++;
+      if (t.open.includes(t.closer)) swept++;
       turns.push(t.turns / (t.active.length + t.result.out.length));
     }
     wins[t.winner]++;
   }
   const mean = turns.reduce((a, b) => a + b, 0) / turns.length;
-  if (process.env.ZEIG) console.log({ rounds: turns.length / 60, mean, max: Math.max(...turns), wins, ends });
+  if (process.env.ZEIG) console.log({ rounds: turns.length / 60, mean, max: Math.max(...turns), wins, ends, swept });
   assert.ok(mean > 1.3 && mean < 5, `Umläufe je Runde: ${mean}`);
   assert.ok(ends.shown > ends.knack && ends.knack > 0);
 });

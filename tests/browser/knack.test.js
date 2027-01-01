@@ -60,6 +60,8 @@ test('Alle drei, Zumachen und Aufdecken: Serie, Meldung und Leben stimmen', asyn
   await ready(g);
   await g.press('kAll');
   assert.deepEqual((await g.saved('knack')).round.hands[0], ['schellen7', 'schellen8', 'schellenK']);
+  assert.equal((await g.saved('knack')).round.closer, 0, 'Alle drei zu tauschen macht zu');
+  assert.ok(!(await g.shown('kTurn')));
   await g.until(async () => { if (await g.shown('kTurn')) { await g.press((await g.shown('kClose')) ? 'kClose' : 'kPush'); } return g.shown('kAfter'); });
   const s = await g.saved('knack');
   assert.equal(s.round, null);
@@ -120,6 +122,17 @@ test('Partie gewinnen', async () => {
   await g.press('kSwap');
   await g.until(() => g.shown('kAfter'));
   assert.match(await g.text('kMessage'), /ist raus\. Du gewinnst die Partie! Neuer Rekord!$/);
+  await clean(g);
+});
+
+test('Ein Gegner hat alle drei getauscht: Seine Karten liegen offen, du bist noch einmal dran', async () => {
+  const hands = LOW.map((h) => [...h]);
+  hands[3] = ['schellenA', 'schellen10', 'schellen9'];
+  const g = await start({ saves: save({}, { hands, closer: 3, open: [3], known: [[], [], [], hands[3], []] }), size: { width: 402, height: 812 } });
+  await g.open('knack');
+  await ready(g);
+  assert.match(await g.text('kInfo'), /hat zugemacht, dein letzter Zug$/);
+  assert.equal(await g.shown('kClose'), false);
   await clean(g);
 });
 

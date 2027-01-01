@@ -208,7 +208,8 @@ globalThis.BJ = globalThis.BJ || {};
         scene.talkUntil = performance.now() + 380;
       }
       const note = { keep: 'Behält', other: 'Lehnt ab', swap: 'Tauscht', all: 'Nimmt alle', push: 'Schiebt', close: 'Macht zu' }[what];
-      if (seat) notes[seat] = note; // Wer zugemacht hat, kommt nicht mehr dran, seine Ansage bleibt also stehen.
+      const shuts = what === 'all' && sight.closer === seat && sight.phase !== 'done'; // Alle drei zu nehmen macht zu.
+      if (seat) notes[seat] = shuts ? 'Macht zu' : note; // Wer zugemacht hat, kommt nicht mehr dran, seine Ansage bleibt also stehen.
       show();
       const { hand } = scene;
       const { hands, middle } = stage;
@@ -223,6 +224,7 @@ globalThis.BJ = globalThis.BJ || {};
         if (!seat) { hand.pose = 'flat'; tween(hand, grip(midSpot(2)), 130).then(() => tween(hand, grip(handSpot(2)), 220)).then(() => home()); }
         await flow(340);
         await reveal([seat]);
+        if (shuts) { sound.slam(); await game.quake(2, 200); }
       } else if (what === 'swap') {
         const [given, taken] = [hands[seat][ev.own], middle[ev.mid]];
         hands[seat][ev.own] = taken;
@@ -428,11 +430,11 @@ globalThis.BJ = globalThis.BJ || {};
     // Was der Mitspieler auf Platz me sehen darf, mit ihm selbst auf Platz 0. Verdeckte Karten sind leer.
     function sightFor(me) {
       const { seat, list, by } = turner(me);
-      const { phase, turn: now, dealer, closer, hands, middle, deck, result, winner } = table;
+      const { phase, turn: now, dealer, closer, open, hands, middle, deck, result, winner } = table;
       const done = phase === 'done';
       return {
         phase, rounds, turn: seat(now), dealer: seat(dealer), closer: seat(closer), lives: by(table.lives), stock: deck.length,
-        hands: by(hands).map((h, s) => (s && !done ? h.map(() => '') : packCards(h))),
+        hands: by(hands.map((h, s) => (s === me || done || open.includes(s) ? packCards(h) : h.map(() => '')))),
         middle: phase === 'choose' ? ['', '', ''] : packCards(middle),
         result: done ? { ...result, seat: seat(result.seat), scores: by(result.scores), losers: list(result.losers), out: list(result.out), swims: list(result.swims) } : null,
         winner: seat(winner), over: done && over(),
