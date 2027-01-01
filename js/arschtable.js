@@ -60,8 +60,10 @@ globalThis.BJ = globalThis.BJ || {};
     // Ziel jeder sichtbaren Karte
     function spots() {
       const map = new Map();
+      // Die Tischmitte liegt über den Karten der Gegner.
+      for (const seat of RIVALS) seen.hands[seat].forEach((c, i, h) => map.set(c, rivalSpot(seat, i, h.length)));
       seen.rest.forEach((c, i) => map.set(c, restSpot(i)));
-      seen.hands.forEach((h, seat) => h.forEach((c, i) => map.set(c, seat ? rivalSpot(seat, i, h.length) : handSpot(i, h.length))));
+      seen.hands[0].forEach((c, i, h) => map.set(c, handSpot(i, h.length)));
       seen.pile.forEach((p, at) => p.cards.forEach((c, i) => map.set(c, pileSpot(at, i, p.cards.length))));
       return map;
     }
@@ -143,7 +145,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('aInfo').hidden = !info;
       $('aInfo').textContent = info;
       $('aInfo').classList.toggle('warn', info.startsWith(T('Vorsicht')));
-      if (L.wide) place($('aInfo'), L.cx + 104, L.boardY + 12);
+      if (L.wide) place($('aInfo'), L.cx + 104, L.infoY);
       else place($('aInfo'), L.cx, rowY() - 13);
       showControls();
     }
