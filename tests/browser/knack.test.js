@@ -162,7 +162,7 @@ test('Partie gewinnen', async () => {
 
 test('Im ersten Zug ist Zumachen ausgegraut, der Tisch sagt warum; alle drei tauschen macht trotzdem zu', async () => {
   const g = await start({ saves: save({}, { turns: 0 }), size: { width: 320, height: 568 }, touch: true });
-  const text = 'Zumachen erst ab dem zweiten Zug';
+  const text = 'Zumachen erst ab Zug 2';
   await g.open('knack');
   await ready(g);
   assert.deepEqual([await g.off('kClose'), await g.off('kAll'), await g.text('kInfo')], [true, false, text]);

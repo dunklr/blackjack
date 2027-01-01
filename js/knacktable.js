@@ -143,7 +143,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (phase === 'choose') return mine ? T('Du gibst: Behältst du diesen Stapel?') : now ? T`${upper(name(now))} gibt und schaut einen Stapel an` : T('Du gibst und schaust einen Stapel an');
       if (lives[0] < 0) return T('Du bist raus und schaust zu');
       if (closer >= 0) return mine ? T`${upper(name(closer))} hat zugemacht, dein letzter Zug` : closer ? T`${upper(name(closer))} hat zugemacht` : T('Du hast zugemacht');
-      if (mine && sight.noClose) return T('Zumachen erst ab dem zweiten Zug');
+      if (mine && sight.noClose) return T('Zumachen erst ab Zug 2');
       return mine && own < 0 && mid < 0 ? T('Tausche, schieb oder mach zu') : '';
     }
     function show() {
