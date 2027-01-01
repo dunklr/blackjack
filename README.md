@@ -84,6 +84,18 @@ Das Kartenspiel mit 32 Karten gegen alle vier Gegner, nach Hausregeln. Jeder bek
 
 Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner bekommen auch hier nur `view()`, ein Test prüft das.
 
+### Mau Mau
+
+Mit 52 Karten gegen alle vier Gegner, nach Hausregeln, jeder bekommt fünf. Es passt gleiche Farbe oder gleicher Wert, wer zuerst keine Karten mehr hat, gewinnt die Runde. Wer nicht legen kann oder will, zieht eine Karte und darf danach noch legen, was passt. Gezählt wird die Serie von Runden, die du nicht verlierst, die längste ist der Rekord.
+
+- **7:** Der Nächste zieht zwei. Legt er eine 7 darauf, zieht der Übernächste vier und so weiter. Ein Bube geht auf eine offene 7 nicht.
+- **8:** Der Nächste setzt aus.
+- **Bube:** passt sonst immer, auch auf einen Buben. Man wünscht sich eine Farbe oder wechselt die Richtung, dann zählt die Farbe des Buben.
+- **Mau:** Knopf **Mau!** vor der vorletzten Karte oder bis zu drei Sekunden danach. Wer es vergisst, zieht eine Karte. Auch die Gegner vergessen es, je nach Figur bei 3 bis 14 Prozent (`forget` in `js/maumau.js`).
+- **Ende:** Übrige Karten zählen Punkte (Bube 20, Ass 11, König, Dame und 10 je 10, sonst der Wert). Wer die meisten hat, verliert die Runde und beginnt die nächste.
+
+Die Hausregeln stehen gesammelt in `MAU_RULES` in `js/maumau.js`. Auch hier bekommen die Gegner nur `view()`.
+
 ### Lügen
 
 Das klassische Bluffspiel mit allen 52 Karten gegen alle vier Gegner. Wer eröffnet, legt eine bis vier Karten verdeckt und sagt einen Wert an, egal, ob er stimmt. Der Nächste legt zum selben Wert dazu oder sagt „Lüge!“. Dann wird der letzte Zug aufgedeckt: War er gelogen, nimmt der Lügner den Stapel, sonst der Zweifler. Wer recht hatte, eröffnet neu. Wer zuerst keine Karten mehr hat, gewinnt, der Rekord zählt Siege in Folge.
@@ -127,10 +139,12 @@ Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim
 | `js/poker.js` | Poker: Blattwert, Setzrunden, Nebentöpfe und Gegner, ohne Grafik |
 | `js/arsch.js` | Arschloch: Hausregeln, Tausch, Plätze und Gegner, ohne Grafik |
 | `js/arschtable.js` | Arschloch: Ablauf, Bedienung, Serie und Rekord |
+| `js/maumau.js` | Mau Mau: Hausregeln, Punkte und Gegner, ohne Grafik |
+| `js/maumautable.js` | Mau Mau: Ablauf, Bedienung, Serie und Rekord |
 | `js/luegen.js` | Lügen: Regeln und Gegner, ohne Grafik |
 | `js/luegentable.js` | Lügen: Ablauf, Bedienung, Serie und Rekord |
 | `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
-| `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner, für Poker und Schock |
+| `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner und deine Kartenreihe |
 | `js/schock.js` | Schock: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
 | `js/schocktable.js` | Schock: Ablauf, Bedienung, Serie und Rekord |
 | `js/dice.js` | Zeichnet Würfel, Becher und Deckel |
@@ -163,7 +177,7 @@ Zum Spielen brauchst du davon nichts. Für die Tests muss Node 22 oder neuer ins
 npm test
 ```
 
-prüft die Regeln und Spielstände aller fünf Spiele, ohne weitere Installation. Die Fälle aus dem Prüfbericht stehen in `tests/pruefbericht.test.js`.
+prüft die Regeln und Spielstände aller sechs Spiele, ohne weitere Installation. Die Fälle aus dem Prüfbericht stehen in `tests/pruefbericht.test.js`.
 
 ```
 npm install --no-save playwright

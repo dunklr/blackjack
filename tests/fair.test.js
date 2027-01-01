@@ -7,9 +7,10 @@ import '../js/roulette.js';
 import '../js/poker.js';
 import '../js/schock.js';
 import '../js/arsch.js';
+import '../js/maumau.js';
 import '../js/jack.js';
 
-const { Duel, Poker, Arsch, Jack, Schock, Roulette, packCards } = globalThis.BJ;
+const { Duel, Poker, Arsch, Mau, Jack, Schock, Roulette, packCards } = globalThis.BJ;
 // mulberry32
 const seeded = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 
@@ -67,6 +68,22 @@ test('Arschloch', () => {
   const want = ROUNDS * 6 / 32;
   const sd = Math.sqrt(want * (26 / 32));
   for (const [card, seats] of owners) for (const n of seats) assert.ok(Math.abs(n - want) < 4.5 * sd, `${card}: ${n} statt ${want}`);
+});
+test('Mau Mau', () => {
+  const rng = seeded(7);
+  // Auch hier liegen die Hände sortiert: je Karte 5 von 52 je Platz, offen 1 von 52. Und wer anfängt, lost der Zufall.
+  const owners = new Map();
+  const begin = [0, 0, 0, 0, 0];
+  for (let n = 0; n < ROUNDS; n++) {
+    const t = new Mau(-1, rng);
+    t.start();
+    begin[t.turn]++;
+    [...t.hands, t.pile].forEach((hand, s) => packCards(hand).forEach((c) => { const o = owners.get(c) || owners.set(c, [0, 0, 0, 0, 0, 0]).get(c); o[s]++; }));
+  }
+  assert.equal(owners.size, 52);
+  const near = (n, p, what) => assert.ok(Math.abs(n - ROUNDS * p) < 4.5 * Math.sqrt(ROUNDS * p * (1 - p)), `${what}: ${n}`);
+  for (const [card, seats] of owners) seats.forEach((n, s) => near(n, (s < 5 ? 5 : 1) / 52, card));
+  for (const n of begin) near(n, 1 / 5, 'Beginn');
 });
 test('Blackjack mit Freunden', () => {
   const rng = seeded(4);

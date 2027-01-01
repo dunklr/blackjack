@@ -53,7 +53,7 @@ test('Mitten in der Runde ins Menü, Sprache wechseln, weiterspielen', async () 
   await g.done();
 });
 
-for (const mode of ['blackjack', 'roulette', 'poker', 'schock', 'arsch', 'luegen']) {
+for (const mode of ['blackjack', 'roulette', 'poker', 'schock', 'arsch', 'mau', 'luegen']) {
   test(`Auf Englisch gespielt, kein deutsches Wort: ${mode}`, async () => {
     const g = await start({ saves: { blackjack: { lang: 'en' } } });
     const seen = new Set();

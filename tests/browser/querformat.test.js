@@ -23,11 +23,15 @@ const covered = (g, island) => g.page.evaluate((isle) => {
   }
   return found;
 }, island);
+// Ein Bube und neun weitere Karten auf deiner Hand
+const deck = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'D', 'K', 'A'].flatMap((r) => ['schellen', 'herz', 'laub', 'eichel'].map((s) => s + r));
+const mauHands = [['laubB', ...deck.slice(0, 9)], deck.slice(9, 14), deck.slice(14, 16), deck.slice(16, 17), deck.slice(17, 25)];
+const mauRound = { starter: 0, rounds: 1, streak: 0, best: 2, round: { phase: 'play', turn: 0, dir: 1, wish: null, due: 0, drew: false, owed: -1, hands: mauHands, stock: deck.slice(25).filter((c) => !['laubB', 'herzA'].includes(c)), pile: ['herzA'] } };
 const sizes = { iPhone: { size: { width: 874, height: 402 }, touch: true, insets: { left: 59, right: 59, bottom: 21 } }, 'kleines Handy': { size: { width: 667, height: 375 }, touch: true }, PC: {}, 'Full HD': { size: { width: 1920, height: 1080 } }, 'fast quadratisch': { size: { width: 1024, height: 768 } } };
 
 for (const [format, { insets, ...options }] of Object.entries(sizes)) {
   test(`Knöpfe verdecken nichts (${format})`, async () => {
-    const g = await start({ ...options, saves: { arsch: { places: [1, 2, 0, 3, 4], rounds: 2, streak: 1, best: 3 } } });
+    const g = await start({ ...options, saves: { arsch: { places: [1, 2, 0, 3, 4], rounds: 2, streak: 1, best: 3 }, mau: mauRound } });
     if (insets) await (await g.page.context().newCDPSession(g.page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
     const styles = await g.page.evaluate(() => document.getElementById('styles').children.length);
     const any = (...ids) => g.until(async () => { for (const id of ids) if (await g.shown(id)) return true; return false; });
@@ -82,6 +86,13 @@ for (const [format, { insets, ...options }] of Object.entries(sizes)) {
     await g.press('lPlay');
     await any('lTurn', 'lAfter');
     await check('Lügen, Zweifeln');
+    await g.press('menu');
+    await g.until(() => g.shown('title'));
+    await g.open('mau');
+    await g.until(async () => !(await g.off('mDraw')));
+    await check('Mau Mau');
+    await g.page.evaluate(() => [...document.querySelectorAll('#mCards .pick')].find((b) => /Bube/.test(b.ariaLabel)).click());
+    await check('Mau Mau mit Farbwunsch');
     assert.deepEqual(g.errors, []);
     await g.done();
   });
