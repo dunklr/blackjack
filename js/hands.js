@@ -110,9 +110,6 @@ globalThis.BJ = globalThis.BJ || {};
         const t = d / total;
         const end = total - d;
         if (st.suit) {
-          const tip = total > 17; // Zeigt der Finger nach vorn, sieht man die Gummikuppe
-          if (end < 1.5 && tip) return { ramp: st.trim, bias: 0.4 };
-          if (tip && end < 3) return { ramp: st.trim, bias: -1.2 };
           for (const at of [0.42, 0.7]) { const off = d - total * at + q * q * 1.6; if (Math.abs(off) < 0.6) return { bias: -1.8 }; if (off > 0 && off < 2) return { bias: 0.7 }; }
           return null;
         }
