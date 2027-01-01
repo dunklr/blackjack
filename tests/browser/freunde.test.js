@@ -238,7 +238,7 @@ for (const [game, rounds] of [['schock', 7], ['poker', 5], ['jack', 5], ['mau', 
     await pickGame(h, game);
     await h.press('fGo');
     for (let round = 1; round <= rounds; round++) {
-      await until(all, async () => { for (const g of all) await tap(g, page.play); return (await Promise.all(all.map((g) => ended(g, page)))).every(Boolean); }, 1500);
+      await until(all, async () => { for (const g of all) await tap(g, page.play); return (await Promise.all(all.map((g) => ended(g, page)))).every(Boolean); }, game === 'mau' ? 4000 : 1500); // Mau Mau wird ausgespielt, zu zweit kann das dauern.
       const s = await state(h, game);
       const own = { schock: 'sLids', poker: 'pGold', jack: 'jGold', mau: 'mStreak' }[game];
       const list = { schock: s.lids, poker: s.stacks, jack: s.golds, mau: Array(3).fill(`Tisch ${code}`) }[game];

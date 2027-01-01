@@ -312,7 +312,7 @@ BJ.ENGLISH = {
   'Gespielt wird mit 52 Karten, jeder bekommt fünf. Wer keine Karten mehr hat, ist fertig. Die anderen spielen weiter, bis nur noch einer Karten hat.': 'The game uses 52 cards, and everyone gets five. Whoever runs out of cards is done. The others play on until only one player has cards left.',
   'Es passt jede Karte mit gleicher Farbe oder gleichem Wert. Tippe sie an und dann auf „Legen“, oder tippe sie zweimal an.': 'Any card of the same suit or the same rank fits. Tap it and then “Play”, or tap it twice.',
   'Ziehen:': 'Drawing:',
-  'Kannst oder willst du nicht legen, ziehst du eine Karte. Passt danach etwas, darfst du es noch legen.': 'If you cannot or do not want to play, you draw a card. If something fits after that, you may still play it.',
+  'Kannst oder willst du nicht legen, ziehst du eine Karte. Passt danach etwas, darfst du es noch legen. Sonst tippe auf „Weiter“. Das musst du auch, wenn nichts passt, damit die anderen nicht merken, dass du nicht legen kannst.': 'If you cannot or do not want to play, you draw a card. If something fits after that, you may still play it. Otherwise tap “Continue”. You have to do this even if nothing fits, so the others do not notice that you cannot play.',
   'Der Nächste zieht zwei Karten. Legt er selbst eine 7 darauf, zieht der Nächste vier, dann sechs, dann acht. Etwas anderes als eine 7 geht dann nicht, auch kein Bube. Wer gezogen hat, darf danach noch legen, was passt.': 'The next player draws two cards. If they play a 7 on top instead, the one after them draws four, then six, then eight. Nothing but a 7 works then, not even a jack. Whoever has drawn may still play a card that fits.',
   'Der Nächste setzt aus.': 'The next player is skipped.',
   'Bube:': 'Jack:',

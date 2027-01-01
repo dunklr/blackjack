@@ -87,7 +87,7 @@ Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner be
 
 ### Mau Mau
 
-Mit 52 Karten gegen alle vier Gegner, nach Hausregeln, jeder bekommt fünf. Es passt gleiche Farbe oder gleicher Wert, wer zuerst keine Karten mehr hat, gewinnt die Runde, die anderen spielen weiter, bis nur noch einer Karten hat. Wer nicht legen kann oder will, zieht eine Karte und darf danach noch legen, was passt. Gezählt wird die Serie von Runden, die du nicht verlierst, die längste ist der Rekord.
+Mit 52 Karten gegen alle vier Gegner, nach Hausregeln, jeder bekommt fünf. Es passt gleiche Farbe oder gleicher Wert, wer zuerst keine Karten mehr hat, gewinnt die Runde, die anderen spielen weiter, bis nur noch einer Karten hat. Wer nicht legen kann oder will, zieht eine Karte und darf danach noch legen, was passt. Der Zug endet immer erst mit **Weiter**, auch wenn nichts passt, damit niemand sieht, dass man nicht kann. Gezählt wird die Serie von Runden, die du nicht verlierst, die längste ist der Rekord.
 
 - **7:** Der Nächste zieht zwei. Legt er eine 7 darauf, zieht der Übernächste vier und so weiter. Ein Bube geht auf eine offene 7 nicht.
 - **8:** Der Nächste setzt aus.

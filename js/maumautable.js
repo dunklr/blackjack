@@ -344,7 +344,7 @@ globalThis.BJ = globalThis.BJ || {};
       });
     }
     async function perform(seat, { kind, card, wish, turn, mau: loud }) {
-      if (kind === 'draw') { const { n, mixed, over } = table.draw(); await step('draw', seat, { n, mixed, over }); return; }
+      if (kind === 'draw') { const { n, mixed } = table.draw(); await step('draw', seat, { n, mixed }); return; }
       if (kind === 'pass') { table.pass(); await step('pass', seat); return; }
       const two = table.hands[seat].length === 2;
       const how = turn ? { turn: true } : wish ? { wish } : {};
