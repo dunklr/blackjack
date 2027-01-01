@@ -6,7 +6,7 @@ Ein Tipp auf **Stil** öffnet auf dem Startbild und jederzeit im Spiel ein klein
 
 - **Mittelalter:** Panzerhand, Burg und Schenke, altdeutsche Karten, Goldmünzen.
 - **Agenten-Casino:** Smokinghand mit Armbanduhr, Filztisch, französische Karten, Chips. Alle Figuren sind frei erfunden.
-- **Raumstation:** Hand im Raumanzug, die Bar „Zur letzten Boje“ mit Blick auf Planeten, Hologrammkarten, Credits. Auch hier ist alles frei erfunden.
+- **Raumstation:** Hand im Raumanzug, die Bar „Zur letzten Boje“ mit Blick auf Planeten, Bordausweise als Karten, Credits. Auch hier ist alles frei erfunden.
 - **Piratenschiff:** Tätowierte Hand, vier Räume unter Deck bei Laternenlicht, Karten mit Anker, Totenkopf, Herz und Dublone. Auch hier ist alles frei erfunden.
 
 ## Spielen
