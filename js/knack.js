@@ -12,6 +12,7 @@ globalThis.BJ = globalThis.BJ || {};
     same: 30.5, // drei Gleiche
     knack: 31,
     fire: 'A', // drei davon schlagen alles
+    firstClose: false, // Darf man schon in seinem ersten Zug zumachen? Alle drei tauschen geht immer.
     allCloses: true, // Wer alle drei tauscht, macht damit zu, und die Karten liegen offen
     fireHitsAll: true, // Bei Feuer verlieren alle anderen, sonst nur der Schlechteste
   };
@@ -73,7 +74,8 @@ globalThis.BJ = globalThis.BJ || {};
       if (phase === 'choose') return kind === 'keep' || kind === 'other';
       if (phase !== 'play') return false;
       if (kind === 'swap') return whole(own, 0, HAND - 1) && whole(mid, 0, HAND - 1);
-      return kind === 'all' || kind === 'push' || (kind === 'close' && closer < 0);
+      const first = this.turns < this.active.length; // Es geht reihum, also ist jeder einmal dran gewesen, wenn so viele Züge gemacht sind.
+      return kind === 'all' || kind === 'push' || (kind === 'close' && closer < 0 && (!first || this.rules.firstClose));
     }
     // Führt den Zug aus. Gibt zurück, ob danach drei neue Karten in der Mitte liegen.
     act(act) {
@@ -139,6 +141,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { rules, phase, hands, middle, gone, known, closer, turns, active, lives } = this;
       return {
         rules, phase, hand: [...hands[seat]], middle: [...middle], gone: [...gone], closed: closer >= 0, turns,
+        mayClose: this.can({ kind: 'close' }),
         others: active.filter((s) => s !== seat).map((s) => ({ seat: s, known: [...known[s]], lives: lives[s], done: s === closer })),
       };
     }
@@ -215,7 +218,7 @@ globalThis.BJ = globalThis.BJ || {};
 
   // Zug eines Gegners. In der Phase choose kennt er nur den Stapel, den er angeschaut hat.
   function decideKnack(view, temper, rng = Math.random) {
-    const { rules, phase, hand, middle, closed, turns, others } = view;
+    const { rules, phase, hand, middle, closed, turns, others, mayClose } = view;
     const pool = unseen(view);
     if (phase === 'choose') return { kind: score(rules, hand) + (rng() - 0.5) * 20 * temper.slip >= 18 ? 'keep' : 'other' }; // Ein fremder Stapel zählt im Schnitt gut 17.
     const rate = (cards) => {
@@ -230,8 +233,8 @@ globalThis.BJ = globalThis.BJ || {};
     // Je länger die Runde dauert, desto eher macht jemand zu.
     const risk = temper.risk * (1 + turns / (others.length + 1) / 4);
     const gain = rated[0].worth - stay;
-    const shut = closed ? [] : [
-      ...(gain < 3 && score(rules, hand) >= 20 ? [{ kind: 'close', risk: danger(view, pool, rng) }] : []),
+    const shut = [
+      ...(mayClose && gain < 3 && score(rules, hand) >= 20 ? [{ kind: 'close', risk: danger(view, pool, rng) }] : []),
       ...(ends && Math.max(stay, rated[0].worth) - score(rules, middle) < 3 && score(rules, middle) >= 20 ? [{ kind: 'all', risk: danger({ ...view, hand: middle, middle: hand }, pool, rng) }] : []),
     ].sort((a, b) => a.risk - b.risk);
     if (shut.length && shut[0].risk <= risk) return { kind: shut[0].kind };

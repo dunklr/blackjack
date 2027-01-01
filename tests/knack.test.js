@@ -12,7 +12,7 @@ const all = ['7', '8', '9', '10', 'B', 'D', 'K', 'A'].flatMap((r) => ['schellen'
 function set(hands, middle, { lives = hands.map((h) => (h ? 3 : -1)), turn = 0, ...more } = {}) {
   const t = new Knack({ lives, dealer: lives.findLastIndex((n) => n >= 0) }, seeded(1));
   const used = [...hands, middle].join(' ').split(' ');
-  Object.assign(t, { phase: 'play', turn, hands: hands.map((h) => (h ? C(h) : [])), middle: C(middle), deck: C(all.filter((c) => !used.includes(c)).join(' ')), ...more });
+  Object.assign(t, { phase: 'play', turn, turns: 5, hands: hands.map((h) => (h ? C(h) : [])), middle: C(middle), deck: C(all.filter((c) => !used.includes(c)).join(' ')), ...more });
   return t;
 }
 const LOW = ['herz7 laub8 eichel9', 'herz8 laub9 eichel10', 'herz9 laub10 eichelB', 'herz10 laubB eichelD', 'herzB laubD eichelK'];
@@ -75,6 +75,24 @@ test('Zumachen: Jeder andere ist genau noch einmal dran, dann verliert der Schle
   while (t.phase === 'play') { order.push(t.turn); assert.equal(t.can({ kind: 'close' }), false); assert.equal(t.act({ kind: 'push' }), false); }
   assert.deepEqual(order, [3, 4, 0, 1]);
   assert.deepEqual([t.result.kind, t.result.losers, t.lives], ['shown', [0], [2, 3, 3, 3, 3]]);
+});
+
+test('Im ersten Zug darf niemand zumachen, außer er tauscht alle drei', () => {
+  for (const lives of [[3, 3, 3, 3, 3], [3, -1, 0, -1, 1]]) {
+    const hands = ['herzA herzK laub8', ...LOW.slice(1)].map((h, s) => (lives[s] < 0 ? '' : h));
+    const t = set(hands, 'schellen7 laub7 eichel8', { lives, turns: 0 });
+    for (const temper of KNACK_TEMPERS) assert.notEqual(decideKnack(t.view(0), temper, seeded(2)).kind, 'close');
+    for (let i = 0; i < t.active.length; i++) {
+      assert.equal(t.can({ kind: 'close' }), false);
+      assert.throws(() => t.act({ kind: 'close' }));
+      t.act(i ? { kind: 'push' } : { kind: 'swap', own: 2, mid: 0 });
+    }
+    assert.deepEqual([t.turn, t.can({ kind: 'close' })], [0, true]);
+  }
+  const t = set(LOW, 'schellenA schellenK schellen9', { turns: 0 });
+  assert.deepEqual(decideKnack(t.view(0), KNACK_TEMPERS[0], seeded(2)), { kind: 'all' });
+  t.act({ kind: 'all' });
+  assert.deepEqual([t.closer, t.open, t.turn, t.can({ kind: 'close' })], [0, [0], 1, false]);
 });
 
 test('Alle drei tauschen macht zu und legt die Karten offen, auch gespeichert', () => {

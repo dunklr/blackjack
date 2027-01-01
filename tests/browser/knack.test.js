@@ -125,6 +125,19 @@ test('Partie gewinnen', async () => {
   await clean(g);
 });
 
+test('Im ersten Zug ist Zumachen ausgegraut, der Tisch sagt warum; alle drei tauschen macht trotzdem zu', async () => {
+  const g = await start({ saves: save({}, { turns: 0 }), size: { width: 320, height: 568 }, touch: true });
+  const text = 'Zumachen erst ab dem zweiten Zug';
+  await g.open('knack');
+  await ready(g);
+  assert.deepEqual([await g.off('kClose'), await g.off('kAll'), await g.text('kInfo')], [true, false, text]);
+  await tap(g, 0);
+  assert.equal(await g.text('kInfo'), text, 'bleibt auch beim Auswählen stehen');
+  await g.press('kAll');
+  assert.equal((await g.saved('knack')).round.closer, 0);
+  await clean(g);
+});
+
 test('Ein Gegner hat alle drei getauscht: Seine Karten liegen offen, du bist noch einmal dran', async () => {
   const hands = LOW.map((h) => [...h]);
   hands[3] = ['schellenA', 'schellen10', 'schellen9'];

@@ -131,6 +131,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (phase === 'choose') return mine ? T('Du gibst: Behältst du diesen Stapel?') : now ? T`${upper(name(now))} gibt und schaut einen Stapel an` : T('Du gibst und schaust einen Stapel an');
       if (lives[0] < 0) return T('Du bist raus und schaust zu');
       if (closer >= 0) return mine ? T`${upper(name(closer))} hat zugemacht, dein letzter Zug` : closer ? T`${upper(name(closer))} hat zugemacht` : T('Du hast zugemacht');
+      if (mine && sight.noClose) return T('Zumachen erst ab dem zweiten Zug');
       return mine && own < 0 && mid < 0 ? T('Tausche, schieb oder mach zu') : '';
     }
     function show() {
@@ -168,6 +169,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('kSwap').hidden = $('kAll').hidden = $('kPush').hidden = choose;
       $('kClose').hidden = choose || sight.closer >= 0;
       $('kSwap').disabled = own < 0 || mid < 0;
+      $('kClose').disabled = !!sight.noClose;
       if (choose) return;
       const { u } = scene.L;
       const keys = [...stage.middle, ...stage.hands[0]];
@@ -341,7 +343,7 @@ globalThis.BJ = globalThis.BJ || {};
       const choose = sight.phase === 'choose';
       if (choose !== (kind === 'keep' || kind === 'other')) return;
       if (kind === 'swap' && (own < 0 || mid < 0)) return;
-      if (kind === 'close' && sight.closer >= 0) return;
+      if (kind === 'close' && (sight.closer >= 0 || sight.noClose)) return;
       const move = kind === 'swap' ? { kind, own, mid } : { kind };
       mine = false;
       own = mid = -1;
@@ -436,6 +438,7 @@ globalThis.BJ = globalThis.BJ || {};
         phase, rounds, turn: seat(now), dealer: seat(dealer), closer: seat(closer), lives: by(table.lives), stock: deck.length,
         hands: by(hands.map((h, s) => (s === me || done || open.includes(s) ? packCards(h) : h.map(() => '')))),
         middle: phase === 'choose' ? ['', '', ''] : packCards(middle),
+        noClose: phase === 'play' && closer < 0 && !table.can({ kind: 'close' }), // im ersten Zug
         result: done ? { ...result, seat: seat(result.seat), scores: by(result.scores), losers: list(result.losers), out: list(result.out), swims: list(result.swims) } : null,
         winner: seat(winner), over: done && over(),
       };

@@ -92,7 +92,7 @@ for (const [format, { insets, ...options }] of Object.entries(sizes)) {
     await check('Knack, zwei Stapel');
     await g.until(async () => { for (const id of ['kKeep', 'kNext']) if (await g.shown(id)) await g.press(id); return g.shown('kSwap'); }); // Ein Knack beim Verteilen beendet die Runde sofort.
     await check('Knack, am Zug');
-    await g.until(async () => { if (await g.shown('kSwap')) await g.press((await g.shown('kClose')) ? 'kClose' : 'kPush'); return g.shown('kAfter'); });
+    await g.until(async () => { if (await g.shown('kSwap')) await g.press((await g.shown('kClose')) && !(await g.off('kClose')) ? 'kClose' : 'kPush'); return g.shown('kAfter'); });
     await check('Knack, Ende');
     await g.press('menu');
     await g.until(() => g.shown('title'));
