@@ -3,11 +3,12 @@
 // und schickt jedem Gast nach jedem Zug dessen Sicht und was geschehen ist. Gespielt wird das bei allen gleich (play).
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Knack, KNACK_RULES: RULES, KNACK_TEMPERS, knackScore, decideKnack, scoreText, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, readCards, packCards, turner } = BJ;
+  const { Knack, KNACK_RULES: RULES, KNACK_TEMPERS, knackScore, decideKnack, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, readCards, packCards, turner, T } = BJ;
   const KEY = 'siebzehn-und-vier-knack';
   const SEATS = [0, ...RIVALS];
   const NAMES = { 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', B: 'Bube', D: 'Dame', K: 'König', A: 'Ass' };
   const LIFT = 7;
+  const scoreText = (n) => T(BJ.scoreText(n)); // 30,5 wird auf Englisch 30.5
   const $ = (id) => document.getElementById(id);
 
   // game liefert Bühne, Bewegung und Anzeigen aus main.js.
@@ -110,34 +111,34 @@ globalThis.BJ = globalThis.BJ || {};
     const pause = (ms) => wait(lives[0] < 0 ? ms * 0.4 : ms);
 
     // --- Anzeige ---
-    const name = (seat) => (seat ? game.called(seat) : 'du');
-    const people = (list) => list.map(name).join(', ').replace(/, ([^,]*)$/, ' und $1');
+    const name = (seat) => (seat ? game.called(seat) : T('du'));
+    const people = (list) => list.map(name).join(', ').replace(/, ([^,]*)$/, `${T(' und ')}$1`);
     // Verbform für eine Liste von Plätzen: du, er, ihr, sie
     const verb = (list, du, er, ihr, sie) => (list.length === 1 ? (list[0] ? er : du) : list.includes(0) ? ihr : sie);
     function lifeSigns(seat) {
       const n = lives[seat];
-      if (!(n > 0)) return [n < 0 ? 'raus' : 'schwimmt'];
+      if (!(n > 0)) return [n < 0 ? T('raus') : T('schwimmt')];
       const box = Object.assign(document.createElement('i'), { className: 'lives' });
       box.setAttribute('role', 'img');
-      box.setAttribute('aria-label', `${n} Leben`);
+      box.setAttribute('aria-label', T`${n} Leben`);
       box.append(...Array.from({ length: RULES.lives }, (_, i) => Object.assign(document.createElement('i'), { className: i < n ? 'heart' : 'heart empty' })));
       return [box];
     }
-    const marks = (seat) => (seat === sight.dealer ? [seatMark('', 'G', 'Geber')] : []);
+    const marks = (seat) => (seat === sight.dealer ? [seatMark('', T('G'), 'Geber')] : []);
     function infoText() {
       const { phase, closer, turn: now } = sight;
       if (phase === 'done' || acting >= 0) return '';
-      if (phase === 'choose') return mine ? 'Du gibst: Behältst du diesen Stapel?' : `${upper(name(now))} ${now ? 'gibt und schaut' : 'gibst und schaust'} einen Stapel an`;
-      if (lives[0] < 0) return 'Du bist raus und schaust zu';
-      if (closer >= 0) return mine ? `${upper(name(closer))} hat zugemacht, dein letzter Zug` : `${upper(name(closer))} ${closer ? 'hat' : 'hast'} zugemacht`;
-      return mine && own < 0 && mid < 0 ? 'Tausche, schieb oder mach zu' : '';
+      if (phase === 'choose') return mine ? T('Du gibst: Behältst du diesen Stapel?') : now ? T`${upper(name(now))} gibt und schaut einen Stapel an` : T('Du gibst und schaust einen Stapel an');
+      if (lives[0] < 0) return T('Du bist raus und schaust zu');
+      if (closer >= 0) return mine ? T`${upper(name(closer))} hat zugemacht, dein letzter Zug` : closer ? T`${upper(name(closer))} hat zugemacht` : T('Du hast zugemacht');
+      return mine && own < 0 && mid < 0 ? T('Tausche, schieb oder mach zu') : '';
     }
     function show() {
       const { L } = scene;
       $('kMarks').replaceChildren(...marks(0));
       $('kLives').replaceChildren(...lifeSigns(0));
-      $('kBest').textContent = room ? `Runde ${sight.rounds + (sight.phase === 'done' ? 0 : 1)}` : `Rekord ${save.best}`;
-      $('kStreak').textContent = room ? `Tisch ${room.code}` : `Serie ${save.streak}`;
+      $('kBest').textContent = room ? T`Runde ${sight.rounds + (sight.phase === 'done' ? 0 : 1)}` : T`Rekord ${save.best}`;
+      $('kStreak').textContent = room ? T`Tisch ${room.code}` : T`Serie ${save.streak}`;
       const now = acting >= 0 ? acting : sight.turn;
       for (const seat of RIVALS) {
         showPlate(seat, { hidden: false, parts: [...lifeSigns(seat), ...marks(seat)], active: now === seat, folded: lives[seat] < 0 });
@@ -173,7 +174,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('kCards').replaceChildren(...keys.map((c, n) => {
         const [i, up] = [n % 3, n < 3];
         const b = Object.assign(document.createElement('button'), { className: 'pick' });
-        b.setAttribute('aria-label', `${NAMES[c.key.replace(/^[a-z]+/, '')]}, ${up ? 'Mitte' : 'deine Karte'}`);
+        b.setAttribute('aria-label', `${T(NAMES[c.key.replace(/^[a-z]+/, '')])}, ${up ? T('Mitte') : T('deine Karte')}`);
         b.setAttribute('aria-pressed', i === (up ? mid : own));
         b.onclick = () => pick(i, up, n);
         const s = up ? midSpot(i) : handSpot(i);
@@ -365,23 +366,23 @@ globalThis.BJ = globalThis.BJ || {};
     function resultText({ result: { kind, seat, scores, losers, out, swims, draw }, winner, over: end, lives: left }) {
       const parts = [];
       const hit = [...losers].sort((a, b) => a - b);
-      if (kind !== 'shown') parts.push(`${kind === 'fire' ? 'Feuer' : 'Knack'}! ${upper(name(seat))} ${seat ? 'hat' : 'hast'} ${kind === 'fire' ? 'drei Asse' : scoreText(RULES.knack)}.`);
+      if (kind !== 'shown') parts.push(T`${kind === 'fire' ? T('Feuer') : 'Knack'}! ${upper(name(seat))} ${seat ? T('hat') : T('hast')} ${kind === 'fire' ? T('drei Asse') : scoreText(RULES.knack)}.`);
       const swim = swims.slice().sort((a, b) => a - b);
       const gone = out.slice().sort((a, b) => a - b);
-      const swimText = (list) => `${verb(list, 'schwimmst', 'schwimmt', 'schwimmt', 'schwimmen')} jetzt`;
-      const goneText = (list) => `${verb(list, 'bist', 'ist', 'seid', 'sind')} raus`;
-      if (draw) parts.push('Gleichstand, damit wärt ihr alle raus. Die Runde zählt nicht.');
+      const swimText = (list) => T(verb(list, 'schwimmst jetzt', 'schwimmt jetzt', 'schwimmt nun', 'schwimmen jetzt'));
+      const goneText = (list) => T(verb(list, 'bist raus', 'ist raus', 'seid raus', 'sind raus'));
+      if (draw) parts.push(T('Gleichstand, damit wärt ihr alle raus. Die Runde zählt nicht.'));
       else if (hit.length === 1) {
-        parts.push(`${upper(people(hit))} ${hit[0] ? 'hat' : 'hast'} mit ${scoreText(scores[hit[0]])} am wenigsten und ${gone.length ? goneText(hit) : swim.length ? swimText(hit) : verb(hit, 'verlierst', 'verliert') + ' ein Leben'}.`);
+        parts.push(T`${upper(people(hit))} ${hit[0] ? T('hat') : T('hast')} mit ${scoreText(scores[hit[0]])} am wenigsten und ${gone.length ? goneText(hit) : swim.length ? swimText(hit) : T(verb(hit, 'verlierst ein Leben', 'verliert ein Leben'))}.`);
       } else {
-        const loss = verb(hit, 'verlierst', 'verliert', 'verliert', 'verlieren');
-        if (kind === 'fire') parts.push('Alle anderen verlieren ein Leben.');
-        else parts.push(`${upper(people(hit))} ${verb(hit, 'hast', 'hat', 'habt', 'haben')} mit ${scoreText(scores[hit[0]])} am wenigsten und ${loss} je ein Leben.`);
+        const loss = T(verb(hit, '', '', 'verliert je ein Leben', 'verlieren je ein Leben'));
+        if (kind === 'fire') parts.push(T('Alle anderen verlieren ein Leben.'));
+        else parts.push(T`${upper(people(hit))} ${T(verb(hit, 'hast', 'hat', 'habt', 'haben'))} mit ${scoreText(scores[hit[0]])} am wenigsten und ${loss}.`);
         if (swim.length) parts.push(`${upper(people(swim))} ${swimText(swim)}.`);
         if (gone.length) parts.push(`${upper(people(gone))} ${goneText(gone)}.`);
       }
-      if (winner >= 0) parts.push(`${upper(name(winner))} ${winner ? 'gewinnt' : 'gewinnst'} die Partie!`);
-      else if (end) parts.push(room ? 'Die Partie ist vorbei.' : `Die Partie ist vorbei, du wirst ${['', '', 'Zweiter', 'Dritter', 'Vierter', 'Fünfter'][left.filter((n) => n >= 0).length + 1]}.`);
+      if (winner >= 0) parts.push(winner ? T`${upper(name(winner))} gewinnt die Partie!` : T('Du gewinnst die Partie!'));
+      else if (end) parts.push(room ? T('Die Partie ist vorbei.') : T`Die Partie ist vorbei, du wirst ${T(['', '', 'Zweiter', 'Dritter', 'Vierter', 'Fünfter'][left.filter((n) => n >= 0).length + 1])}.`);
       return parts.join(' ');
     }
     async function finish() {
@@ -391,11 +392,11 @@ globalThis.BJ = globalThis.BJ || {};
       acting = -1;
       await wait(250);
       await reveal();
-      for (const s of RIVALS) notes[s] = stage.hands[s].length ? scoreText(result.scores[s]) : '';
+      for (const s of RIVALS) notes[s] = stage.hands[s].length ? BJ.scoreText(result.scores[s]) : '';
       const before = lives;
       lives = sight.lives;
       show();
-      say(() => `${resultText(last)}${beaten ? ' Neuer Rekord!' : ''}${guest() ? ` ${room.hostName} startet die nächste ${end ? 'Partie' : 'Runde'}.` : ''}`);
+      say(() => `${resultText(last)}${beaten ? T(' Neuer Rekord!') : ''}${guest() ? (end ? T` ${room.hostName} startet die nächste Partie.` : T` ${room.hostName} startet die nächste Runde.`) : ''}`);
       const in0 = before[0] >= 0;
       const best = result.scores.indexOf(max(...result.scores));
       const lines = game.style().knack;
@@ -408,7 +409,7 @@ globalThis.BJ = globalThis.BJ || {};
       await wait(600);
       home();
       if (!guest()) {
-        $('kNext').textContent = end ? 'Neue Partie' : 'Nächste Runde';
+        live('kNext', end ? 'Neue Partie' : 'Nächste Runde');
         $('kAfter').hidden = false;
         $('kNext').focus({ preventScroll: true });
       }
@@ -510,7 +511,7 @@ globalThis.BJ = globalThis.BJ || {};
       save.round = null;
       sheet({
         title: 'Spielstand beschädigt',
-        text: `${all ? 'Die Partie' : 'Die angefangene Runde'} ließ sich nicht wiederherstellen und beginnt neu. Serie (${save.streak}) und Rekord (${save.best}) bleiben.`,
+        text: () => (all ? T`Die Partie ließ sich nicht wiederherstellen und beginnt neu. Serie (${save.streak}) und Rekord (${save.best}) bleiben.` : T`Die angefangene Runde ließ sich nicht wiederherstellen und beginnt neu. Serie (${save.streak}) und Rekord (${save.best}) bleiben.`),
         primary: 'Weiter', onPrimary: () => startRound(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
