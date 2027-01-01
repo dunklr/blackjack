@@ -11,6 +11,10 @@
   --text: max(18px, calc(10 * var(--u)));
   /* Abstand zum oberen Rand für alles, was lesbar sein soll. */
   --clear-top: env(safe-area-inset-top, 0px);
+  /* Abstand zum linken und rechten Rand im Querformat. Dort sitzt am iPhone die Kamerainsel, je nach Drehung links oder rechts.
+     Sie endet 8px vor dem Rand des Insets. Spielt Musik, reicht sie von 108 bis 294 Pixel Höhe. */
+  --clear-left: max(calc(6 * var(--u)), env(safe-area-inset-left, 0px) - 4px);
+  --clear-right: max(calc(6 * var(--u)), env(safe-area-inset-right, 0px) - 4px);
   color-scheme: dark;
 }
 /* Die Claude-App auf dem iPhone zeichnet unter der Statusleiste einen unscharfen Übergang, der knapp 30px
@@ -157,17 +161,16 @@ footer > * { pointer-events: auto; }
   box-shadow: inset 0 0 0 var(--u) #6b3a1c;
 }
 /* Im Querformat steht die Meldung an der Tischkante, damit unten Platz für die Einsätze bleibt. */
-body:not(.narrow) .message { position: fixed; left: 50%; bottom: calc(100% - var(--horizon) * var(--u)); transform: translateX(-50%); width: max-content; max-width: 92vw; }
+body:not(.narrow) .message { position: fixed; left: 50%; bottom: calc(100% - var(--horizon) * var(--u)); transform: translateX(-50%); width: max-content; max-width: min(92vw, calc(100vw - 2 * max(var(--clear-left), var(--clear-right)))); }
 .narrow #bets .btn { padding-inline: calc(4 * var(--u)); }
-/* Im Querformat stehen die Knöpfe unten rechts übereinander, damit sie die Karten in der Mitte nicht verdecken.
-   Rechts liegt am iPhone die Kamera (Inset 59px), sie reicht aber nicht bis in die Ecke. */
+/* Im Querformat stehen die Knöpfe unten rechts übereinander, damit sie die Karten in der Mitte nicht verdecken. */
 body:not(.narrow) :is(#moves, #bets, #pTurn, #pAfter, #sTurn, #sAfter, #aTurn, #aAfter) {
-  position: fixed; right: max(calc(6 * var(--u)), env(safe-area-inset-right, 0px) - 30px); bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom, 0px));
+  position: fixed; right: var(--clear-right); bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom, 0px));
   display: flex; flex-flow: column; align-items: stretch; justify-content: flex-end; gap: calc(4 * var(--u));
 }
 body:not(.narrow) :is(#moves, #bets, #sTurn, #sAfter, #aTurn, #aAfter, #pAfter) .btn { padding-inline: calc(5 * var(--u)); }
 /* Die Meldung unten in der Mitte lässt auf beiden Seiten so viel Platz, wie „Nächste Runde“ braucht. */
-body:not(.narrow) :is(#sMessage, #aMessage) { max-width: calc(100vw - 2 * (max(66 * var(--u), 112px) + 12 * var(--u) + max(0px, env(safe-area-inset-right, 0px) - 30px))); }
+body:not(.narrow) :is(#sMessage, #aMessage) { max-width: calc(100vw - 2 * (max(66 * var(--u), 112px) + 6 * var(--u) + var(--clear-right))); }
 /* Drei übereinander reichen am PC bis an die Schrift unter den Deckeln, darum steht „6 zur 1“ links daneben. */
 body:not(.narrow) #sTurn:has(#sSix:not([hidden])) { display: grid; }
 body:not(.narrow) #sSix { grid-area: 2 / 1; }
@@ -175,7 +178,7 @@ body:not(.narrow) #sSix:not([hidden]) ~ :is(#sStay, #sRoll) { grid-column: 2; }
 body:not(.narrow) #pTurn .btn { padding-block: calc(2 * var(--u)) calc(3 * var(--u)); }
 body:not(.narrow) #bets { display: grid; grid-template-columns: 1fr 1fr; }
 body:not(.narrow) #bets [data-bet='all'] { grid-column: span 2; }
-nav { position: fixed; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; }
+nav { position: fixed; left: var(--clear-left); bottom: calc(4 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; }
 .small { min-height: 32px; padding: calc(1 * var(--u)) 0; background: none; color: #d8bf98; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink); }
 /* Hochformat: in jedem Spiel eine Leiste ganz unten */
 .narrow nav { flex-direction: row; justify-content: space-between; left: calc(8 * var(--u)); right: calc(8 * var(--u)); top: auto; bottom: max(2px, env(safe-area-inset-bottom, 0px) - 8px); }
@@ -198,7 +201,7 @@ nav { position: fixed; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); dis
 #rHistory i { font-style: normal; min-width: 24px; padding: 1px 3px 2px; text-align: center; line-height: 1; text-shadow: none; }
 #rBest, #rStake { line-height: 1; }
 .red { background: #a5242f; } .black { background: #211926; } .green { background: #2f6630; } .plain { background: #6b1c28; }
-#betting { margin-top: auto; display: flex; flex-direction: column; gap: calc(3 * var(--u)); padding: 0 90px calc(4 * var(--u)); }
+#betting { margin-top: auto; display: flex; flex-direction: column; gap: calc(3 * var(--u)); padding: 0 max(90px, env(safe-area-inset-left, 0px) + 55px) calc(4 * var(--u)); }
 #board { display: grid; gap: 2px; padding: 2px; background: #d3a04a; box-shadow: 0 0 0 var(--u) var(--ink); width: 100%; max-width: 980px; margin: 0 auto; grid-template: repeat(5, clamp(32px, calc(15 * var(--u)), 58px)) / repeat(14, 1fr); }
 .field { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; font: inherit; line-height: 1; color: #fff3d4; cursor: pointer; }
 .field:hover { filter: brightness(1.2); }
@@ -253,10 +256,11 @@ body:not(.narrow) #pHand { transform: translateX(-100%); }
 #pRaises [aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 .narrow #pTurn { flex-direction: column; align-items: center; }
 /* Im Querformat links die Höhe in zwei Spalten, rechts daneben die Züge */
-body:not(.narrow) #pTurn { flex-direction: row; gap: calc(5 * var(--u)); }
+/* Es liegt tiefer als die anderen Knöpfe, sonst verdeckt es am iPhone den Topf. Der Strich am unteren Rand sitzt nur in der Mitte. */
+body:not(.narrow) #pTurn { flex-direction: row; gap: calc(5 * var(--u)); bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom, 0px) - 11px); }
 body:not(.narrow) #pTurn .row { display: grid; grid-auto-rows: 1fr; gap: calc(3 * var(--u)); }
 /* Beim Aufdecken zählen auch deine Karten: Meldung und Knopf stehen rechts davon. */
-body:not(.narrow) #pokerPage footer { flex-flow: column; align-items: flex-end; padding-right: max(calc(6 * var(--u)), env(safe-area-inset-right, 0px) - 30px); }
+body:not(.narrow) #pokerPage footer { flex-flow: column; align-items: flex-end; padding-right: var(--clear-right); }
 body:not(.narrow) #pMessage { max-width: max(calc(104 * var(--u)), 205px); }
 body:not(.narrow) #pAfter { position: static; }
 body:not(.narrow) #pRaises { grid-template-columns: 1fr 1fr; }
@@ -359,7 +363,7 @@ body:not(.narrow) #aInfo { max-width: calc(72 * var(--u)); }
 main > #sheet { inset: 50% auto auto 50%; transform: translate(-50%, -50%); text-align: center; }
 .panel h2 { font-size: calc(28.667 * var(--u)); line-height: 0.9; color: #84202c; }
 .panel p { margin: calc(4 * var(--u)) 0 calc(8 * var(--u)); text-wrap: pretty; }
-dialog.panel { inset: var(--clear-top) 0 env(safe-area-inset-bottom, 0px); margin: auto; max-height: calc(100dvh - 24px - var(--clear-top) - env(safe-area-inset-bottom, 0px)); overflow: auto; font-size: max(18px, calc(8 * var(--u))); user-select: text; }
+dialog.panel { max-width: calc(100vw - 2 * max(12px, env(safe-area-inset-left, 0px))); inset: var(--clear-top) 0 env(safe-area-inset-bottom, 0px); margin: auto; max-height: calc(100dvh - 24px - var(--clear-top) - env(safe-area-inset-bottom, 0px)); overflow: auto; font-size: max(18px, calc(8 * var(--u))); user-select: text; }
 dialog::backdrop { background: rgb(12 5 10 / 0.6); }
 dialog h3 { font-weight: 400; font-size: 1.25em; margin-top: calc(4 * var(--u)); }
 dialog ul { padding-left: 1.2em; margin: calc(3 * var(--u)) 0 calc(6 * var(--u)); }

@@ -54,7 +54,7 @@ globalThis.BJ = globalThis.BJ || {};
     const stepOf = (n) => { const { L } = scene; return n > 1 ? min(CARD_W + 2, floor(((L.wide ? min(250, L.W - 100) : L.W - 10) - CARD_W) / (n - 1))) : 0; };
     const widthOf = (n) => stepOf(n) * (n - 1) + CARD_W;
     // Im Querformat liegt deine Hand zwischen Karten und Knöpfen. Ist es eng, rücken die Karten dafür nach links, aber nicht unter das Menü.
-    const handLeft = () => { const { L } = scene; return min(L.cx + 140, L.W - 6 - max(57, ceil(99 / L.u)) - 52); };
+    const handLeft = () => { const { L } = scene; return min(L.cx + 128, L.W - 6 - max(57, ceil(99 / L.u)) - 52); };
     function rowX(n) {
       const { L } = scene;
       const mid = L.cx - widthOf(n) / 2;

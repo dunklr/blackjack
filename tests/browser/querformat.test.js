@@ -5,7 +5,7 @@ import { start, close } from './hilfe.js';
 
 after(close);
 // Was sichtbare Knöpfe verdecken. Die eigenen Karten und Würfel liegen auf der Bühne, ihr Platz kommt von den Klickflächen oder aus der Szene.
-const covered = (g) => g.page.evaluate(() => {
+const covered = (g, island) => g.page.evaluate((isle) => {
   const box = (e) => e.getBoundingClientRect();
   const all = (q) => [...document.querySelectorAll(q)].filter((e) => box(e).width > 0);
   const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -17,8 +17,12 @@ const covered = (g) => g.page.evaluate(() => {
     for (const e of all('.pick, .die, .note, .total, .message, .seat, #aInfo, #sPile, #pPot, nav .small')) if (hit(r, box(e))) found.push(`${b.id || b.textContent} auf ${e.id || e.className}`);
     for (const o of buttons) if (o !== b && hit(r, box(o))) found.push(`${b.id} auf ${o.id}`);
   }
+  // Die Kamerainsel am iPhone, mit laufender Musik verlängert, aus einem Bild von Max' Gerät gemessen. Sie kann links oder rechts sitzen.
+  if (isle) for (const [left, right] of [[14, 51], [innerWidth - 51, innerWidth - 14]]) {
+    for (const e of all('button, output, .message, .note, .seat, .fighter span, .fighter b, #speech, dialog[open] li, dialog[open] p')) if (hit({ left, right, top: 108, bottom: 294 }, box(e))) found.push(`Insel auf ${e.id || e.textContent}`);
+  }
   return found;
-});
+}, island);
 const sizes = { iPhone: { size: { width: 874, height: 402 }, touch: true, insets: { left: 59, right: 59, bottom: 21 } }, 'kleines Handy': { size: { width: 667, height: 375 }, touch: true }, PC: {}, 'Full HD': { size: { width: 1920, height: 1080 } }, 'fast quadratisch': { size: { width: 1024, height: 768 } } };
 
 for (const [format, { insets, ...options }] of Object.entries(sizes)) {
@@ -29,8 +33,13 @@ for (const [format, { insets, ...options }] of Object.entries(sizes)) {
     const any = (...ids) => g.until(async () => { for (const id of ids) if (await g.shown(id)) return true; return false; });
     // Prüft denselben Moment in allen Stilen.
     const check = async (what) => {
-      for (let i = 0; i < styles; i++) { assert.deepEqual(await covered(g), [], `${what}, Stil ${i}`); await g.nextStyle(); await g.press('showStyles'); await g.run(50); }
+      for (let i = 0; i < styles; i++) { assert.deepEqual(await covered(g, !!insets), [], `${what}, Stil ${i}`); await g.nextStyle(); await g.press('showStyles'); await g.run(50); }
     };
+    assert.deepEqual(await covered(g, !!insets), [], 'Hauptmenü');
+    await g.press('roulette');
+    await g.run(500);
+    await check('Roulette');
+    await g.press('menu');
     await g.press('play');
     await any('bets');
     await check('Einsatz');
@@ -42,6 +51,9 @@ for (const [format, { insets, ...options }] of Object.entries(sizes)) {
     await g.press('poker');
     await any('pTurn');
     await check('Poker');
+    await g.press('showRanks');
+    assert.deepEqual(await covered(g, !!insets), [], 'Pokerblätter');
+    await g.page.evaluate(() => document.getElementById('ranks').close());
     await g.until(async () => { if (await g.shown('pTurn')) await g.press('pCall'); return g.shown('pAfter'); });
     await check('Poker, Ende');
     await g.press('menu');
