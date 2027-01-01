@@ -635,7 +635,10 @@ test('Blackjack: Die Bank sitzt oben in der Mitte, die Spieler im Halbkreis daru
   await until(all, async () => { for (const g of all) await tap(g, PAGES.jack.play); return (await Promise.all(all.map((g) => ended(g, PAGES.jack)))).every(Boolean); }, 1500);
   await check();
   // Im Querformat liegen Meldung und Knöpfe rechts neben allen Karten.
-  const [cards, text] = await b.page.evaluate(() => ['jSeat4', 'jMessage'].map((id) => document.getElementById(id).getBoundingClientRect()).map((r) => [r.left, r.right]));
-  assert.ok(text[0] >= cards[1], 'Meldung rechts neben den Karten');
+  const [cards, text] = await b.page.evaluate(() => {
+    const [seat, message] = ['jSeat4', 'jMessage'].map((id) => document.getElementById(id).getBoundingClientRect());
+    return [seat.x + seat.width / 2 + 23 * parseFloat(document.documentElement.style.getPropertyValue('--u')), message.left]; // Die Karten reichen 23 Kunstpixel zur Seite.
+  });
+  assert.ok(text >= cards, 'Meldung rechts neben den Karten');
   await clean(all);
 });
