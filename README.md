@@ -6,7 +6,7 @@ Ein Tipp auf **Stil** öffnet auf dem Startbild und jederzeit im Spiel ein klein
 
 - **Mittelalter:** Panzerhand, Burg und Schenke, altdeutsche Karten, Goldmünzen.
 - **Agenten-Casino:** Smokinghand mit Armbanduhr, Filztisch, französische Karten, Chips. Alle Figuren sind frei erfunden.
-- **Raumstation:** Hand im Raumanzug, die Bar „Zur letzten Boje“ mit Blick auf Planeten, Hologrammkarten, Credits. Auch hier ist alles frei erfunden.
+- **Raumstation:** Hand im Raumanzug, die Bar „Zur letzten Boje“ mit Blick auf Planeten, Bordausweise als Karten, Credits. Auch hier ist alles frei erfunden.
 - **Piratenschiff:** Tätowierte Hand, vier Räume unter Deck bei Laternenlicht, Karten mit Anker, Totenkopf, Herz und Dublone. Auch hier ist alles frei erfunden.
 
 ## Spielen
@@ -62,7 +62,7 @@ Das Würfelspiel aus der Kneipe gegen alle vier Gegner: drei Würfel, ein Becher
 | Straße (aus einem Wurf) | 2 |
 | Alles andere | 1 |
 
-Der Erste gibt mit seinen Würfen vor, wie oft die anderen höchstens dürfen. Vor jedem weiteren Wurf wählt man frei, welche Würfel offen liegen bleiben und welche neu geworfen werden. Alle Würfe liegen offen, bei jedem Spieler, nur der letzte erlaubte nicht. Wer früher aufhört, zeigt also, was er hat. Der letzte erlaubte Wurf (der dritte, oder ein früherer, wenn der Erste weniger vorgibt) bleibt auch für den Werfer verdeckt, bis alle aufdecken. Was der Erste vor dem Stehenlassen gezeigt hat, bleibt offen. Stammen zwei Sechsen aus demselben Wurf, darf eine zur Eins gedreht werden, wenn man danach noch einmal würfelt. **Mit ist Shit:** Bei gleichem Wurf ist schlechter dran, wer später dran war. **Dunkel im Ersten** darf ansagen, wer beginnt: ein Wurf für jeden, niemand schaut nach, aufgedeckt wird nacheinander, und die Deckel zählen doppelt. Ist der Stapel leer, gibt der Beste seine Deckel an den Schlechtesten ab, und wer keine hat, ist raus. Die Gegner richten sich nach dem, was offen liegt, verdeckte Würfe kennen sie nicht. Auch das prüft ein Test.
+Der Erste gibt mit seinen Würfen vor, wie oft die anderen höchstens dürfen. Vor jedem weiteren Wurf wählt man frei, welche Würfel offen liegen bleiben und welche neu geworfen werden. Alle Würfe liegen offen, bei jedem Spieler, nur der letzte erlaubte nicht. Wer früher aufhört, zeigt also, was er hat. Der letzte erlaubte Wurf (der dritte, oder ein früherer, wenn der Erste weniger vorgibt) bleibt auch für den Werfer verdeckt, bis alle aufdecken. Was der Erste vor dem Stehenlassen gezeigt hat, bleibt offen. Stammen zwei Sechsen aus demselben Wurf, darf eine zur Eins gedreht werden, wenn man danach noch einmal würfelt. **Mit ist Shit:** Bei gleichem Wurf ist schlechter dran, wer später dran war. **Dunkel im Ersten** darf ansagen, wer beginnt: ein Wurf für jeden, niemand schaut nach, aufgedeckt wird nacheinander, und die Deckel zählen doppelt. Ist der Stapel leer, gibt der Beste seine Deckel an den Schlechtesten ab, und wer keine hat, ist raus. Die Gegner richten sich nach dem, was offen liegt, verdeckte Würfe kennen sie nicht. Auch das prüft ein Test. Manchmal verschätzen sie sich wie Menschen: Sie würfeln einen guten Wurf noch mal oder lassen einen schwachen liegen, je nach Gegner bei 1 bis 6 Prozent der Entscheidungen (`slip` in `js/schock.js`). Zwei Sechsen übersehen oder den falschen Würfel behalten passiert fast nie.
 
 ### Arschloch
 

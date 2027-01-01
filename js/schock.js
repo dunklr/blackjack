@@ -307,10 +307,18 @@ globalThis.BJ = globalThis.BJ || {};
 
   // greed: wie sehr der Gegner den höchsten Wurf will, dark: Lust auf „Dunkel im Ersten“
   // play: Unlust, als Erster nach einem Wurf Schluss zu machen. Rechnerisch lohnt sich das oft, macht die Runden aber eintönig.
-  const SCHOCK_TEMPERS = [{ greed: 0.2, dark: 0.16, play: 0.11 }, { greed: 0.05, dark: 0.05, play: 0.06 }, { greed: 0.6, dark: 0.3, play: 0.18 }, { greed: 0.15, dark: 0.1, play: 0.09 }];
+  // slip: wie oft ein Gegner sich verschätzt (siehe playSchock)
+  const SCHOCK_TEMPERS = [
+    { greed: 0.2, dark: 0.16, play: 0.11, slip: 0.06 },
+    { greed: 0.05, dark: 0.05, play: 0.06, slip: 0.03 },
+    { greed: 0.6, dark: 0.3, play: 0.18, slip: 0.04 },
+    { greed: 0.15, dark: 0.1, play: 0.09, slip: 0.01 },
+  ];
+  const BLUNDER = 0.05; // Anteil der groben Patzer an slip
 
   // Verlieren kostet Deckel, gewinnen bringt erst etwas, wenn der Stapel leer ist.
-  function decideSchock(view, temper) {
+  // again: Stehenlassen kommt nicht in Frage, gesucht ist der beste weitere Wurf.
+  function decideSchock(view, temper, again = false) {
     const { dice, sixes, whole, used, limit, first, others, pile } = view;
     const gain = temper.greed * (pile ? 0.4 : 1.6);
     const memo = new Map();
@@ -322,6 +330,7 @@ globalThis.BJ = globalThis.BJ || {};
       return below(spread, value, o.before ? 0 : 1); // Bei Gleichstand ist der Spätere schlechter dran
     });
     const stop = (value, n) => {
+      if (again && n === used) return -Infinity;
       const t = first ? n : limit; // Der Erste begrenzt mit dem Stehenlassen auch die anderen
       const key = value * 10 + t;
       if (!memo.has(key)) {
@@ -337,8 +346,31 @@ globalThis.BJ = globalThis.BJ || {};
     const m = solver(limit, stop)(at.map((i) => dice[i]), used, whole, sixes.length > 0);
     return m.move === 'stay' ? m : { move: 'roll', hold: m.hold.map((i) => at[i]), six: m.six < 0 ? -1 : at[m.six], worth: m.worth };
   }
+
+  // Der Zug, den der Gegner wirklich macht: meistens der beste, manchmal verschätzt er sich wie ein Mensch.
+  // Er würfelt einen guten Wurf noch mal oder lässt einen schwachen liegen. Was die Runde ihm sofort sagen würde,
+  // passiert fast nie: zwei Sechsen übersehen oder den falschen Würfel behalten.
+  function playSchock(view, temper, rng = Math.random) {
+    const best = decideSchock(view, temper);
+    const { dice, whole, used, limit, others } = view;
+    const { value } = rate(dice, whole);
+    const luck = rng();
+    if (used >= limit || value >= 800 || luck >= temper.slip * (1 + BLUNDER)) return best; // Schock und General wirft keiner weg
+    const sixes = best.six >= 0;
+    if (luck < temper.slip) {
+      if (best.move === 'stay') return decideSchock(view, temper, true);
+      // Liegt alles andere schon offen und besser da, bleibt keiner stehen.
+      const lost = others.every((o) => o.before && o.dice.length === 3 && rate(o.dice, o.whole).value >= value);
+      return sixes || lost ? best : { move: 'stay' };
+    }
+    if (sixes) return decideSchock({ ...view, sixes: [] }, temper);
+    if (best.move === 'stay' || !best.hold.length) return best;
+    const wrong = best.hold.at(-1);
+    const free = [0, 1, 2].filter((i) => !best.hold.includes(i) && dice[i] !== dice[wrong]).sort((a, b) => dice[b] - dice[a]);
+    return free.length ? { ...best, hold: [...best.hold.slice(0, -1), free[0]] } : best;
+  }
   // Wer wenig Deckel hat, traut sich eher.
   const callsDark = (view, temper, rng = Math.random) => rng() < temper.dark * (view.lids < view.most ? 1.5 : 0.6);
 
-  Object.assign(BJ, { Schock, SCHOCK_LIDS: LIDS, SCHOCK_TEMPERS, rateDice: rate, decideSchock, callsDark });
+  Object.assign(BJ, { Schock, SCHOCK_LIDS: LIDS, SCHOCK_TEMPERS, rateDice: rate, decideSchock, playSchock, callsDark });
 }

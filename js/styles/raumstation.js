@@ -1,4 +1,4 @@
-// Stil "Raumstation": die Bar „Zur letzten Boje“ und drei Decks dahinter, Hologrammkarten, Raumanzug. Alle Figuren sind frei erfunden.
+// Stil "Raumstation": die Bar „Zur letzten Boje“ und drei Decks dahinter, Bordausweise als Karten, Raumanzug. Alle Figuren sind frei erfunden.
 globalThis.BJ = globalThis.BJ || {};
 {
   const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, head, torso, wear, both, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY, propX, dealer } = BJ;
@@ -366,39 +366,81 @@ globalThis.BJ = globalThis.BJ || {};
     return { s, glow: [[-10, -57], [9, -57]], glowColors: ['#2cc4d4', '#e8fffc'], mouth: [0, -48, 9, '#86f0ee', '#14849a'], smile: true };
   }
 
-  // --- Hologrammkarten ---
-  const SUITS = {
-    herz: ['herz', ['#7a1048', '#d8287c', '#ff4f9a', '#ffb0d4']], schellen: ['karo', ['#7a3406', '#d86c14', '#ff9a34', '#ffdc98']],
-    laub: ['pik', ['#0a4a7c', '#1c8cd8', '#38c4ff', '#c0f0ff']], eichel: ['kreuz', ['#1a6424', '#3cac3c', '#70e058', '#d8ffb8']],
-  };
+  // --- Karten: Bordausweise mit farbigem Kopf, Passbild und Strichcode ---
+  const EDGE = '#101830';
+  const SHAPES = { herz: 'herz', schellen: 'karo', laub: 'pik', eichel: 'kreuz' };
   const SMALL = {
     herz: ['.##.##.', '#######', '#######', '#######', '.#####.', '..###..', '...#...'], schellen: ['...#...', '..###..', '.#####.', '#######', '.#####.', '..###..', '...#...'],
     laub: ['...#...', '..###..', '.#####.', '#######', '#######', '##.#.##', '..###..'], eichel: ['..###..', '..###..', '##.#.##', '#######', '#######', '...#...', '..###..'],
   };
-  function face(suit, rank) {
-    const [shape, neon] = SUITS[suit];
-    const p = BJ.blankCard(neon[1], '#0a1024', neon[3], neon[0]);
-    // Dunkles Glas mit Zeilen wie auf einem Bildschirm
-    for (let y = 2; y < CH - 2; y++) for (let x = 2; x < CW - 2; x++) p.set(x, y, dithered(y & 1 ? ['#0c1430', '#121c40', '#1a2854'] : ['#080e22', '#0c1430', '#121c40'], 2.2 - (x + y) * 0.035, x, y));
-    if (BJ.isFigure(rank)) {
-      BJ.figure(p, rank, 9, 15, { k: '#0a1024', R: neon[1], y: neon[2], h: neon[3], r: '#ffffff', s: neon[3], S: neon[2], p: neon[2], w: '#ffffff', W: neon[3], d: neon[0], e: neon[3], H: neon[0] });
-      p.rect(1, CH - 1, CW - 2, 1, neon[1]);
-      p.rect(CW - 1, 1, 1, CH - 2, neon[1]);
-    } else BJ.symbol(p, shape, 11, 18, 15, 16, neon);
-    p.bitmap(3, 3, BJ.GLYPHS[rank], { '#': '#ffffff' });
-    p.bitmap(3, 11, SMALL[suit], { '#': neon[2] });
+  // Besatzung: linke Hälfte mit Mittelspalte. w Anzug, W Schatten, R Farbe, k Linie, s Haut, H Haar, y Metall
+  const mirror = (rows) => rows.map((r) => r + [...r.slice(0, -1)].reverse().join(''));
+  const CREW = {
+    B: mirror([ // Pilot im Helm
+      '.......kkkk', '.....kkwwwR', '....kwwwwwR', '...kwwwwwwR', '...kwwkkkkk', '..kwwkvvvvv', '..kwwkvhhvv', '..kwkkkkkkk', '..kwkssssss', '..kwksskkss', '..kWksskkss',
+      '..kWkssssss', '..kWkssssSS', '...kWksssrr', '...kWkkssss', '....kWWkkkk', '.....kkWWWW', '...kkykkkkk', '..kRRyyyyyy', '.kRRRRkkkkk', 'kRRRRRRRRRw', 'kRRwwRRRRRw', 'kRRwwRRRRRw', 'kRRRRRRRRRw', 'kRRRRRRRRRw', 'kRRRRRRRRRw',
+    ]),
+    D: mirror([ // Kommandantin mit Dutt und Sprechgarnitur
+      '........kkk', '.......kHHH', '.......kHhH', '......kkkkk', '....kkHHHHH', '...kHHHhHHH', '...kHHhHHHH', '..kHHHHHHss', '..kHHHsssss', '..kHsskksss', '..yysskksss',
+      '..yyspsssss', '..kHsssssSS', '...kHsssrrr', '...kkkssssS', '.....kkkSSS', '.......kSSS', '....kkkywww', '..kkRRRkyww', '.kRRRRRRkyw', 'kRRyRyRRRky', 'kRRRRRRRRRk', 'kRRRRRRRRRk', 'kRRwRRRRRRk', 'kRRwRRRRRRk', 'kRRwRRRRRRk',
+    ]),
+    K: mirror([ // Kapitän mit Schirmmütze und Bart
+      '......kkkkk', '....kkRRRRR', '...kRRRRRRy', '..kRRRRRRyh', '..kRRRRRRRy', '...kyyyyyyy', '..kkkkkkkkk', '....kkkkkkk', '...kgssssss', '...kgsskkss', '...kgsskkss', '...kggsssss',
+      '...kgggsSSS', '...kggggggg', '....kgggrrr', '....kgggggg', '.....kggggg', '...kkkkgggg', '.kkyyyRkkgg', 'kyyyyyRRRkk', 'kyykykRRRRw', 'kRRRRRRRRRw', 'kRRRRRRRRyw', 'kRRRRRRRRRw', 'kRRRRRRRRyw', 'kRRRRRRRRRw',
+    ]),
+  };
+  const PEOPLE = { k: '#0c1024', w: '#f4f8fa', W: '#a8b6c8', v: '#2b6f9c', h: '#a8ecff', s: '#eab48c', S: '#c48460', p: '#e88f7a', r: '#a83c48', H: '#3c2440', y: '#f0b848', g: '#d4dce4' };
+  // Brustbild, auf das Passbild beschnitten
+  function crew(p, rank, robe) {
+    const shine = { D: '#7a4a7c', K: '#fff4c0' }[rank] || PEOPLE.h; // Haar, Mützenstern oder Visier
+    p.bitmap(11, 15, CREW[rank].slice(0, 25).map((row) => row.slice(2, 20)), { ...PEOPLE, R: robe, h: shine });
+  }
+  // Höhere Ziffern: zwei Zeilen doppelt
+  const tall = (g) => g.flatMap((r, i) => (i === 1 || i === 5 ? [r, r] : [r]));
+
+  // Je Farbe: Kopf, Glanz, Schatten, Hintergrund im Passbild
+  const PASS = {
+    herz: ['#b81448', '#e03868', '#6c0828', '#f8d4dc'], schellen: ['#d05800', '#f48420', '#7c3000', '#fce0c0'],
+    laub: ['#1c3c9c', '#3c68d0', '#0c1c58', '#d0dcf8'], eichel: ['#08703c', '#20a058', '#04401f', '#cceed4'],
+  };
+  function blankPass(top, hi, dark) {
+    const p = BJ.blankCard(EDGE, '#eef4f6', '#ffffff', '#a8b8c8');
+    for (let y = 2; y < CH - 2; y++) for (let x = 2; x < CW - 2; x++) p.set(x, y, (x + y * 2) % 7 === 0 ? '#e2eaee' : '#eef4f6');
+    p.rect(1, 1, CW - 2, 13, top); p.rect(1, 1, CW - 2, 1, hi); p.rect(1, 13, CW - 2, 1, dark);
+    // Abgeschrägte Ecke oben rechts
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5 - i; j++) { const at = ((i) * CW + CW - 1 - j) * 4; p.d[at + 3] = 0; }
+    for (let i = 0; i < 6; i++) p.set(CW - 6 + i, i, EDGE);
     return p;
   }
-  // Rückseite: Planet mit drei Umlaufbahnen
-  function back() {
-    const p = BJ.blankCard('#1a9ab0', '#0a1024', '#a0f4f4', '#0a4a5a');
-    for (let y = 2; y < CH - 2; y++) for (let x = 2; x < CW - 2; x++) {
-      const d = Math.hypot(x - 15, (y - 21) / 1.35);
-      const orbit = [5.5, 9.5, 13].some((r) => Math.abs(d - r) < 0.45);
-      p.set(x, y, orbit ? '#14849a' : (x * 7 + y * 11) % 53 === 0 ? '#e8fffc' : y & 1 ? '#0e1836' : '#0a1024');
+  function face(suit, rank) {
+    const [top, hi, dark, soft] = PASS[suit];
+    const p = blankPass(top, hi, dark);
+    if (BJ.isFigure(rank)) {
+      // Passbild
+      p.rect(10, 15, 20, 26, EDGE); p.rect(11, 16, 18, 24, soft);
+      for (let y = 16; y < 40; y += 4) p.rect(11, y, 18, 1, '#ffffff');
+      crew(p, rank, top);
+    } else {
+      BJ.symbol(p, SHAPES[suit], 11, 16, 17, 19, [dark, top, top, hi]);
+      [...'11010011010111001'].forEach((c, i) => { if (c === '1') p.rect(11 + i, 37, 1, 3, EDGE); }); // Strichcode
     }
-    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, y) < 4.4) p.set(15 + x, 21 + y, dithered(PLANETS.ring, 3.4 - (x + y) * 0.4, x, y));
-    for (const [x, y] of [[24, 17], [9, 31], [15, 38]]) p.rect(x, y, 2, 2, '#ffc090');
+    // Leuchtpunkte am Rand
+    for (const y of [26, 30, 34, 38]) p.rect(4, y, 3, 2, y === 26 ? top : '#b8c6d2');
+    const digits = tall(BJ.GLYPHS[rank]);
+    p.bitmap(4, 4, digits, { '#': dark });
+    p.bitmap(3, 3, digits, { '#': '#ffffff' });
+    p.bitmap(2, 16, SMALL[suit], { '#': top });
+    for (let x = 15; x < 24; x += 3) p.rect(x, 6, 2, 2, hi);
+    return p;
+  }
+  function back() {
+    const p = blankPass('#22304c', '#5c7098', EDGE);
+    for (let y = 14; y < CH - 2; y++) for (let x = 2; x < CW - 2; x++) p.set(x, y, (x + y) % 8 < 4 ? '#e4ecf0' : '#d2dee6');
+    // Goldener Chip, Boje, Warnstreifen
+    p.rect(4, 4, 9, 7, '#7c4c14'); p.rect(5, 5, 7, 5, '#f0b848'); p.rect(8, 5, 1, 5, '#7c4c14'); p.rect(5, 7, 7, 1, '#7c4c14');
+    for (let x = 15; x < 24; x += 3) p.rect(x, 6, 2, 2, '#38d0e0');
+    p.bitmap(8, 17, ['......kkk......', '......kyk......', '......kkk......', '.c.....k.....c.', 'c..c..kkk..c..c', 'c..c.kwwwk.c..c', 'c..c.kwwwk.c..c', '.c..kooooook.c.', '....kooooook...', '...kwwwwwwwk...', '...kwwwwwwwk...', '..koooooooook..', '..koooooooook..', '..kkkkkkkkkkk..', '.b.bbb.bbb.bb.b'], { k: EDGE, y: '#ffe08c', w: '#ffffff', o: '#f06020', c: '#1890a8', b: '#1890a8' });
+    for (let x = 2; x < CW - 2; x++) for (let y = 36; y < CH - 2; y++) p.set(x, y, (x + y) % 8 < 4 ? '#f0a820' : EDGE);
     return p;
   }
 

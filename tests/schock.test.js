@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../js/schock.js';
 
-const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark } = globalThis.BJ;
+const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, playSchock, callsDark } = globalThis.BJ;
 // Würfel in fester Reihenfolge
 const loaded = (...dice) => { const list = dice.flat(); return () => { if (!list.length) throw new Error('keine Würfel mehr'); return (list.shift() - 0.5) / 6; }; };
 const table = (state, ...dice) => { const g = new Schock({ begin: 0, ...state }, loaded(...dice)); g.start(); return g; };
@@ -245,6 +245,68 @@ test('Gegner spielen vernünftig', () => {
   const six = at([6, 1, 6], 1, 3);
   assert.ok(six.six === 0 || six.six === 2);
   assert.deepEqual(six.hold, [1]);
+});
+
+// Ein Platz vor einer Entscheidung, die vier anderen kommen noch.
+const facing = (dice, more = {}) => ({
+  dice, sixes: [0, 1, 2].filter((i) => dice[i] === 6 && dice.filter((d) => d === 6).length > 1), whole: true, used: 1, limit: 3, first: false,
+  pile: 5, lids: 0, others: Array(4).fill({ used: 0, dice: [], whole: true, before: false }), ...more,
+});
+const host = SCHOCK_TEMPERS[0];
+const slips = () => 0; // würfelt immer den Fehler
+const rarely = () => host.slip * 1.01; // knapp darüber: nur die ganz seltenen Fehler
+
+test('Gegner patzen so oft wie ausgemacht: Wirt 6, Ritter 4, Mönch 3, Tod 1 Prozent', () => {
+  // Reihenfolge am Tisch: Wirt, Mönch, Ritter, Tod
+  assert.deepEqual(SCHOCK_TEMPERS.map((t) => t.slip), [0.06, 0.03, 0.04, 0.01]);
+  for (const temper of SCHOCK_TEMPERS) {
+    const view = facing([6, 5, 3], { limit: 2, others: [{ used: 1, dice: [6, 5, 4], whole: true, before: true }, { used: 0, dice: [], whole: true, before: false }] });
+    const best = decideSchock(view, temper).move;
+    let odd = 0;
+    for (let i = 0; i < 1000; i++) if (playSchock(view, temper, () => (i + 0.5) / 1000).move !== best) odd++;
+    assert.equal(odd, Math.round(temper.slip * 1000));
+  }
+});
+
+test('Ohne Patzer spielen die Gegner wie gerechnet', () => {
+  for (const dice of [[6, 1, 6], [2, 2, 1], [6, 5, 4], [1, 4, 3]]) assert.deepEqual(playSchock(facing(dice), host, () => 0.99), decideSchock(facing(dice), host));
+});
+
+test('Zu gierig: ein guter Wurf kommt noch mal in den Becher', () => {
+  const view = facing([6, 5, 4], { limit: 2 });
+  assert.equal(decideSchock(view, host).move, 'stay');
+  const m = playSchock(view, host, slips);
+  assert.equal(m.move, 'roll');
+  assert.ok(m.hold.length < 3);
+});
+
+test('Zu früh zufrieden: ein schwacher Wurf bleibt stehen', () => {
+  assert.equal(decideSchock(facing([4, 3, 1]), host).move, 'roll');
+  assert.equal(playSchock(facing([4, 3, 1]), host, slips).move, 'stay');
+});
+
+test('Kein Gegner wirft einen Schock oder General aus Versehen weg', () => {
+  for (const dice of [[1, 1, 1], [1, 6, 1], [2, 1, 1], [2, 2, 2], [6, 6, 6]]) {
+    for (const rng of [slips, rarely]) assert.deepEqual(playSchock(facing(dice), host, rng), decideSchock(facing(dice), host));
+  }
+});
+
+test('Zwei Sechsen lässt keiner vorschnell liegen', () => {
+  assert.ok(playSchock(facing([6, 1, 6]), host, slips).six >= 0);
+});
+
+test('Keiner bleibt bei einem Wurf, der offen schon verloren hat', () => {
+  const view = facing([4, 3, 1], { limit: 2, others: [{ used: 1, dice: [6, 5, 3], whole: true, before: true }, { used: 1, dice: [5, 4, 2], whole: true, before: true }] });
+  assert.equal(playSchock(view, host, slips).move, 'roll');
+});
+
+test('Ganz selten: Sechsen übersehen oder den falschen Würfel behalten', () => {
+  assert.equal(playSchock(facing([6, 1, 6]), host, rarely).six ?? -1, -1);
+  const view = facing([5, 1, 3]);
+  assert.deepEqual(decideSchock(view, host).hold, [1]);
+  assert.deepEqual(playSchock(view, host, rarely).hold, [0]);
+  // Höchstens 3 von 1000 Entscheidungen
+  assert.equal(playSchock(facing([6, 1, 6]), host, () => host.slip + 0.0031).six >= 0, true);
 });
 
 test('Tausend Partien: 13 Deckel bleiben 13, jede Partie endet mit einem Verlierer', () => {
