@@ -425,6 +425,11 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Mau Mau. Ganz ohne doppelten Boden.', 'Sie hätten passen sollen. Ach nein, geht ja nicht.', 'Mau Mau. Der Abend gehört mir.'],
       lose: ['Elegant abgelegt.', 'Diesmal hatten Sie die besseren Karten.', 'Ich verlange eine Revanche.'],
     },
+    luegen: {
+      win: ['Ihr Gesicht verrät Sie.', 'Ich habe natürlich nie gelogen.', 'Leere Hände, reines Gewissen.'],
+      lose: ['Ein Pokergesicht. Mein Kompliment.', 'Sie lügen beruflich, nehme ich an?', 'Ich habe Ihnen jedes Wort geglaubt.'],
+      caught: ['Das hätte ich Ihnen nicht geraten.', 'Alles für Sie. Mit besten Grüßen.', 'Sie haben geblinzelt.'],
+    },
     schock: {
       dark: ['Dunkel im Ersten.', 'Dunkel. Verdeckt arbeite ich am besten.', 'Dunkel. Nervös?'],
       win: ['Der Deckel geht an Sie.', 'Setzen Sie es auf die Spesen.', 'Auf Ihr Wohl. Und Ihre Rechnung.', 'Wie gewonnen, so zerronnen.'],

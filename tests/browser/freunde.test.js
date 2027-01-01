@@ -649,7 +649,7 @@ test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem
   for (const g of all) await watch(g);
   const figures = () => Promise.all(all.map((g) => g.page.evaluate(() => window.hand && window.hand.fits && window.hand.figure)));
   await h.press('fGo');
-  for (const game of ['arsch', 'mau', 'schock', 'poker', 'jack', 'roulette']) {
+  for (const game of ['arsch', 'schock', 'poker', 'jack', 'roulette', 'luegen', 'mau']) {
     if (game !== 'arsch') { await h.press('showTable'); await pickGame(h, game); }
     await until(all, async () => (await Promise.all(all.map(look))).every((s) => s.view === game));
     await until(all, async () => String(await figures()) === '-1,0,1', 30);

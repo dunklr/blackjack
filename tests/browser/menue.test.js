@@ -12,7 +12,7 @@ for (const [format, size] of Object.entries(SIZES)) {
   test(`Spielauswahl: auswählen startet nicht, erst „Spielen“ (${format})`, async () => {
     const g = await start({ size, touch: size.width < 800, saves: { roulette: { gold: 120, best: 150 } } });
     assert.equal(await g.text('gameName'), 'Blackjack');
-    for (const [id, label, page] of [['roulette', 'Roulette', 'roulette'], ['poker', 'Poker', 'poker'], ['schock', 'Schock', 'schock'], ['arsch', 'Arschloch', 'arsch'], ['mau', 'Mau Mau', 'mau'], ['blackjack', 'Blackjack', 'game']]) {
+    for (const [id, label, page] of [['roulette', 'Roulette', 'roulette'], ['poker', 'Poker', 'poker'], ['schock', 'Schock', 'schock'], ['arsch', 'Arschloch', 'arsch'], ['mau', 'Mau Mau', 'mau'], ['luegen', 'Lügen', 'luegen'], ['blackjack', 'Blackjack', 'game']]) {
       await g.page.click('#pickGame');
       assert.ok(await isOpen(g));
       const out = await g.page.evaluate(() => {
@@ -72,7 +72,7 @@ test('Ein unbekanntes gemerktes Spiel fällt auf Blackjack zurück', async () =>
 });
 
 for (const [format, size] of Object.entries({ ...SIZES, 'iPhone quer': { width: 844, height: 390 } })) {
-  test(`Auch sieben Spiele passen ganz ins Bild (${format})`, async () => {
+  test(`Auch acht Spiele passen ganz ins Bild (${format})`, async () => {
     const g = await start({ size, touch: size.width < 850 });
     await g.page.evaluate(() => { const box = document.getElementById('games'); for (let i = 0; i < 2; i++) box.append(box.lastElementChild.cloneNode(true)); });
     await g.page.click('#pickGame');

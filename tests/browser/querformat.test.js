@@ -14,7 +14,7 @@ const covered = (g, island) => g.page.evaluate((isle) => {
   for (const b of buttons) {
     const r = box(b);
     if (r.left < innerWidth / 2 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) found.push(`${b.id} steht falsch`);
-    for (const e of all('.pick, .die, .note, .total, .message, .seat, #aInfo, #sPile, #pPot, nav .small')) if (hit(r, box(e))) found.push(`${b.id || b.textContent} auf ${e.id || e.className}`);
+    for (const e of all('.pick, .die, .note, .total, .message, .seat, #aInfo, #lInfo, #sPile, #pPot, nav .small')) if (hit(r, box(e))) found.push(`${b.id || b.textContent} auf ${e.id || e.className}`);
     for (const o of buttons) if (o !== b && hit(r, box(o))) found.push(`${b.id} auf ${o.id}`);
   }
   // Die Kamerainsel am iPhone, mit laufender Musik verlängert, aus einem Bild von Max' Gerät gemessen. Sie kann links oder rechts sitzen.
@@ -76,6 +76,16 @@ for (const [format, { insets, ...options }] of Object.entries(sizes)) {
     await g.press('aTake');
     await any('aTurn');
     await check('Arschloch mit acht Karten');
+    await g.press('menu');
+    await g.open('luegen');
+    await any('lTurn');
+    await g.page.evaluate(() => { document.querySelector('#lCards .pick').click(); });
+    await g.page.evaluate(() => { const b = document.getElementById('lShed'); b.hidden = false; b.textContent = '4 Siebenen weg'; });
+    await check('Lügen, Eröffnen');
+    await g.page.evaluate(() => document.querySelector('#lCards .pick').click());
+    await g.press('lPlay');
+    await any('lTurn', 'lAfter');
+    await check('Lügen, Zweifeln');
     await g.press('menu');
     await g.until(() => g.shown('title'));
     await g.open('mau');
