@@ -545,3 +545,29 @@ test('Einladungslink im schon offenen Spiel öffnet das Fenster mit dem Code', a
   assert.deepEqual(g.errors, []);
   await g.done();
 });
+
+test('Regeln: Das X oben rechts bleibt beim Schieben stehen und schließt von überall', async () => {
+  for (const size of [{ width: 360, height: 640 }, { width: 740, height: 360 }, { width: 1280, height: 800 }]) {
+    const g = await start({ size });
+    for (let style = 0; style < 4; style++) {
+      const spots = [];
+      for (const part of [0, 0.5, 1]) {
+        await g.page.evaluate(() => document.querySelector('#title [data-rules]').click());
+        const spot = await g.page.evaluate((p) => {
+          const box = document.getElementById('rules');
+          box.scrollTop = p * (box.scrollHeight - box.clientHeight);
+          const [b, x] = [box, box.querySelector('.close .btn')].map((e) => e.getBoundingClientRect());
+          return { x: x.x + x.width / 2, y: x.y + x.height / 2, right: b.right - x.right, top: x.top - b.top, scrolls: box.scrollHeight > box.clientHeight };
+        }, part);
+        assert.ok(spot.scrolls && spot.right >= 0 && spot.right < 40 && spot.top >= 0 && spot.top < 40, JSON.stringify(spot));
+        spots.push(Math.round(spot.y));
+        await g.page.mouse.click(spot.x, spot.y); // echter Klick: Es liegt nichts darüber.
+        assert.equal(await g.page.evaluate(() => document.getElementById('rules').open), false);
+      }
+      assert.ok(Math.max(...spots) - Math.min(...spots) <= 1, `X wandert: ${spots}`);
+      await g.nextStyle();
+    }
+    clean(g);
+    await g.done();
+  }
+});
