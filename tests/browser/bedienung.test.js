@@ -1,6 +1,7 @@
 // Bedienung im echten Browser: schnelle Klicks, Menü, Neuladen, beide Stile, Hoch- und Querformat.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import { Broker } from '../vermittler.js';
 import { start, close, number } from './hilfe.js';
 
 after(close);
@@ -467,5 +468,54 @@ test('Schocken: Die Anzeige bleibt beim Werfer, bis sein letzter Wurf steht', as
   }
   assert.deepEqual(lit, ['', '1', '2', '']);
   clean(g);
+  await g.done();
+});
+
+for (const [id, own, move] of [['schock', 'sTurn', 'sRoll'], ['poker', 'pTurn', 'pCall'], ['arsch', 'aTurn']]) {
+  test(`Menü und zurück, auch mit gemeinsamem Tisch dazwischen: Der eigene Zug geht weiter (${id})`, async () => {
+    const wires = new Broker();
+    const g = await start({ size: { width: 402, height: 812 }, wires });
+    const view = () => g.page.evaluate(() => document.body.dataset.view);
+    const mine = () => g.shown(own);
+    await g.press(id);
+    await g.until(mine);
+    await g.press('menu');
+    await g.until(async () => await view() === 'title');
+    await g.press(id);
+    await g.run(500);
+    assert.ok(await mine(), 'nach dem Menü');
+    await g.press('menu');
+    await g.until(async () => await view() === 'title');
+
+    await g.press('withFriends');
+    await g.page.evaluate(() => { document.getElementById('fName').value = 'Max'; document.getElementById('fOpen').click(); });
+    await g.until(async () => { await new Promise((r) => setTimeout(r, 4)); return /Verbunden/.test(await g.text('fState')); });
+    await g.page.evaluate((game) => document.querySelector(`#fGames [data-game=${game}]`).click(), id);
+    await g.press('fGo');
+    await g.until(async () => { await new Promise((r) => setTimeout(r, 2)); return mine(); });
+    await g.press('menu');
+    await g.press('sheetSecondary');
+    await g.until(async () => await view() === 'title');
+
+    await g.press(id);
+    await g.until(mine, 20000);
+    if (id === 'arsch') {
+      const cards = await g.page.evaluate(() => document.querySelectorAll('.pick').length);
+      assert.equal(cards, (await g.saved('arsch')).round.hands[0].length);
+      await g.page.evaluate(() => { [...document.querySelectorAll('.pick')].find((b) => !b.disabled)?.click(); });
+      await g.press(await g.off('aPlay') ? 'aPass' : 'aPlay');
+    } else await g.press(move);
+    await g.until(async () => await mine() || await g.shown({ schock: 'sAfter', poker: 'pAfter', arsch: 'aAfter' }[id]));
+    assert.deepEqual(g.errors, []);
+    await g.done();
+  });
+}
+
+test('Einladungslink im schon offenen Spiel öffnet das Fenster mit dem Code', async () => {
+  const g = await start();
+  await g.page.evaluate(() => { location.hash = '#tisch=ABCDE'; });
+  await g.page.waitForFunction(() => document.getElementById('friends').open, null, { timeout: 3000, polling: 50 }).catch(() => {});
+  assert.equal(await g.page.evaluate(() => document.getElementById('friends').open && document.getElementById('fCode').value), 'ABCDE');
+  assert.deepEqual(g.errors, []);
   await g.done();
 });

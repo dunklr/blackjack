@@ -230,11 +230,12 @@ globalThis.BJ = globalThis.BJ || {};
       save.spun = null;
       shownBest = save.best;
       if (toss.end) store(); // bei 0 speichert erst broke die neue Partie
+      const nets = net && pot.spin.nets; // jetzt merken: Beim Stilwechsel wird der Text neu geschrieben, auch wenn der Wurf längst vorbei ist
       live('rMessage', () => {
         const { money } = game.style().text;
         const what = result.number ? `${result.number}, ${COLOR_NAMES[result.color]}.` : 'Null!';
         const sum = result.net > 0 ? `Du gewinnst ${result.net} ${money}.` : result.net < 0 ? `Du verlierst ${-result.net} ${money}.` : 'Du bekommst deinen Einsatz zurück.';
-        if (net) return `${what} ${result.staked ? sum : 'Du hattest nichts gesetzt.'}${toss.end ? '' : ` Du bist pleite und fängst mit ${PURSE} neu an.`}${othersText()}${guest() ? ` ${net.hostName} macht weiter.` : ''}`;
+        if (net && nets) return `${what} ${result.staked ? sum : 'Du hattest nichts gesetzt.'}${toss.end ? '' : ` Du bist pleite und fängst mit ${PURSE} neu an.`}${othersText(nets)}${guest() ? ` ${net.hostName} macht weiter.` : ''}`;
         return `${what} ${sum}${record ? ' Neuer Rekord!' : ''}`;
       });
       show();
@@ -303,8 +304,8 @@ globalThis.BJ = globalThis.BJ || {};
     // Plätze mit Menschen, aus deiner Sicht. Der Computer spielt beim Roulette nicht mit.
     const seats = () => [0, 1, 2, 3, 4].filter((s) => !s || game.who(s).name);
     // Was die anderen beim letzten Wurf gewonnen oder verloren haben
-    function othersText() {
-      const list = seats().filter((s) => s && pot.spin.nets[s] !== null).map((s) => `${game.called(s)} ${pot.spin.nets[s] > 0 ? '+' : pot.spin.nets[s] < 0 ? '−' : '±'}${Math.abs(pot.spin.nets[s])}`);
+    function othersText(nets) {
+      const list = seats().filter((s) => s && nets[s] !== null).map((s) => `${game.called(s)} ${nets[s] > 0 ? '+' : nets[s] < 0 ? '−' : '±'}${Math.abs(nets[s])}`);
       return list.length ? ` ${list.join(', ')}.` : '';
     }
     function sightFor(me) {
@@ -331,6 +332,7 @@ globalThis.BJ = globalThis.BJ || {};
       closing = true;
       game.setBusy(true);
       show();
+      keepPot(); // Nach einem Neuladen muss die Zählung der Nachrichten weiter sein als jetzt, sonst übergeht der Gast die erste.
       tell('close');
       const stacks = await Promise.all([1, 2, 3, 4].map((s) => (net.human(s) ? net.wait(s, COLLECT) : null)));
       if (net !== here || !round) return;

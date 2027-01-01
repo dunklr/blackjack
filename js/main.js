@@ -134,7 +134,7 @@
   // pause: So lange genügt dem Kessel das letzte Bild.
   function plan(now, pause) {
     const moving = pause === 0 || [...tweens].some((tw) => !tw.still);
-    if (moving || dirty || leaving || moved) { queue(); return; }
+    if (moving || dirty || leaving || (moved && (moved.length || !busy))) { queue(); return; }
     const next = Math.min((Math.floor(now / BEAT) + 1) * BEAT + FRAME, lastDraw + pause, ...[...tweens].map((tw) => tw.t0 + tw.ms));
     if (next - now <= FRAME) queue();
     else if (!queued) { clearTimeout(sleeping); sleeping = setTimeout(queue, next - now - FRAME); }
