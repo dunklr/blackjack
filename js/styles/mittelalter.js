@@ -1,7 +1,7 @@
 // Stil "Mittelalter": Tavernen und Burgen, Panzerhand, altdeutsche Karten, Goldmünzen.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, textured, mail, seeded, head, torso, wear, both, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
+  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, textured, mail, seeded, head, torso, wear, both, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY, propX, dealer } = BJ;
 
   // --- Räume und Tisch ---
   const THEMES = [
@@ -149,7 +149,7 @@ globalThis.BJ = globalThis.BJ || {};
         const u = ((x - cx) / (y + vanish)) * vanish;
         const near = Math.hypot((x - cx) / (W * 0.62), (y - h * 0.38) / (h * 0.95));
         let light = 3.9 - near * near * 2.3;
-        const a = Math.abs(u);
+        const a = L.rim ? L.rim(x - cx, y) : Math.abs(u);
         let c;
         if (y < 2) c = dithered(RAMPS.wood, light + 1.4 - y, x, y);
         else if (a < L.runner) {
@@ -177,7 +177,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
     if (L.wide) {
       // Bierkrug und Kerze
-      const mx = cx - Math.min(L.propX || 172, cx - 26);
+      const mx = propX(L);
       raster(p, [...MUG], { ox: mx, oy: 38 });
       raster(p, [
         ell(5, 15, 17, 5, 'wood', { soft: true, bias: -3 }),
@@ -455,6 +455,12 @@ globalThis.BJ = globalThis.BJ || {};
     id: 'mittelalter',
     label: 'Mittelalter',
     hand: { main: 'steel', trim: 'brass', armor: true, r: 5.1 },
+    bank: { draw: () => dealer({ skin: 'pale', hair: 'hair', shirt: 'linen', vest: 'habit', tie: 'red', eyes: { iris: '#4a5a30', lid: '#cf9d7e' }, hat: [
+      // Samtbarett mit Feder
+      blob([[-13, -78, 13, -80, 7, 7], [-15, -75, -19, -72, 6, 4]], [], 'red', { bevel: 8, melt: 4, detail: (u, v) => ({ bias: Math.sin(u * 0.5 + v * 0.3) * 0.5 + 0.3 }) }),
+      cap(-15, -72.5, 15, -74, 1.8, 1.8, 'brass', { bias: 0.4 }),
+      blob([[11, -78, 20, -89, 2.4, 3.6], [20, -89, 31, -90, 3.6, 1.4]], [], 'foam', { bevel: 4, melt: 2, detail: (u, v) => ({ bias: Math.sin(u * 1.5 - v) * 0.6 }) }),
+    ] }) },
     rivals: [
     {
       name: 'Wirt Kunibert', short: 'Wirt', der: true, draw: wirt, hand: { main: 'skin', sleeve: 'linen', r: 4.8 },

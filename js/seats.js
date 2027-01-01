@@ -6,8 +6,9 @@ globalThis.BJ = globalThis.BJ || {};
   const RIVALS = [1, 2, 3, 4]; // Platz 0 bist du
   const $ = (id) => document.getElementById(id);
 
+  // spot: Plätze im Halbkreis (Mitte und Unterkante des Schilds), sonst sitzen alle nebeneinander hinter dem Tisch.
   // box: Element, in das die Schilder kommen. plateId und noteId: Anfang der ids, dahinter folgt der Platz.
-  function rivalSeats(game, { box, plateId, noteId }) {
+  function rivalSeats(game, { box, plateId, noteId, spot }) {
     const { scene, place, say } = game;
     for (const seat of RIVALS) {
       const plate = Object.assign(document.createElement('div'), { className: 'seat', id: plateId + seat });
@@ -15,7 +16,13 @@ globalThis.BJ = globalThis.BJ || {};
       const note = Object.assign(document.createElement('div'), { className: 'note', id: noteId + seat });
       $(box).append(plate, note);
     }
-    const seatX = (seat) => Math.round(scene.L.cx + (seat - 2.5) * scene.L.seatStep);
+    const seatX = (seat) => (spot ? spot(seat).x : Math.round(scene.L.cx + (seat - 2.5) * scene.L.seatStep));
+    // Im Halbkreis sitzen manche dicht am Rand: Breite Schilder rücken so weit herein, dass nichts abgeschnitten wird.
+    function put(el, seat, y) {
+      const { L } = scene;
+      const half = spot && !el.hidden ? el.offsetWidth / 2 / L.u + 1 : 0;
+      place(el, Math.max(half, Math.min(L.W - half, seatX(seat))), y);
+    }
     return {
       seatX,
       // parts: was unter dem Namen steht
@@ -28,13 +35,13 @@ globalThis.BJ = globalThis.BJ || {};
         plate.lastChild.replaceChildren(...parts, ...(away ? [' · weg'] : []));
         plate.classList.toggle('active', active);
         plate.classList.toggle('folded', folded);
-        place(plate, seatX(seat), scene.L.horizon);
+        put(plate, seat, spot ? spot(seat).y : scene.L.horizon);
       },
       showNote(seat, text, y, hidden = !text) {
         const note = $(noteId + seat);
         note.hidden = hidden;
         note.textContent = text || '';
-        place(note, seatX(seat), y);
+        put(note, seat, y);
       },
       // Die Sprechblase hängt über dem, der redet.
       talk(seat, kind, lines) {

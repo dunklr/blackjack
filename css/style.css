@@ -315,7 +315,13 @@ body:not(.narrow) #aInfo { max-width: calc(72 * var(--u)); }
 
 /* Blackjack mit Freunden */
 #jBank, .sum { background: var(--ink); color: #fff6dc; }
+#jBank { transform: translate(-50%, -100%); padding-inline: 8px; }
 .sum.active { background: #dba043; color: #2b0f14; }
+/* Im breiten Querformat stehen Meldung und Knöpfe rechts unten neben dem Tisch, damit alle Karten frei liegen. */
+#jackPage.side footer { left: auto; right: max(calc(4 * var(--u)), env(safe-area-inset-right)); width: calc((var(--side) - 4) * var(--u)); flex-direction: column; align-items: stretch; justify-content: flex-end; gap: calc(4 * var(--u)); padding-inline: 0; }
+#jackPage.side .row { gap: calc(3 * var(--u)); }
+#jackPage.side .btn { flex: 1 0 auto; padding-inline: calc(4 * var(--u)); }
+#jackPage.side .message { max-width: none; text-wrap: pretty; }
 #jBet, #jCode, #jRound { line-height: 1; }
 .narrow #jBets .btn { padding-inline: calc(4 * var(--u)); }
 .narrow #jMoves:has(#jSplit:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; }
