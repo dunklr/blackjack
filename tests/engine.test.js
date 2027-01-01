@@ -8,7 +8,7 @@ const cards = (s) => s.split(' ').map((rank) => ({ rank, suit: 'herz' }));
 // Reihenfolge beim Austeilen: Spieler, Gegner, Spieler, Gegner, danach Nachziehkarten.
 function duel(order, rival = 0, gold = 100, bet = 10) {
   const d = new Duel(rival, Math.random, gold);
-  d.deck = [...cards(Array(30).fill('2').join(' ')), ...cards(order).reverse()];
+  d.refill = () => { d.deck = [...cards(Array(30).fill('2').join(' ')), ...cards(order).reverse()]; }; // statt zu mischen
   d.deal(bet);
   return d;
 }

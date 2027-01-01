@@ -47,7 +47,7 @@ Zusätzlich gefunden und behoben: Wer beim Roulette kurz vor Ende des Münzflugs
 
 ## Entscheidungen
 
-1. **T2, Kartenstapel beim Blackjack:** entschieden, der Stapel bleibt. Eingebaut nach der Bereinigung.
+1. **T2, Kartenstapel beim Blackjack:** entschieden, der Stapel bleibt. Eingebaut nach der Bereinigung. Überholt am 01.01.2027: Max möchte, dass vor jeder Runde der ganze Stapel neu gemischt wird.
 2. **12, Gegnerfinale:** entschieden, die Abkürzung bleibt.
 3. **Hausregeln A bis F** (drei Sechsen, Restdeckel, zusammengesetzte 666, Würfel aufnehmen, Rang vor Deckelwert, 4-2-1 und 2-2-1): nicht angefasst.
 

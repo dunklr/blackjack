@@ -49,21 +49,12 @@ globalThis.BJ = globalThis.BJ || {};
   const need = (ok) => { if (!ok) throw new Error('Gespeicherte Runde ist ungültig'); };
   const whole = (n, min = 0, max = Infinity) => Number.isInteger(n) && n >= min && n <= max;
   const allDifferent = (cards) => new Set(packCards(cards)).size === cards.length;
-  // Gespeicherter Reststapel. Fehlt er wie in älteren Spielständen oder stimmt er nicht, kommt null zurück.
-  function readDeck(list) {
-    try {
-      const deck = readCards(list);
-      need(allDifferent(deck));
-      return deck;
-    } catch { return null; }
-  }
 
   // Ein Duell gegen einen Gegner. phase: 'idle' | 'player' | 'dealer' | 'settled'
   // hands enthält eine Hand, nach dem Teilen zwei; active ist die Hand, die gerade gespielt wird.
   class Duel {
     // hearts: { player, golden, rival } setzt einen früheren Stand fort, sonst beginnen beide mit vollen Herzen.
-    // deck: Reststapel der letzten Runde, sonst wird neu gemischt.
-    constructor(rivalIndex, rng = Math.random, gold = START_GOLD, hearts = {}, deck = null) {
+    constructor(rivalIndex, rng = Math.random, gold = START_GOLD, hearts = {}) {
       this.rng = rng;
       this.rival = RIVALS[rivalIndex];
       this.playerHearts = hearts.player || PLAYER_HEARTS;
@@ -71,7 +62,7 @@ globalThis.BJ = globalThis.BJ || {};
       this.rivalHearts = hearts.rival || this.rival.hearts;
       this.gold = gold;
       this.payout = null; // { net, back, prize } der letzten Runde
-      this.deck = deck || newDeck(rng);
+      this.deck = []; // gemischt wird beim Austeilen
       this.hands = [{ cards: [], doubled: false, bet: 0 }];
       this.active = 0;
       this.dealer = [];
@@ -130,29 +121,28 @@ globalThis.BJ = globalThis.BJ || {};
       return card;
     }
 
-    // Leerer Stapel mitten in der Runde: alles mischen, was nicht auf dem Tisch liegt.
+    // Mischt alles, was nicht auf dem Tisch liegt: vor jeder Runde den ganzen Stapel.
+    // Mitten in der Runde nur, wenn ein Spielstand von früher mit einem fast leeren Stapel weitergeht.
     refill() {
       const key = (c) => c.suit + c.rank;
       const onTable = new Set([...this.dealer, ...this.hands.flatMap((h) => h.cards)].map(key));
       this.deck = newDeck(this.rng).filter((c) => !onTable.has(key(c)));
     }
 
-    // Teilt aus und gibt zurück, ob neu gemischt wurde.
+    // Sammelt alle Karten ein, mischt und teilt aus.
     deal(bet = Math.min(10, this.gold)) {
       if (this.over || (this.phase !== 'idle' && this.phase !== 'settled')) throw new Error('Austeilen nicht möglich');
       if (!Number.isInteger(bet) || bet > this.gold || bet < 1) throw new Error('Einsatz nicht möglich');
       this.gold -= bet;
       this.payout = null;
-      const reshuffled = this.deck.length < 20;
-      if (reshuffled) this.deck = newDeck(this.rng);
       this.hands = [{ cards: [], doubled: false, bet }];
       this.active = 0;
       this.dealer = [];
+      this.refill();
       this.result = null;
       for (let i = 0; i < 2; i++) { this.draw(this.player); this.draw(this.dealer); }
       this.phase = 'player';
       if (isBlackjack(this.player) || isBlackjack(this.dealer)) this.settle();
-      return reshuffled;
     }
 
     hit() {
@@ -277,5 +267,5 @@ globalThis.BJ = globalThis.BJ || {};
     }
   }
 
-  Object.assign(BJ, { SUITS, RANKS, PLAYER_HEARTS, RIVALS, START_GOLD, newDeck, handValue, isBlackjack, Duel, packCards, readCards, readDeck, need, whole, allDifferent });
+  Object.assign(BJ, { SUITS, RANKS, PLAYER_HEARTS, RIVALS, START_GOLD, newDeck, handValue, isBlackjack, Duel, packCards, readCards, need, whole, allDifferent });
 }

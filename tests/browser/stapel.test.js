@@ -1,4 +1,4 @@
-// T2: Menü und Neuladen zwischen zwei Blackjack-Runden mischen nicht neu.
+// Blackjack: Vor jeder Runde wird der ganze Stapel neu gemischt, eine laufende behält ihre Karten.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, close } from './hilfe.js';
@@ -8,63 +8,64 @@ const deck = ['herz2', 'herz3', 'herz4', 'herz5', 'herz6', 'laub2', 'laub3', 'la
 const base = { rival: 0, rounds: 1, gold: 100, hearts: 5, golden: 0, rivalHearts: 3, lastBet: 10, best: 0 };
 const bet = (g) => g.page.evaluate(() => document.querySelector('#bets [data-bet="10"]').click());
 const ready = (g) => g.until(() => g.shown('bets'));
-// Eine Runde: halten, bis wieder gesetzt werden kann
-async function round(g) {
-  await ready(g);
-  await bet(g);
+// Hält, bis wieder gesetzt werden kann
+async function over(g) {
   await g.until(async () => (await g.shown('moves')) || (await g.shown('bets')));
   if (await g.shown('moves')) await g.press('stand');
   await ready(g);
 }
 
-for (const way of ['Menü', 'Neuladen']) {
-  test(`T2 Reststapel übersteht: ${way}`, async () => {
+for (const way of ['Weiter', 'Menü', 'Neuladen']) {
+  test(`Vor jeder Runde alle Karten neu gemischt: ${way}`, async () => {
     const g = await start({ saves: { blackjack: base } });
     await g.press('play');
-    await round(g);
-    const rest = (await g.saved('blackjack')).deck;
-    assert.ok(rest.length < 49 && rest.length > 20);
-    if (way === 'Menü') { await g.press('menu'); await g.until(() => g.shown('title')); } else await g.reload();
-    assert.deepEqual((await g.saved('blackjack')).deck, rest);
-    await g.press('play');
-    await ready(g);
-    await bet(g);
-    const now = (await g.saved('blackjack')).round;
-    assert.deepEqual([now.hands[0].cards[0], now.dealer[0], now.hands[0].cards[1], now.dealer[1]], rest.slice(-4).reverse());
+    const seen = new Set();
+    for (let n = 0; n < 2; n++) {
+      await ready(g);
+      await bet(g);
+      await g.until(async () => (await g.saved('blackjack')).round); // erst räumt die Hand den Tisch
+      const { round: now } = await g.saved('blackjack');
+      const all = [...now.deck, ...now.dealer, ...now.hands[0].cards];
+      assert.equal(now.deck.length, 48);
+      assert.equal(new Set(all).size, 52);
+      seen.add(all.join());
+      await over(g);
+      if (way === 'Menü') { await g.press('menu'); await g.until(() => g.shown('title')); await g.press('play'); }
+      if (way === 'Neuladen') { await g.reload(); await g.page.evaluate(() => Math.random()); await g.press('play'); } // der feste Zufall begänne sonst von vorn
+    }
+    assert.equal(seen.size, 2);
     assert.deepEqual(g.errors, []);
     await g.done();
   });
 }
-test('T2 Gespeicherter Stapel wird gespielt, alte und falsche Stände laufen weiter', async () => {
-  for (const [saved, first] of [[deck, 'laub8'], [undefined, null], [['herzA', 'herzA'], null], ['quatsch', null]]) {
-    const g = await start({ saves: { blackjack: { ...base, deck: saved } } });
+test('Eine unterbrochene Runde behält ihre Karten', async () => {
+  const round = { phase: 'player', gold: 90, playerHearts: 5, goldenHearts: 0, rivalHearts: 3, active: 0, deck, dealer: ['laubK', 'laub7'], hands: [{ cards: ['herzK', 'eichel7'], doubled: false, bet: 10 }] };
+  const g = await start({ saves: { blackjack: { ...base, gold: 100, round } } });
+  await g.press('play');
+  await g.until(() => g.shown('moves'));
+  await g.press('hit');
+  assert.equal((await g.saved('blackjack')).round.hands[0].cards[2], 'laub8');
+  await g.done();
+});
+test('Spielstand mit Reststapel von früher: läuft weiter, gemischt wird trotzdem', async () => {
+  for (const old of [deck, 'quatsch']) {
+    const g = await start({ saves: { blackjack: { ...base, deck: old } } });
     await g.press('play');
     await ready(g);
     await bet(g);
-    const s = await g.saved('blackjack');
-    if (first) assert.equal(s.round.hands[0].cards[0], first);
-    else assert.equal(s.round.deck.length, 48); // frisch gemischt
-    assert.equal(s.deck, null);
+    assert.equal((await g.saved('blackjack')).round.deck.length, 48);
     assert.deepEqual(g.errors, []);
     await g.done();
   }
 });
-test('T2 „Blackjack neu“ mischt frisch', async () => {
-  const g = await start({ saves: { blackjack: { ...base, deck } } });
-  await g.press('restart');
-  await ready(g);
-  await bet(g);
-  assert.equal((await g.saved('blackjack')).round.deck.length, 48);
-  await g.done();
-});
-test('T2 Neuer Gegner bekommt einen frischen Stapel', async () => {
+test('Neuer Gegner bekommt einen frischen Stapel', async () => {
   // Der Gegner hat noch ein Herz und verliert mit 17 gegen 20.
   const lost = { phase: 'dealer', gold: 90, playerHearts: 5, goldenHearts: 0, rivalHearts: 1, active: 0, deck, dealer: ['laubK', 'laub7'], hands: [{ cards: ['herzK', 'eichelK'], doubled: false, bet: 10 }] };
   const g = await start({ saves: { blackjack: { ...base, rivalHearts: 1, round: lost } } });
   await g.press('play');
   await g.until(() => g.shown('sheet'));
   const s = await g.saved('blackjack');
-  assert.deepEqual([s.rival, s.deck], [1, null]);
+  assert.equal(s.rival, 1);
   await g.press('sheetPrimary');
   await ready(g);
   await bet(g);

@@ -9,7 +9,7 @@ import '../js/roulette.js';
 import '../js/poker.js';
 import '../js/schock.js';
 
-const { Duel, Poker, decide, TEMPERS, bestHand, Schock, Roulette, ROULETTE_FIELDS: FIELDS } = globalThis.BJ;
+const { Duel, newDeck, Poker, decide, TEMPERS, bestHand, Schock, Roulette, ROULETTE_FIELDS: FIELDS } = globalThis.BJ;
 const seeded = (seed) => { let a = seed; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 2 ** 32; }; };
 const trip = (saved) => JSON.parse(JSON.stringify(saved));
 const deckOf = (text) => text.split(' ').map((c) => { const [, suit, rank] = /^([a-z]+)(.+)$/.exec(c); return { suit, rank }; });
@@ -167,8 +167,8 @@ test('T3 Poker: Tisch mit Neuladen nach jeder Runde läuft wie ohne Unterbrechun
 function duel(cards, gold = 100, rival = 0, hearts) {
   const d = new Duel(rival, seeded(1), gold, hearts);
   const top = deckOf(cards);
-  const rest = d.deck.filter((c) => !top.some((x) => x.suit === c.suit && x.rank === c.rank));
-  d.deck = [...rest, ...top.reverse()];
+  const rest = newDeck(seeded(1)).filter((c) => !top.some((x) => x.suit === c.suit && x.rank === c.rank));
+  d.refill = () => { d.deck = [...rest, ...top.reverse()]; }; // statt zu mischen
   return d;
 }
 test('06 Natürlicher Blackjack rundet zugunsten des Spielers auf', () => {

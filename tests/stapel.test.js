@@ -1,26 +1,37 @@
-// T2: Der Reststapel beim Blackjack übersteht den Gang ins Menü.
+// Blackjack: Nach jeder Runde kommen alle Karten zurück, vor jeder wird der ganze Stapel neu gemischt.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../js/engine.js';
 
-const { Duel, newDeck, packCards, readDeck } = globalThis.BJ;
-const seeded = (seed) => { let a = seed; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 2 ** 32; }; };
+const { Duel, packCards } = globalThis.BJ;
+const inPlay = (d) => packCards([...d.deck, ...d.dealer, ...d.hands.flatMap((h) => h.cards)]);
+const play = (d) => { while (d.phase === 'player') d.stand(); while (d.phase === 'dealer') d.dealerStep(); };
 
-test('Mit Reststapel geht es mit genau denselben Karten weiter', () => {
-  const rest = newDeck(seeded(3)).slice(0, 30);
-  const duel = new Duel(0, seeded(9), 100, {}, readDeck(JSON.parse(JSON.stringify(packCards(rest)))));
-  assert.equal(duel.deal(10), false); // nicht gemischt
-  const [a, b, c, d] = rest.slice(-4).reverse();
-  assert.deepEqual([duel.hands[0].cards, duel.dealer], [[a, c], [b, d]]);
-  assert.equal(duel.deck.length, 26);
-});
-test('Unter 20 Karten wird vor der Runde neu gemischt, ab 20 nicht', () => {
-  for (const [left, mixed] of [[0, true], [19, true], [20, false]]) {
-    const duel = new Duel(0, seeded(1), 100, {}, newDeck(seeded(2)).slice(0, left));
-    assert.equal(duel.deal(10), mixed, `${left} Karten`);
+test('Jede Runde beginnt mit allen 52 Karten', () => {
+  const d = new Duel(3, Math.random, 1000);
+  for (let round = 0; round < 50; round++) {
+    Object.assign(d, { playerHearts: 5, rivalHearts: 5, gold: 1000 });
+    d.deal(10);
+    assert.equal(d.deck.length, 48);
+    assert.equal(new Set(inPlay(d)).size, 52);
+    play(d);
   }
 });
-test('Fehlender oder falscher Reststapel: null, dann frisch gemischt', () => {
-  for (const bad of [undefined, null, 'herzA', 5, {}, ['herzA', 'herzA'], ['pikA'], [null]]) assert.equal(readDeck(bad), null);
-  assert.equal(new Duel(0, seeded(1), 100, {}, readDeck(undefined)).deck.length, 52);
+test('Jede Runde hat eine neue Reihenfolge', () => {
+  const d = new Duel(3, Math.random, 1000);
+  const seen = new Set();
+  for (let round = 0; round < 20; round++) {
+    Object.assign(d, { playerHearts: 5, rivalHearts: 5, gold: 1000 });
+    d.deal(10);
+    seen.add(inPlay(d).join());
+    play(d);
+  }
+  assert.equal(seen.size, 20);
+});
+test('Eine fortgesetzte Runde behält ihre Karten', () => {
+  let d;
+  do { d = new Duel(0); d.deal(10); } while (d.phase !== 'player');
+  const twin = Duel.revive(0, JSON.parse(JSON.stringify(d.pack())));
+  assert.deepEqual(inPlay(twin), inPlay(d));
+  assert.deepEqual(twin.hit(), d.hit());
 });
