@@ -120,6 +120,7 @@ globalThis.BJ = globalThis.BJ || {};
       this.lids = [];
       this.deckCount = 52;
       this.hand = { x: 0, y: 0, pose: 'rest', card: null };
+      this.figure = -1; // Wessen Hand du hast: -1 die des Stils, sonst die dieses Gegners (als Gast am gemeinsamen Tisch)
       this.rivalHand = { x: 0, y: 0, visible: false };
       this.wheel = null; // Roulette: { rot, ball, win }, ersetzt Stapel und Karten
       this.covered = false; // das Setzfeld verdeckt den Tisch
@@ -144,15 +145,23 @@ globalThis.BJ = globalThis.BJ || {};
 
     setStyle(style) {
       this.style = style;
-      const kit = this.kits[style.id] = this.kits[style.id] || { art: style.cards(), coins: style.coins(), wheel: BJ.makeWheel(style.roulette.wheel), dice: BJ.makeDice(style.dice), rivals: [], arm: 0 };
+      const kit = this.kits[style.id] = this.kits[style.id] || { art: style.cards(), coins: style.coins(), wheel: BJ.makeWheel(style.roulette.wheel), dice: BJ.makeDice(style.dice), rivals: [], hands: {}, arm: 0 };
       const arm = this.L.H + 40 - this.L.dealerY;
       if (kit.arm < arm) {
         kit.arm = arm;
-        kit.hand = {};
-        for (const pose of BJ.HAND_POSES) kit.hand[pose] = BJ.makeHand(style.hand, pose, { angle: -0.3, arm });
+        kit.hands = {};
       }
       this.kit = kit;
+      this.setFigure(this.figure);
       this.setRival(this.rival);
+    }
+
+    // Deine Hand, je Figur beim ersten Mal gezeichnet
+    setFigure(figure) {
+      const { style, kit } = this;
+      this.figure = figure;
+      const st = figure < 0 ? style.hand : style.rivals[figure].hand;
+      kit.hand = kit.hands[figure] ||= Object.fromEntries(BJ.HAND_POSES.map((pose) => [pose, BJ.makeHand(st, pose, { angle: -0.3, arm: kit.arm })]));
     }
 
     setRival(index) {
