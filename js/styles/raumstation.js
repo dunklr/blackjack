@@ -266,6 +266,7 @@ globalThis.BJ = globalThis.BJ || {};
     for (let i = 0; i < 6; i++) p.set(CW - 6 + i, i, EDGE);
     return p;
   }
+  const emblem = (p, suit) => { const [top, hi, dark] = PASS[suit]; BJ.symbol(p, SHAPES[suit], 11, 16, 17, 19, [dark, top, top, hi]); };
   function face(suit, rank) {
     const [top, hi, dark, soft] = PASS[suit];
     const p = blankPass(top, hi, dark);
@@ -275,7 +276,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (let y = 16; y < 40; y += 4) p.rect(11, y, 18, 1, '#ffffff');
       crew(p, rank, top);
     } else {
-      BJ.symbol(p, SHAPES[suit], 11, 16, 17, 19, [dark, top, top, hi]);
+      emblem(p, suit);
       [...'11010011010111001'].forEach((c, i) => { if (c === '1') p.rect(11 + i, 37, 1, 3, EDGE); }); // Strichcode
     }
     // Leuchtpunkte am Rand
@@ -375,6 +376,11 @@ globalThis.BJ = globalThis.BJ || {};
       suits: { schellen: 'Karo', herz: 'Herz', laub: 'Pik', eichel: 'Kreuz' },
       win: ['Ab in den Frachtraum, Arschloch!', 'Deine besten Karten schweben zu mir.', 'Putz die Luftschleuse, Arschloch.'],
       lose: ['Genieß die Umlaufbahn da oben.', 'Kapitän auf Zeit, mehr nicht.', 'Der Absturz kommt noch.'],
+    },
+    mau: {
+      emblem, ground: () => '#eef4f6', // Farbzeichen wie auf der Karte und der Grund dahinter, für die Farbwahl
+      win: ['Mau Mau! Alle Karten von Bord.', 'Meine Hand ist leer wie das All.', 'Mau Mau! Landung geglückt.'],
+      lose: ['Sauber angedockt.', 'Diese Runde funke ich lieber nicht nach Hause.', 'Noch ein Start, dann hab ich dich.'],
     },
     luegen: {
       win: ['Lügendetektor aus, Sieg an.', 'Leere Hände, voller Erfolg.', 'Meine Sensoren sahen alles.'],

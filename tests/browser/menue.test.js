@@ -12,7 +12,7 @@ for (const [format, size] of Object.entries(SIZES)) {
   test(`Spielauswahl: auswählen startet nicht, erst „Spielen“ (${format})`, async () => {
     const g = await start({ size, touch: size.width < 800, saves: { roulette: { gold: 120, best: 150 } } });
     assert.equal(await g.text('gameName'), 'Blackjack');
-    for (const [id, label, page] of [['roulette', 'Roulette', 'roulette'], ['poker', 'Poker', 'poker'], ['schock', 'Schock', 'schock'], ['arsch', 'Arschloch', 'arsch'], ['luegen', 'Lügen', 'luegen'], ['knack', 'Knack', 'knack'], ['blackjack', 'Blackjack', 'game']]) {
+    for (const [id, label, page] of [['roulette', 'Roulette', 'roulette'], ['poker', 'Poker', 'poker'], ['schock', 'Schock', 'schock'], ['arsch', 'Arschloch', 'arsch'], ['mau', 'Mau Mau', 'mau'], ['luegen', 'Lügen', 'luegen'], ['knack', 'Knack', 'knack'], ['blackjack', 'Blackjack', 'game']]) {
       await g.page.click('#pickGame');
       assert.ok(await isOpen(g));
       const out = await g.page.evaluate(() => {

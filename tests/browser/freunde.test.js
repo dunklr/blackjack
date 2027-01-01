@@ -32,7 +32,7 @@ async function guest(wires, code, name, others, more) {
   const g = await start({ wires, size: phone, hash: `#tisch=${code}`, ...more });
   await type(g, 'fName', name);
   await g.press('fJoin');
-  await until([g, ...others], async () => { const s = await look(g); return /Du sitzt/.test(s.state || '') || ['arsch', 'knack', 'schock', 'poker', 'jack', 'roulette'].includes(s.view); });
+  await until([g, ...others], async () => { const s = await look(g); return /Du sitzt/.test(s.state || '') || ['arsch', 'mau', 'schock', 'poker', 'jack', 'roulette', 'knack'].includes(s.view); });
   return g;
 }
 // Spielt, wer dran ist: die niedrigste passende Karte oder Passen.
@@ -195,10 +195,22 @@ const PAGES = {
   knack: { label: 'Knack', play: ['kKeep', 'kOther', 'kAll', 'kPush', 'kClose'], next: 'kNext', message: 'kMessage' },
   schock: { label: 'Schock', next: 'sNext', message: 'sMessage', play: ['sSix', 'sStay', 'sRoll'] },
   poker: { label: 'Poker', next: 'pNext', message: 'pMessage', play: ['pRaise', 'pCall', 'pCall', 'pCall', 'pFold'] },
+  mau: { label: 'Mau Mau', next: 'mNext', message: 'mMessage', play: ['mau'] },
   jack: { label: 'Blackjack', next: 'jNext', message: 'jMessage', play: ['jBack', 'jYes', 'jNo', 'jSplit', 'jDouble', 'jHit', 'jStand'] },
 };
 const tap = (g, ids) => g.page.evaluate((list) => {
   const on = (e) => e && e.getBoundingClientRect().width && !e.disabled;
+  if (list[0] === 'mau') {
+    const id = (i) => document.getElementById(i);
+    if (!on(id('mMau'))) return;
+    if (Math.random() < 0.6) id('mMau').click();
+    const picks = [...document.querySelectorAll('#mCards .pick')].filter(on);
+    if (!picks.length) { if (on(id('mDraw'))) id('mDraw').click(); return; }
+    picks[Math.floor(Math.random() * picks.length)].click();
+    const how = [...document.querySelectorAll('#mSuits .btn'), id('mTurnRound'), id('mPlay')].filter(on);
+    if (how.length) how[Math.floor(Math.random() * how.length)].click();
+    return;
+  }
   const bets = [...document.querySelectorAll('#jBets button')].filter(on);
   if (bets.length) { bets[Math.floor(Math.random() * bets.length)].click(); return; }
   const live = list.map((i) => document.getElementById(i)).filter(on);
@@ -213,7 +225,7 @@ const pickGame = (g, game) => g.page.evaluate((k) => {
   if (!document.getElementById('showTable').hidden) document.getElementById('fGo').click();
 }, game);
 
-for (const [game, rounds] of [['schock', 7], ['poker', 5], ['jack', 5]]) {
+for (const [game, rounds] of [['schock', 7], ['poker', 5], ['jack', 5], ['mau', 4]]) {
   test(`${PAGES[game].label}: drei Leute spielen ${rounds} Runden, die Stände stimmen überein`, async () => {
     const page = PAGES[game];
     const wires = new Broker();
@@ -226,13 +238,19 @@ for (const [game, rounds] of [['schock', 7], ['poker', 5], ['jack', 5]]) {
     for (let round = 1; round <= rounds; round++) {
       await until(all, async () => { for (const g of all) await tap(g, page.play); return (await Promise.all(all.map((g) => ended(g, page)))).every(Boolean); }, 1500);
       const s = await state(h, game);
-      const own = { schock: 'sLids', poker: 'pGold', jack: 'jGold' }[game];
-      const list = { schock: s.lids, poker: s.stacks, jack: s.golds }[game];
+      const own = { schock: 'sLids', poker: 'pGold', jack: 'jGold', mau: 'mStreak' }[game];
+      const list = { schock: s.lids, poker: s.stacks, jack: s.golds, mau: Array(3).fill(`Tisch ${code}`) }[game];
       // Die Meldung steht schon da, bevor Münzen und Deckel angekommen sind.
       const real = [0, 1, 2].map((i) => String(list[i]));
       const seen = () => Promise.all(all.map((g) => g.text(own)));
       await until(all, async () => String(await seen()) === String(real), 60).catch(() => {});
       assert.deepEqual(await seen(), real, `Runde ${round}`);
+      if (game === 'mau') {
+        // Alle drei nennen denselben Sieger und dieselben Punkte.
+        const points = await Promise.all(all.map((g) => g.page.evaluate(() => [0, 1, 2, 3, 4].map((x) => (x ? document.querySelector(`#mSeat${x} span`) : document.getElementById('mRole')).textContent.replace('gewinnt', '0 Punkte')))));
+        for (const i of [1, 2]) assert.deepEqual(points[i], points[0].map((_, x) => points[0][(x + i) % 5]), `Runde ${round}`);
+        assert.equal(await a.text('mBest'), `Runde ${round}`);
+      }
       if (game === 'schock') assert.equal(list.reduce((x, y) => x + y, s.pile), 13);
       if (game === 'poker') assert.equal(list.reduce((x, y) => x + y, 0), 500);
       assert.match(await say(a, page), /Max/);
@@ -360,7 +378,7 @@ test('Fünf Leute spielen der Reihe nach alle Spiele am selben Tisch, niemand be
   await spy(all[1]);
   await h.press('fGo');
   await playRound(all);
-  for (const game of ['knack', 'schock', 'poker', 'jack']) {
+  for (const game of ['knack', 'schock', 'poker', 'jack', 'mau']) {
     await h.press('showTable');
     await pickGame(h, game);
     await until(all, async () => (await Promise.all(all.map(look))).every((s) => s.view === game));
@@ -372,6 +390,8 @@ test('Fünf Leute spielen der Reihe nach alle Spiele am selben Tisch, niemand be
   const got = await all[1].page.evaluate(() => window.got);
   const of = (g) => got.filter((m) => m.game === g).map((m) => m.view);
   assert.ok(of('schock').length > 9 && of('poker').length > 9 && of('jack').length > 9);
+  assert.ok(of('mau').length > 9);
+  for (const v of of('mau')) { assert.equal(typeof v.stock, 'number'); assert.ok(v.pile.length <= 4 && v.counts.every(Number.isInteger)); if (v.phase !== 'done') assert.equal(v.open, null); }
   for (const v of of('schock')) {
     if (v.phase === 'done') continue;
     // Den Wurf des Beginners haben alle offen gesehen, bevor feststand, dass es sein letzter ist.
@@ -382,7 +402,7 @@ test('Fünf Leute spielen der Reihe nach alle Spiele am selben Tisch, niemand be
   await clean(all);
 });
 
-for (const game of ['schock', 'poker', 'jack']) {
+for (const game of ['schock', 'poker', 'jack', 'mau']) {
   test(`${PAGES[game].label}: Gast friert ein, der Computer übernimmt; später dazugekommen spielt er wieder mit`, async () => {
     const wires = new Broker();
     const [h, code] = await host(wires);
@@ -675,7 +695,7 @@ test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem
   for (const g of all) await watch(g);
   const figures = () => Promise.all(all.map((g) => g.page.evaluate(() => window.hand && window.hand.fits && window.hand.figure)));
   await h.press('fGo');
-  for (const game of ['arsch', 'schock', 'poker', 'jack', 'roulette', 'luegen', 'knack']) {
+  for (const game of ['arsch', 'schock', 'poker', 'jack', 'roulette', 'luegen', 'mau', 'knack']) {
     if (game !== 'arsch') { await h.press('showTable'); await pickGame(h, game); }
     await until(all, async () => (await Promise.all(all.map(look))).every((s) => s.view === game));
     await until(all, async () => String(await figures()) === '-1,0,1', 30);

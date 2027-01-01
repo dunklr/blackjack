@@ -402,7 +402,7 @@ test('Jeder Stil bringt alles mit, was die Spiele brauchen, und nur gültige Far
     // Aufbau eines Stils als Liste von Pfaden. Listen zählen nur als gefüllt oder leer.
     const paths = (o, at = '') => (Array.isArray(o) ? [`${at}[${o.length ? 'voll' : 'leer'}]`] : o && typeof o === 'object' ? Object.keys(o).flatMap((k) => paths(o[k], `${at}.${k}`)) : [at]);
     return {
-      shapes: BJ.STYLES.map((s) => ({ id: s.id, music: typeof BJ.studio()[s.id], paths: ['text', 'arsch', 'luegen', 'knack', 'schock', 'roulette'].flatMap((k) => paths(s[k], k)).concat(s.rivals.flatMap((r, i) => paths(r.lines, i))) })),
+      shapes: BJ.STYLES.map((s) => ({ id: s.id, music: typeof BJ.studio()[s.id], paths: ['text', 'arsch', 'mau', 'luegen', 'knack', 'schock', 'roulette'].flatMap((k) => paths(s[k], k)).concat(s.rivals.flatMap((r, i) => paths(r.lines, i))) })),
       known: BJ.RAMPS,
       tones: Object.entries(BJ.RAMPS).filter(([, r]) => r.length !== 6 || r.some((c) => !/^#[0-9a-f]{6}$/.test(c))).map(([k]) => k),
     };
@@ -432,6 +432,7 @@ for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (co
       poker: ['pCall', 'pRaise', 'pFold', 'pNext', 'sheetPrimary'],
       schock: ['sRoll', 'sStay', 'sSix', 'sDark', 'sNext', 'sheetPrimary'],
       arsch: ['aPlay', 'aPass', 'aTake', 'aNext', 'sheetPrimary'],
+      mau: ['mMau', 'mDraw', 'mPlay', 'mTurnRound', 'mNext', 'sheetPrimary'],
       knack: ['kSwap', 'kPush', 'kKeep', 'kNext', 'kAll', 'kOther', 'kClose', 'sheetPrimary'],
       luegen: ['lPlay', 'lDoubt', 'lAccept', 'lShed', 'lNext', 'sheetPrimary'],
     };
@@ -456,6 +457,8 @@ for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (co
         if (s && s.lids) assert.equal(s.lids.reduce((a, b) => a + b, s.pile), 13);
         const a = await g.saved('arsch');
         if (a && a.round) assert.equal(new Set([...a.round.hands.flat(), ...a.round.rest, ...a.round.gone, ...a.round.pile.flatMap((x) => x.cards)]).size, 32);
+        const m = await g.saved('mau');
+        if (m && m.round) assert.equal(new Set([...m.round.hands.flat(), ...m.round.stock, ...m.round.pile]).size, 52);
         const l = await g.saved('luegen');
         if (l && l.round) assert.equal(new Set([...l.round.hands.flat(), ...l.round.pile.flatMap((x) => x.cards)]).size, 52 - 4 * l.round.gone.length);
         const k = await g.saved('knack');

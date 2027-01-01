@@ -2,7 +2,7 @@
 // Am gemeinsamen Tisch rechnet nur der Spielleiter. Ein Gast bekommt nach jedem Zug seine Sicht (sightFor) und spielt sie nach (adopt).
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Arsch, ARSCH_RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseLay, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, packCards, readCards } = BJ;
+  const { Arsch, ARSCH_RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseLay, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, cardRow, seatMark, sound, upper, whole, packCards, readCards } = BJ;
   const KEY = 'siebzehn-und-vier-arschloch';
   const SHORT = ['K', 'VK', 'M', 'VA', 'A'];
   const NAMES = { 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', B: 'Bube', D: 'Dame', K: 'König', A: 'Ass' };
@@ -47,34 +47,16 @@ globalThis.BJ = globalThis.BJ || {};
     };
 
     // --- Plätze auf dem Tisch ---
-    const { round, min, max, floor, ceil } = Math;
+    const { round, min, max } = Math;
     const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'aSeats', plateId: 'aSeat', noteId: 'aNote' });
-    // Deine Reihe. Im Querformat stehen die Knöpfe rechts davon, siehe style.css.
-    const rowY = () => { const { L } = scene; return L.wide ? min(L.playerY, L.H - L.foot + 8) : L.playerY; };
-    const stepOf = (n) => { const { L } = scene; return n > 1 ? min(CARD_W + 2, floor(((L.wide ? min(250, L.W - 100) : L.W - 10) - CARD_W) / (n - 1))) : 0; };
-    const widthOf = (n) => stepOf(n) * (n - 1) + CARD_W;
-    // Im Querformat liegt deine Hand zwischen Karten und Knöpfen. Ist es eng, rücken die Karten dafür nach links, aber nicht unter das Menü.
-    const handLeft = () => { const { L } = scene; return min(L.cx + 128, L.W - 6 - max(57, ceil(99 / L.u)) - 52); };
-    function rowX(n) {
-      const { L } = scene;
-      const mid = L.cx - widthOf(n) / 2;
-      return round(L.wide ? max(40, min(mid, handLeft() - 3 - widthOf(n))) : mid);
-    }
-    const handSpot = (i, n) => ({ x: rowX(n) + i * stepOf(n), y: rowY() });
-    function rivalSpot(seat, i, n) {
-      const { L } = scene;
-      const step = n > 1 ? min(L.wide ? 6 : 4, floor((L.seatStep - 2 - CARD_W) / (n - 1))) : 0;
-      return { x: round(seatX(seat) - (step * (n - 1) + CARD_W) / 2) + i * step, y: L.dealerY };
-    }
+    const row = cardRow(scene);
+    const { rowY, stepOf, handSpot } = row;
+    const rivalSpot = (seat, i, n) => row.rivalSpot(seatX(seat), i, n);
     // Jeder Zug liegt etwas versetzt auf dem vorigen.
     const pileSpot = (p, i, n) => ({ x: round(scene.L.cx - (15 * (n - 1) + CARD_W) / 2) + i * 15 + [0, 3, -2, 2, -3][p % 5], y: scene.L.boardY + [0, 2, 1, 3, 1][p % 5] });
     const restSpot = (i) => { const { L } = scene; return { x: (L.wide ? L.cx - 112 : 4) + i * 4, y: L.boardY + i * 2 }; };
     const deck = () => ({ x: scene.L.cx - 15, y: scene.L.boardY });
-    const park = () => {
-      const { L } = scene;
-      const n = max(1, seen.hands[0].length);
-      return L.wide ? { x: max(handLeft(), rowX(n) + widthOf(n) + 3), y: rowY() + 26 } : { x: L.cx + 62, y: rowY() + CARD_H + 10 };
-    };
+    const park = () => row.park(max(1, seen.hands[0].length));
     // Ziel jeder sichtbaren Karte
     function spots() {
       const map = new Map();

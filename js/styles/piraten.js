@@ -344,6 +344,12 @@ globalThis.BJ = globalThis.BJ || {};
     herz: { ink: '#b01c2c', ramp: ['#5c0c1c', '#a01c30', '#d2343c', '#f07860'], small: ['.kk.kk.', 'kkkkkkk', 'kkkkkkk', 'kkkkkkk', '.kkkkk.', '..kkk..', '...k...'] },
   };
   const ROBE = { herz: '#a82434', laub: '#1d3f78', eichel: '#3c3644', schellen: '#b8761c' };
+  function emblem(p, suit) {
+    const sign = SIGNS[suit];
+    if (suit !== 'herz') { p.bitmap(13, 17, sign.big, sign.pal); return; }
+    BJ.symbol(p, 'herz', 11, 15, 17, 18, sign.ramp);
+    for (let i = 0; i < 21; i++) { if (i > 4 && i < 16) continue; const x = 9 + i; const y = 31 - Math.round(i * 0.7); p.set(x, y, i < 5 ? '#f2f6f2' : '#b87a34'); p.set(x, y + 1, i < 5 ? '#5a6480' : '#5a3418'); }
+  }
   function face(suit, rank) {
     const sign = SIGNS[suit];
     const p = worn('#fbf0d0', '#f0dfb6', '#d2b684', 3 + rank.charCodeAt(0));
@@ -353,10 +359,7 @@ globalThis.BJ = globalThis.BJ || {};
     const crest = (x) => 34 + Math.round(Math.sin(x * 0.75) * 1.3);
     for (let x = 2; x < CW - 2; x++) for (let y = crest(x); y < CH - 2; y++) p.set(x, y, y === crest(x) ? '#eaf2e2' : (y - crest(x)) % 4 === 3 ? '#a8ccc4' : '#6aa0ac');
     if (BJ.isFigure(rank)) pirate(p, rank, 7, 20, ROBE[suit]);
-    else if (suit === 'herz') {
-      BJ.symbol(p, 'herz', 11, 15, 17, 18, sign.ramp);
-      for (let i = 0; i < 21; i++) { if (i > 4 && i < 16) continue; const x = 9 + i; const y = 31 - Math.round(i * 0.7); p.set(x, y, i < 5 ? '#f2f6f2' : '#b87a34'); p.set(x, y + 1, i < 5 ? '#5a6480' : '#5a3418'); }
-    } else p.bitmap(13, 17, sign.big, sign.pal);
+    else emblem(p, suit);
     return p;
   }
   function back() {
@@ -439,6 +442,11 @@ globalThis.BJ = globalThis.BJ || {};
       suits: { schellen: 'Dublone (Karo)', herz: 'Herz', laub: 'Anker (Pik)', eichel: 'Totenkopf (Kreuz)' },
       win: ['Schrubb das Deck, Arschloch!', 'Deine besten Karten in meine Kiste.', 'Ab in die Bilge mit dir, Arschloch!'],
       lose: ['Genieß die Koje. Bis zur Meuterei.', 'Ay, Majestät. Vorerst.', 'Das wird dir noch heimgezahlt.'],
+    },
+    mau: {
+      emblem, ground: () => '#f0dfb6', // Farbzeichen wie auf der Karte und der Grund dahinter, für die Farbwahl
+      win: ['Mau Mau! Alle Karten über Bord.', 'Leere Hände, volles Herz.', 'Mau Mau! Das nenn ich klar Schiff.'],
+      lose: ['Du hast Wind in den Segeln.', 'Beim Klabautermann, schon fertig?', 'Nächste Runde dreht der Wind.'],
     },
     luegen: {
       win: ['Ehrlich wie ein Pirat!', 'Kein Blatt mehr an Bord!', 'Gelogen? Ich? Niemals!'],
