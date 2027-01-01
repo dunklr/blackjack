@@ -256,8 +256,14 @@ for (const [game, rounds] of [['schock', 7], ['poker', 5], ['jack', 5], ['mau', 
       }
       if (game === 'schock') assert.equal(list.reduce((x, y) => x + y, s.pile), 13);
       if (game === 'poker') assert.equal(list.reduce((x, y) => x + y, 0), 500);
-      assert.match(await say(a, page), /Max/);
-      await h.press(page.next);
+      if (game === 'schock') {
+        // Jeder darf weitermachen: mal einer, mal alle zugleich. Gezählt wird immer nur eine Runde.
+        assert.equal(s.rounds, round);
+        for (const g of round % 4 ? [all[round % 4 - 1]] : all) await g.press(page.next);
+      } else {
+        assert.match(await say(a, page), /Max/);
+        await h.press(page.next);
+      }
       await until(all, async () => !(await Promise.all(all.map((g) => ended(g, page)))).some(Boolean));
     }
     // Mitten in der Runde lädt ein Gast neu, dann der Spielleiter.
@@ -493,6 +499,45 @@ for (const game of ['schock', 'poker', 'jack', 'mau']) {
     await clean([h, a]);
   });
 }
+
+test('Schock: Ein Gast startet die nächste Runde, auch nach dem Neuladen, als Zuschauer und bevor beim Spielleiter alles steht', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  await pickGame(h, 'schock');
+  await h.press('fGo');
+  const a = await guest(wires, code, 'Eva', [h]);
+  let all = [h, a];
+  const { next, play } = PAGES.schock;
+  const rounds = async () => (await state(h, 'schock')).rounds;
+  const running = async (n) => { await until(all, async () => (await state(h, 'schock')).round !== null); assert.equal(await rounds(), n); };
+  const end = () => until(all, async () => { for (const g of all) await tap(g, play); return (await Promise.all(all.map((g) => g.shown(next)))).every(Boolean); }, 1500);
+  await end();
+  assert.equal(await a.text(next), await h.text(next));
+  assert.doesNotMatch(await say(a, PAGES.schock), /macht weiter/);
+  // Eva lädt neu und macht weiter.
+  await a.reload();
+  await a.press('withFriends');
+  await a.press('fBack');
+  await until(all, () => a.shown(next));
+  await a.press(next);
+  await running(1);
+  // Bei Eva steht schon alles, beim Spielleiter läuft die Bewegung noch.
+  await until(all, async () => { for (const g of all) await tap(g, play); return (await state(h, 'schock')).round === null; }, 1500);
+  await until([a], () => a.shown(next));
+  assert.equal(await h.shown(next), false);
+  await a.press(next);
+  assert.equal(await a.shown(next), false);
+  await running(2);
+  // Tom ist neu dabei. Legt Eva währenddessen das Handy weg, macht er weiter.
+  const b = await guest(wires, code, 'Tom', all);
+  all = [h, a, b];
+  await end();
+  await b.press(next);
+  await running(3);
+  await end();
+  assert.equal(await rounds(), 4);
+  await clean(all);
+});
 
 test('Blackjack: Wer dazukommt, während gesetzt wird, setzt selbst', async () => {
   const wires = new Broker();

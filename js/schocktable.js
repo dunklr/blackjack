@@ -448,7 +448,7 @@ globalThis.BJ = globalThis.BJ || {};
         const fresh = snap || !places.length;
         adopt(view);
         if (!fresh && ev.what === 'start') await startRound(true);
-        else if (fresh) { rebuild(); if (table.phase === 'done') showEnd(); } else {
+        else if (fresh) { rebuild(); if (table.phase === 'done') { showEnd(); offerShared(); } } else {
           $('sMessage').hidden = true;
           if (ev.what === 'show') await finish(ev.before);
           else await showMove(ev.seat, ev.what);
@@ -502,24 +502,24 @@ globalThis.BJ = globalThis.BJ || {};
       live('sMessage', () => {
         if (!net) return resultText(r);
         const end = r.match === null ? '' : r.match ? T` Damit hat ${name(r.match)} die Partie verloren.` : T(' Damit hast du die Partie verloren.');
-        return `${resultText(r)}${end}${guest() ? T` ${net.hostName} macht weiter.` : ''}`;
+        return `${resultText(r)}${end}`;
       });
       $('sMessage').hidden = false;
     }
-    // Am gemeinsamen Tisch spielen alle Hälften bis zum Ende, auch ohne dich. Weiter geht es, wenn der Spielleiter tippt.
+    // Am gemeinsamen Tisch spielen alle Hälften bis zum Ende, auch ohne dich. Weiter geht es, sobald der Erste tippt, egal wer.
     function offerShared() {
       game.setBusy(false);
-      if (guest()) return;
       const { loser, match } = table.result;
       const final = match === null && table.lost.length === 2;
       live('sNext', match !== null ? 'Neue Partie' : loser === null ? 'Nächste Runde' : final ? 'Ins Finale' : 'Zweite Hälfte');
-      next = () => {
+      if (guest()) next = () => net.act('next'); else next = () => {
         if (match !== null) table = new Schock({ begin: match });
         else if (loser !== null) table.nextHalf();
         startRound();
       };
       $('sAfter').hidden = false;
       $('sNext').focus({ preventScroll: true });
+      if (!guest()) net.anyone(onward);
     }
 
     const name = (seat) => (seat ? game.called(seat) : T('du'));
@@ -751,7 +751,8 @@ globalThis.BJ = globalThis.BJ || {};
       sound.tap();
       show();
     };
-    $('sNext').onclick = () => { if (!$('sAfter').hidden) { $('sAfter').hidden = true; next(); } };
+    const onward = () => { if (!$('sAfter').hidden) { $('sAfter').hidden = true; next(); } };
+    $('sNext').onclick = onward;
 
     // Nach Stilwechsel oder neuer Fenstergröße
     function refresh(moved) {

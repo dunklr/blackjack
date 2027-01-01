@@ -3,7 +3,7 @@
 // Die Vermittler sehen nur Verschlüsseltes. Der Wirt des Tisches (Platz 0) ist der Spielleiter und schickt jedem nur, was er sehen darf.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const VERSION = 12; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
+  const VERSION = 13; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
   const SEATS = 5;
   BJ.HOST = 5; // Figur des Spielleiters, nach den vier Gegnern und der Bank
   const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // ohne 0, O, 1, I und L
@@ -283,7 +283,13 @@ globalThis.BJ = globalThis.BJ || {};
       g.heard = Date.now(); // Auch wer kurz das Fenster wechselt, hat noch LOST Zeit, dann spielt der Computer.
       if (t === 'bye') { this.guests = this.guests.filter((x) => x !== g); this.save(); }
       if (t === 'sync') this.sync(g);
-      if (t === 'act') {
+      if (t === 'act' && act === 'next') {
+        // Jemand möchte weiter. Der Erste zählt, wer zu spät drückt, bekommt nur die Bestätigung.
+        this.toGuest(g, { t: 'ok', n });
+        if (n !== this.n) return;
+        this.pressed = n;
+        this.goOn();
+      } else if (t === 'act') {
         const done = n === this.n && this.waiting.get(g.seat);
         if (done) { this.waiting.delete(g.seat); g.did = n; done(act); } else if (n === this.n && g.did !== n && g.early?.n !== n) g.early = { n, act }; // Hier läuft noch die Bewegung, wait holt ihn gleich ab.
         else if (g.did !== this.n) { g.early = null; this.sync(g); }
@@ -323,9 +329,19 @@ globalThis.BJ = globalThis.BJ || {};
     stopWaiting(ok = () => true) {
       for (const [seat, done] of [...this.waiting]) if (ok(seat)) { this.waiting.delete(seat); done(null); }
     }
+    // Nach einer Runde darf jeder die nächste starten: go läuft, sobald der erste Mitspieler drückt, höchstens einmal.
+    // Hat er schon gedrückt, während hier noch die Bewegung lief, geht es gleich weiter.
+    anyone(go) { this.go = go; this.goOn(); }
+    goOn() {
+      const { go } = this;
+      if (!go || this.pressed !== this.n) return;
+      this.go = null;
+      go();
+    }
     // Ein Schritt im Spiel. make(platz) baut für jeden Gast seine eigene Sicht.
     tell(make) {
       this.n++;
+      this.go = null;
       this.started = true;
       for (const g of this.guests) this.toGuest(g, { t: 'state', n: this.n, game: this.game, lineup: this.lineup, ...make(g.seat) });
     }
@@ -478,10 +494,11 @@ globalThis.BJ = globalThis.BJ || {};
     tellHost(info) { this.room.info = info; this.room.beat(); }
     wait(seat, ms) { return this.over ? Promise.resolve(null) : this.room.wait(seat, ms); }
     refuse(seat) { if (!this.over) this.room.refuse(seat); }
+    anyone(go) { if (!this.over) this.room.anyone(go); }
     tell(make) { if (!this.over) this.room.tell(make); }
     act(act) { if (!this.over) this.room.act(act); }
     next() { return this.over ? Promise.resolve(null) : this.room.next(); }
-    close() { this.closed = true; this.room.stopWaiting(); }
+    close() { this.closed = true; this.room.go = null; this.room.stopWaiting(); }
   }
 
   // Dreht Plätze so, dass me auf Platz 0 sitzt. seat: ein Platz, list: Liste von Plätzen, by: Liste mit einem Eintrag je Platz.

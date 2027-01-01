@@ -275,3 +275,34 @@ test('Wer dazukommt, nimmt zuerst einen leeren Platz, sonst den eines Computers'
   assert.deepEqual([host.bots, host.seats], [[], [0, 1, 2, 3, 4]]);
   assert.equal(await join('Zu spät'), -1);
 });
+
+test('Weiter darf jeder: Der Erste zählt, Spätere und zu frühe lösen nichts doppelt aus', async () => {
+  const [host, a, b] = await table(['Eva', 'Tom']);
+  const link = new Link(host);
+  let view = 0;
+  host.snapshot = () => ({ view });
+  const step = async () => { view++; link.tell(() => ({ view })); await Promise.all([read(a, 1), read(b, 1)]); };
+  let count = 0;
+  const go = () => { count++; view++; link.tell(() => ({ view })); };
+  await step();
+  // Beide drücken, bevor der Spielleiter so weit ist.
+  a.act('next'); b.act('next');
+  await until(() => !a.acting && !b.acting);
+  assert.equal(count, 0);
+  link.anyone(go);
+  assert.equal(count, 1);
+  await Promise.all([read(a, 1), read(b, 1)]);
+  // Beide zugleich, während er schon wartet
+  link.anyone(go);
+  a.act('next'); b.act('next');
+  await until(() => count === 2);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(count, 2);
+  await Promise.all([read(a, 1), read(b, 1)]);
+  // Der Spielleiter war schneller: Der alte Druck gilt nicht für die nächste Runde.
+  link.anyone(go);
+  await step();
+  link.anyone(go);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(count, 2);
+});
