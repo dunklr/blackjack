@@ -56,10 +56,10 @@ globalThis.BJ = globalThis.BJ || {};
     const deck = () => ({ x: scene.L.cx - 15, y: scene.L.boardY });
     const potSpot = (i) => {
       const { L } = scene;
-      return stackSpot(L.wide ? L.cx + 97 : 7, L.wide ? L.boardY + 30 : L.playerY + 17, i);
+      return stackSpot(L.wide ? min(L.cx + 148, L.W - 34) : 7, L.wide ? L.boardY + 10 : L.playerY + 17, i);
     };
     const chest = (seat) => (seat === 0 ? purse() : { x: seatX(seat) - 5, y: scene.L.horizon - 12 });
-    const park = () => ({ x: scene.L.handX + CARD_W + (scene.L.wide ? 40 : 24), y: scene.L.playerY + 24 });
+    const park = () => ({ x: scene.L.handX + CARD_W + (scene.L.wide ? 20 : 24), y: scene.L.playerY + 24 });
     const pause = (ms) => wait(folded && !net ? ms * 0.35 : ms);
 
     // --- Anzeige ---
