@@ -192,7 +192,7 @@ test('Spielleiter schließt den Tisch, falscher Code, leere Eingaben', async () 
 
 // --- Die anderen Spiele: Alle Fenster spielen von selbst, bis die Runde aus ist ---
 const PAGES = {
-  schock: { label: 'Schocken', next: 'sNext', message: 'sMessage', play: ['sSix', 'sStay', 'sRoll'] },
+  schock: { label: 'Schock', next: 'sNext', message: 'sMessage', play: ['sSix', 'sStay', 'sRoll'] },
   poker: { label: 'Poker', next: 'pNext', message: 'pMessage', play: ['pRaise', 'pCall', 'pCall', 'pCall', 'pFold'] },
   jack: { label: 'Blackjack', next: 'jNext', message: 'jMessage', play: ['jBack', 'jYes', 'jNo', 'jSplit', 'jDouble', 'jHit', 'jStand'] },
 };
@@ -206,7 +206,11 @@ const tap = (g, ids) => g.page.evaluate((list) => {
 const ended = (g, page) => g.page.evaluate(([n, m]) => { const w = (i) => document.getElementById(i).getBoundingClientRect().width > 0; return w(n) || (w(m) && /macht weiter|startet die nächste/.test(document.getElementById(m).textContent)); }, [page.next, page.message]);
 const say = (g, page) => g.text(page.message);
 const state = (h, game) => h.page.evaluate((k) => window.__peek('siebzehn-und-vier-tisch').states[k], game);
-const pickGame = (g, game) => g.page.evaluate((k) => document.querySelector(`#fGames [data-game=${k}]`).click(), game);
+// Spiel wählen. Läuft schon eins, wechselt erst „… starten“.
+const pickGame = (g, game) => g.page.evaluate((k) => {
+  document.querySelector(`#fGames [data-id=${k}]`).click();
+  if (!document.getElementById('showTable').hidden) document.getElementById('fGo').click();
+}, game);
 
 for (const [game, rounds] of [['schock', 7], ['poker', 5], ['jack', 5]]) {
   test(`${PAGES[game].label}: drei Leute spielen ${rounds} Runden, die Stände stimmen überein`, async () => {
@@ -507,13 +511,47 @@ test('Beim Poker ausgeschieden: Nach dem Spielwechsel fangen alle frisch an, auc
   await clean(all);
 });
 
+test('Spielwahl am Tisch: auswählen allein wechselt nichts, erst „starten“', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'Eva', [h]);
+  const all = [h, a];
+  const open = (g) => g.page.evaluate(() => document.getElementById('fGames').open);
+  assert.ok(!(await a.shown('fPick')), 'Gäste wählen nicht');
+  await h.page.click('#fPick');
+  assert.ok(await open(h));
+  await h.page.click('#fGames [data-id=poker]');
+  assert.ok(!(await open(h)));
+  assert.deepEqual([await h.text('fGame'), await h.text('fGo')], ['Poker', 'Poker starten']);
+  await h.page.click('#fGo');
+  await until(all, async () => (await look(h)).view === 'poker' && (await look(a)).view === 'poker');
+
+  await h.press('showTable');
+  assert.ok(!(await h.shown('fGo')));
+  await h.page.click('#fPick');
+  await h.page.click('#fGames [data-id=schock]');
+  assert.equal(await h.text('fGo'), 'Schock starten');
+  assert.match(await h.text('fState'), /endet das laufende Spiel/);
+  for (let i = 0; i < 20; i++) for (const g of all) await g.run(100);
+  assert.deepEqual([(await look(h)).view, (await look(a)).view], ['poker', 'poker']);
+  await h.press('fClose'); // Weiterspielen verwirft die Auswahl
+  await h.press('showTable');
+  assert.equal(await h.text('fGame'), 'Poker');
+  assert.ok(!(await h.shown('fGo')));
+  await h.page.click('#fPick');
+  await h.page.click('#fGames [data-id=schock]');
+  await h.page.click('#fGo');
+  await until(all, async () => (await look(h)).view === 'schock' && (await look(a)).view === 'schock');
+  await clean(all);
+});
+
 test('Stil wechseln nach einem gemeinsamen Spiel: kein Fehler, alles wechselt mit', async () => {
   const wires = new Broker();
   const [h, code] = await host(wires);
   const a = await guest(wires, code, 'Eva', [h]);
   const all = [h, a];
   const view = (g) => g.page.evaluate(() => document.body.dataset.view);
-  const pick = (game) => h.page.evaluate((id) => document.querySelector(`#fGames [data-game=${id}]`).click(), game);
+  const pick = (game) => pickGame(h, game);
   const to = async (game) => { await h.press('showTable'); await pick(game); await until(all, async () => await view(h) === game && await view(a) === game); };
   await pick('roulette');
   await h.press('fGo');
@@ -554,7 +592,7 @@ test('Roulette: Spielleiter lädt neu, während er die Einsätze einsammelt; der
   const [h, code] = await host(wires);
   const a = await guest(wires, code, 'Eva', [h]);
   const all = [h, a];
-  await h.page.evaluate(() => document.querySelector('#fGames [data-game=roulette]').click());
+  await h.page.evaluate(() => document.querySelector('#fGames [data-id=roulette]').click());
   await h.press('fGo');
   await until(all, async () => !(await a.off('rReady')));
   await h.page.evaluate(() => document.querySelector('#board .field').click());
@@ -591,7 +629,7 @@ test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem
   for (const g of all) await watch(g);
   const figures = () => Promise.all(all.map((g) => g.page.evaluate(() => window.hand && window.hand.fits && window.hand.figure)));
   await h.press('fGo');
-  for (const game of ['arsch', 'schock', 'poker', 'jack', 'roulette']) {
+  for (const game of ['arsch', 'schock', 'poker', 'jack', 'roulette', 'luegen']) {
     if (game !== 'arsch') { await h.press('showTable'); await pickGame(h, game); }
     await until(all, async () => (await Promise.all(all.map(look))).every((s) => s.view === game));
     await until(all, async () => String(await figures()) === '-1,0,1', 30);

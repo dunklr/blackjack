@@ -42,7 +42,7 @@ async function table(names) {
     all.push(g);
     await until(all, async () => /Du sitzt/.test((await look(g)).state || ''));
   }
-  await h.page.evaluate(() => document.querySelector('#fGames [data-game=luegen], #games [data-id=luegen]').click());
+  await h.page.evaluate(() => document.querySelector('#fGames [data-id=luegen]').click());
   await h.press('fGo');
   return all;
 }

@@ -2,7 +2,7 @@
 globalThis.BJ = globalThis.BJ || {};
 {
   const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY, propX } = BJ;
-  const { smutje, wiebke, krakeel, ebbe, bank } = BJ.FIGURES.piraten;
+  const { smutje, wiebke, blacky, ebbe, bank } = BJ.FIGURES.piraten;
 
   Object.assign(RAMPS, {
     bilge: ['#0d0a0f', '#1e1519', '#372521', '#553a2b', '#785438', '#a67a4e'],
@@ -404,10 +404,10 @@ globalThis.BJ = globalThis.BJ || {};
           lose: ['Gegenwind. Mehr nicht.', 'Da war wohl eine Untiefe.', 'Hart backbord, das hole ich auf.'],
           push: ['Flaute.'],
         } },
-      { name: 'Papagei Krakeel', short: 'Krakeel', draw: krakeel, hand: { main: 'ropes', sleeve: 'macaw', claw: true, r: 3.4 },
+      { name: 'Papagei Blacky', short: 'Blacky', draw: blacky, hand: { main: 'ropes', sleeve: 'macaw', claw: true, r: 3.4 },
         lines: {
           start: ['Karten her! Karten her!', 'Krah! Ich hab in deine Karten geguckt!'],
-          win: ['Verloren! Verloren! Krah!', 'Dublonen für Krakeel!', 'Kielholen! Kielholen!'],
+          win: ['Verloren! Verloren! Krah!', 'Dublonen für Blacky!', 'Kielholen! Kielholen!'],
           lose: ['Schummler! Schummler!', 'Das petz ich dem Kapitän!', 'Krah! Meine schönen Kekse!'],
           push: ['Langweilig! Krah!'],
         } },

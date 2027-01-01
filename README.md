@@ -52,7 +52,7 @@ Bei ungleichen All-ins gibt es Haupttopf und Nebentöpfe, ungedeckter Einsatz ko
 
 Die Gegner entscheiden nur nach ihren eigenen und den offenen Karten. Mehr reicht ihnen `view()` in `js/poker.js` nicht heraus, ein Test prüft das. Sie schätzen ihre Gewinnchance durch Auslosen und spielen verschieden: Der erste geht gern mit, der zweite wartet auf gute Karten, der dritte greift an und blufft, der vierte rechnet.
 
-### Schocken
+### Schock
 
 Das Würfelspiel aus der Kneipe gegen alle vier Gegner: drei Würfel, ein Becher, 13 Deckel, zwei Hälften und bei zwei verschiedenen Verlierern ein Finale. Sind das zwei Gegner, zählt die Partie sofort für dich, ohne dass das Finale ausgespielt wird. Gezählt wird statt Gold die Serie von Partien, die du nicht verlierst. Die längste ist der Rekord.
 
@@ -78,9 +78,18 @@ Das Kartenspiel mit 32 Karten gegen alle vier Gegner, nach Hausregeln. Jeder bek
 
 Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner bekommen auch hier nur `view()`, ein Test prüft das.
 
+### Lügen
+
+Das klassische Bluffspiel mit allen 52 Karten gegen alle vier Gegner. Wer eröffnet, legt eine bis vier Karten verdeckt und sagt einen Wert an, egal, ob er stimmt. Der Nächste legt zum selben Wert dazu oder sagt „Lüge!“. Dann wird der letzte Zug aufgedeckt: War er gelogen, nimmt der Lügner den Stapel, sonst der Zweifler. Wer recht hatte, eröffnet neu. Wer zuerst keine Karten mehr hat, gewinnt, der Rekord zählt Siege in Folge.
+
+- **Zweifeln** darf nur der Nächste. Nach der letzten Karte kann er nur noch glauben oder zweifeln.
+- **Vier Gleiche** darf man offen ablegen, wenn man dran ist, auch vier Asse. Danach ist man weiter am Zug.
+- **Gegner** bekommen nur `view()`: eigene Karten, Ansagen und Aufgedecktes. Sie rechnen aus, wie wahrscheinlich eine Ansage stimmt. Wie gern sie zweifeln und lügen, steht in `LUEGEN_TEMPERS` in `js/luegen.js`.
+- **Mit Freunden** bekommen Gäste von verdeckten Karten nur die Anzahl geschickt, auch das prüft ein Test.
+
 ### Mit Freunden
 
-Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter **Mit Freunden** einen Tisch, die anderen treten mit dem fünfstelligen Code oder über den Einladungslink bei, auch mitten in der Runde. Wer den Tisch geöffnet hat, startet jede Runde und kann unter **Tisch** das Spiel wechseln, ohne dass jemand neu beitreten muss. Das gewählte Spiel beginnt dann für alle von vorn. Jeder Gast spielt mit der Hand der Figur, als die ihn die anderen sehen. Freie Plätze spielt der Computer, ebenso für alle, die länger als 15 Sekunden weg sind (beim Roulette spielt er nicht mit). Blackjack läuft gemeinsam nicht als Duell, sondern alle gegen die Bank, nach Kasinoregeln. Wer dabei pleite geht, entscheidet vor der nächsten Runde, ob er mit 100 wieder mitspielt oder zuschaut, bis ein anderes Spiel drankommt. Serien, Rekorde und die Spielstände von allein bleiben unberührt.
+Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter **Mit Freunden** einen Tisch, die anderen treten mit dem fünfstelligen Code oder über den Einladungslink bei, auch mitten in der Runde. Wer den Tisch geöffnet hat, startet jede Runde und kann unter **Tisch** ein anderes Spiel auswählen und starten, ohne dass jemand neu beitreten muss. Das gewählte Spiel beginnt dann für alle von vorn. Jeder Gast spielt mit der Hand der Figur, als die ihn die anderen sehen. Freie Plätze spielt der Computer, ebenso für alle, die länger als 15 Sekunden weg sind (beim Roulette spielt er nicht mit). Blackjack läuft gemeinsam nicht als Duell, sondern alle gegen die Bank, nach Kasinoregeln. Wer dabei pleite geht, entscheidet vor der nächsten Runde, ob er mit 100 wieder mitspielt oder zuschaut, bis ein anderes Spiel drankommt. Serien, Rekorde und die Spielstände von allein bleiben unberührt.
 
 - **Spielleiter** ist, wer den Tisch geöffnet hat. Nur sein Gerät kennt alle Karten, prüft jeden Zug und schickt jedem Gast nur dessen eigene Sicht (`sightFor` in `js/arschtable.js`). Ist er weg, wartet das Spiel. Nach dem Neuladen geht es mit **Zurück an Tisch …** weiter, bis zu zwölf Stunden lang.
 - **Verbindung** (`js/net.js`): MQTT über WebSocket, gleichzeitig über drei öffentliche Vermittler (`RELAYS`: test.mosquitto.org, broker.emqx.io, broker.hivemq.com). Kein Konto, keine Kosten, aber auch keine Zusage der Betreiber, dass sie laufen. Es genügt, wenn einer erreichbar ist. Es gibt keine direkte Verbindung zwischen den Geräten, deshalb klappt es auch im Mobilfunk.
@@ -91,11 +100,11 @@ Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter *
 
 Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde wartet dort, bis du das Spiel wieder öffnest. Das gilt auch, wenn du die Seite ganz schließt: Jeder Zug wird sofort gespeichert, danach geht es mit denselben Karten, Würfeln und Einsätzen weiter. Kann der Browser nicht speichern, weist das Spiel einmal darauf hin und läuft im Arbeitsspeicher weiter.
 
-Läuft im gewählten Spiel schon eine Partie, heißt der Knopf auf dem Startbild **Weiterspielen**, und daneben steht **Neu**. Dieser Knopf verwirft nur diese Partie und beginnt sofort eine neue. Die anderen Spiele und alle Rekorde bleiben. Beim Schocken endet damit auch die laufende Serie.
+Läuft im gewählten Spiel schon eine Partie, heißt der Knopf auf dem Startbild **Weiterspielen**, und daneben steht **Neu**. Dieser Knopf verwirft nur diese Partie und beginnt sofort eine neue. Die anderen Spiele und alle Rekorde bleiben. Bei Schock endet damit auch die laufende Serie.
 
 ### Ohne Internet
 
-Wer das Spiel einmal mit Internet über die Webadresse geöffnet hat, kann es danach ohne spielen. Alle fünf Spiele gehen allein, nur **Mit Freunden** braucht eine Verbindung. Auf dem iPhone hat das Symbol auf dem Homescreen einen eigenen Speicher und muss deshalb selbst einmal mit Internet geöffnet werden.
+Wer das Spiel einmal mit Internet über die Webadresse geöffnet hat, kann es danach ohne spielen. Alle Spiele gehen allein, nur **Mit Freunden** braucht eine Verbindung. Auf dem iPhone hat das Symbol auf dem Homescreen einen eigenen Speicher und muss deshalb selbst einmal mit Internet geöffnet werden.
 
 Dafür sorgt `offline.js` (Service Worker). Das Spiel startet immer vom Gerät und vergleicht danach im Hintergrund jede Datei mit dem Netz. Eine neue Fassung wird als Ganzes geladen und gilt **ab dem nächsten Start**. Es gibt weder Versionsnummer noch Dateiliste zu pflegen: Was in `index.html` als `<script>` oder `<link>` und in den Stylesheets als `url(…)` steht, kommt mit. Dateien, die erst ein Skript nachlädt, fehlen ohne Internet.
 
@@ -112,10 +121,12 @@ Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim
 | `js/poker.js` | Poker: Blattwert, Setzrunden, Nebentöpfe und Gegner, ohne Grafik |
 | `js/arsch.js` | Arschloch: Hausregeln, Tausch, Plätze und Gegner, ohne Grafik |
 | `js/arschtable.js` | Arschloch: Ablauf, Bedienung, Serie und Rekord |
+| `js/luegen.js` | Lügen: Regeln und Gegner, ohne Grafik |
+| `js/luegentable.js` | Lügen: Ablauf, Bedienung, Serie und Rekord |
 | `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
-| `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner, für Poker und Schocken |
-| `js/schock.js` | Schocken: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
-| `js/schocktable.js` | Schocken: Ablauf, Bedienung, Serie und Rekord |
+| `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner, für Poker und Schock |
+| `js/schock.js` | Schock: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
+| `js/schocktable.js` | Schock: Ablauf, Bedienung, Serie und Rekord |
 | `js/dice.js` | Zeichnet Würfel, Becher und Deckel |
 | `js/shapes.js` | Pixel-Zeichner und Farbreihen |
 | `js/hands.js` | Spieler- und Gegnerhände als Gelenkmodell |

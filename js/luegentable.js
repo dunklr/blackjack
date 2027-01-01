@@ -56,11 +56,12 @@ globalThis.BJ = globalThis.BJ || {};
     // Deine Hand: je Wert eine Spalte, gleiche Karten ragen hintereinander hervor. Im Hochformat ab acht Werten zwei Reihen.
     const columns = (hand) => RULES.order.map((rank) => hand.filter((c) => c.rank === rank)).filter((list) => list.length);
     const perRow = (n) => (scene.L.wide || n < 8 ? n : ceil(n / 2));
-    const stepOf = (n) => { const { L } = scene; return n > 1 ? min(CARD_W + 2, floor(((L.wide ? min(250, L.W - 100) : L.W - 10) - CARD_W) / (n - 1))) : 0; };
+    // Im Querformat liegen links das Menü, rechts neben den Karten deine Hand und daneben die Knöpfe.
+    const handLeft = () => { const { L } = scene; return min(L.cx + 128, L.W - 6 - max(72, ceil(165 / L.u)) - 52); };
+    const stepOf = (n) => { const { L } = scene; return n > 1 ? min(CARD_W + 2, floor(((L.wide ? min(250, handLeft() - 43) : L.W - 10) - CARD_W) / (n - 1))) : 0; };
     const widthOf = (n) => stepOf(n) * (n - 1) + CARD_W;
     const rowY = () => { const { L } = scene; return L.wide ? min(L.playerY + 4, L.H - L.foot + 8) : L.playerY; };
     const rowGap = () => { const { L } = scene; return max(14, min(CARD_H - 8, L.H - L.foot - 12 - rowY())); };
-    const handLeft = () => { const { L } = scene; return min(L.cx + 128, L.W - 6 - max(57, ceil(99 / L.u)) - 52); };
     function rowX(n) {
       const { L } = scene;
       const mid = L.cx - widthOf(n) / 2;
@@ -151,7 +152,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('lInfo').hidden = !info;
       $('lInfo').textContent = info;
       $('lInfo').classList.toggle('warn', mine && picked.length > 0 && !table.honest(picked, rank()));
-      if (L.wide) place($('lInfo'), L.cx + 112, L.boardY + 12);
+      if (L.wide) place($('lInfo'), L.cx + 114, L.boardY + 12);
       else place($('lInfo'), L.cx, rowY() - 3 * FAN - LIFT - 11);
       showControls();
     }

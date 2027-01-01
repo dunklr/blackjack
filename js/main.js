@@ -725,10 +725,11 @@
     { id: 'blackjack', label: 'Blackjack', best: () => save.best, running: () => save.rival > 0 || save.rounds > 0, start: () => startDuel(), reset: () => { paused = null; save = newRun(); store(); } },
     { id: 'roulette', label: 'Roulette', best: () => roulette.best, running: () => roulette.running, start: () => startRoulette(), reset: () => roulette.reset() },
     { id: 'poker', label: 'Poker', best: () => poker.best, running: () => poker.running, start: () => startPoker(), reset: () => poker.reset() },
-    { id: 'schock', label: 'Schocken', best: () => schock.best, running: () => schock.running, start: () => startSchock(), reset: () => schock.reset() },
+    { id: 'schock', label: 'Schock', best: () => schock.best, running: () => schock.running, start: () => startSchock(), reset: () => schock.reset() },
     { id: 'arsch', label: 'Arschloch', best: () => arsch.best, running: () => arsch.running, start: () => startArsch(), reset: () => arsch.reset() },
     { id: 'luegen', label: 'Lügen', best: () => luegen.best, running: () => luegen.running, start: () => startLuegen(), reset: () => luegen.reset() },
   ];
+  const menus = []; // alle Untermenüs, damit sie nach dem Drehen wieder am Knopf sitzen
   const picked = () => MODES.find((m) => m.id === save.pick) || MODES[0];
   function showTitleTexts() {
     const mode = picked();
@@ -764,13 +765,13 @@
   const luegen = BJ.luegenTable(kit);
   // Gemeinsamer Tisch per Raumcode. games: was dort gespielt werden kann.
   const together = BJ.together({
-    load, keep, signal: life.signal,
+    load, keep, signal: life.signal, choice,
     games: {
-      arsch: { label: 'Arschloch', open: (link) => startArsch(link) },
-      schock: { label: 'Schocken', open: (link) => startSchock(link) },
-      poker: { label: 'Poker', open: (link) => startPoker(link) },
       jack: { label: 'Blackjack', open: (link) => startJack(link) },
       roulette: { label: 'Roulette', open: (link) => startRoulette(link) },
+      poker: { label: 'Poker', open: (link) => startPoker(link) },
+      schock: { label: 'Schock', open: (link) => startSchock(link) },
+      arsch: { label: 'Arschloch', open: (link) => startArsch(link) },
       luegen: { label: 'Lügen', open: (link) => startLuegen(link) },
     },
     changed: () => { for (const t of [arsch, schock, poker, jack, roulette, luegen]) t.refresh(); wake(); },
@@ -920,6 +921,9 @@
       const gap = 4 * scene.L.u;
       const beside = scene.L.wide && at.id === 'showStyles';
       box.style.minWidth = below ? `${r.width}px` : '';
+      box.classList.remove('two');
+      if (below && scene.L.wide && r.bottom + 2 * gap + box.offsetHeight > innerHeight) box.classList.add('two');
+      if (box.scrollWidth > box.clientWidth) box.classList.remove('two'); // zu schmal für zwei Spalten
       const x = beside ? at.parentElement.getBoundingClientRect().right + 2 * gap : below ? r.left + (r.width - box.offsetWidth) / 2 : r.left;
       const y = beside ? r.bottom - box.offsetHeight : below ? Math.min(r.bottom + gap, innerHeight - box.offsetHeight - gap) : r.top - gap - box.offsetHeight;
       box.style.left = `${Math.max(gap, Math.min(x, innerWidth - box.offsetWidth - gap))}px`;
@@ -932,7 +936,9 @@
       place();
       box.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
     }
-    return { place, show };
+    const menu = { place, show };
+    menus.push(menu);
+    return menu;
   }
   const styles = $('styles');
   const styleMenu = choice(styles, STYLES, (s) => {
@@ -987,8 +993,7 @@
     document.body.classList.toggle('low', L.wide ? L.horizon < 130 : L.horizon - 97 < $('clearTop').offsetHeight / L.u + 46); // zu wenig Platz über dem Kopf
     if (old && document.body.dataset.view === 'title') titleCards();
     arrange();
-    styleMenu.place();
-    gameMenu.place();
+    for (const m of menus) m.place();
     moved = [...tweens];
     wake();
   }
