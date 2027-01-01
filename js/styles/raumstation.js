@@ -372,6 +372,11 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Ab in den Frachtraum, Arschloch!', 'Deine besten Karten schweben zu mir.', 'Putz die Luftschleuse, Arschloch.'],
       lose: ['Genieß die Umlaufbahn da oben.', 'Kapitän auf Zeit, mehr nicht.', 'Der Absturz kommt noch.'],
     },
+    luegen: {
+      win: ['Lügendetektor aus, Sieg an.', 'Leere Hände, voller Erfolg.', 'Meine Sensoren sahen alles.'],
+      lose: ['Dein Puls hat nichts verraten!', 'So lügt nicht mal der Bordcomputer.', 'Diese Ansagen waren nicht von dieser Welt.'],
+      caught: ['Alarm! Alles in deinen Frachtraum.', 'Der Scanner lügt nie.', 'Diese Daten waren gefälscht.'],
+    },
     schock: {
       dark: ['Dunkel im Ersten!', 'Dunkel wie da draußen.', 'Licht aus: Dunkel!'],
       win: ['Der Deckel ist in deine Umlaufbahn geraten.', 'Die Runde geht auf dich, Raumfahrer.', 'Prost! Schwerelos trinkt es sich leichter.', 'Noch einer für deine Sammlung.'],

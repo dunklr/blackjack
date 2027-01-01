@@ -84,6 +84,15 @@ Das Kartenspiel mit 32 Karten gegen alle vier Gegner, nach Hausregeln. Jeder bek
 
 Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner bekommen auch hier nur `view()`, ein Test prüft das.
 
+### Lügen
+
+Das klassische Bluffspiel mit allen 52 Karten gegen alle vier Gegner. Wer eröffnet, legt eine bis vier Karten verdeckt und sagt einen Wert an, egal, ob er stimmt. Der Nächste legt zum selben Wert dazu oder sagt „Lüge!“. Dann wird der letzte Zug aufgedeckt: War er gelogen, nimmt der Lügner den Stapel, sonst der Zweifler. Wer recht hatte, eröffnet neu. Wer zuerst keine Karten mehr hat, gewinnt, der Rekord zählt Siege in Folge.
+
+- **Zweifeln** darf nur der Nächste. Nach der letzten Karte kann er nur noch glauben oder zweifeln.
+- **Vier Gleiche** darf man offen ablegen, wenn man dran ist, auch vier Asse. Danach ist man weiter am Zug.
+- **Gegner** bekommen nur `view()`: eigene Karten, Ansagen und Aufgedecktes. Sie rechnen aus, wie wahrscheinlich eine Ansage stimmt. Wie gern sie zweifeln und lügen, steht in `LUEGEN_TEMPERS` in `js/luegen.js`.
+- **Mit Freunden** bekommen Gäste von verdeckten Karten nur die Anzahl geschickt, auch das prüft ein Test.
+
 ### Mit Freunden
 
 Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter **Mit Freunden** einen Tisch, die anderen treten mit dem fünfstelligen Code oder über den Einladungslink bei, auch mitten in der Runde. Wer den Tisch geöffnet hat, startet jede Runde und kann unter **Tisch** ein anderes Spiel auswählen und starten, ohne dass jemand neu beitreten muss. Das gewählte Spiel beginnt dann für alle von vorn. Jeder Gast spielt mit der Hand der Figur, als die ihn die anderen sehen. Freie Plätze spielt der Computer, ebenso für alle, die länger als 15 Sekunden weg sind (beim Roulette spielt er nicht mit). Blackjack läuft gemeinsam nicht als Duell, sondern alle gegen die Bank, nach Kasinoregeln. Wer dabei pleite geht, entscheidet vor der nächsten Runde, ob er mit 100 wieder mitspielt oder zuschaut, bis ein anderes Spiel drankommt. Serien, Rekorde und die Spielstände von allein bleiben unberührt.
@@ -101,7 +110,7 @@ Läuft im gewählten Spiel schon eine Partie, heißt der Knopf auf dem Startbild
 
 ### Ohne Internet
 
-Wer das Spiel einmal mit Internet über die Webadresse geöffnet hat, kann es danach ohne spielen. Alle fünf Spiele gehen allein, nur **Mit Freunden** braucht eine Verbindung. Auf dem iPhone hat das Symbol auf dem Homescreen einen eigenen Speicher und muss deshalb selbst einmal mit Internet geöffnet werden.
+Wer das Spiel einmal mit Internet über die Webadresse geöffnet hat, kann es danach ohne spielen. Alle Spiele gehen allein, nur **Mit Freunden** braucht eine Verbindung. Auf dem iPhone hat das Symbol auf dem Homescreen einen eigenen Speicher und muss deshalb selbst einmal mit Internet geöffnet werden.
 
 Dafür sorgt `offline.js` (Service Worker). Das Spiel startet immer vom Gerät und vergleicht danach im Hintergrund jede Datei mit dem Netz. Eine neue Fassung wird als Ganzes geladen und gilt **ab dem nächsten Start**. Es gibt weder Versionsnummer noch Dateiliste zu pflegen: Was in `index.html` als `<script>` oder `<link>` und in den Stylesheets als `url(…)` steht, kommt mit. Dateien, die erst ein Skript nachlädt, fehlen ohne Internet.
 
@@ -118,6 +127,8 @@ Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim
 | `js/poker.js` | Poker: Blattwert, Setzrunden, Nebentöpfe und Gegner, ohne Grafik |
 | `js/arsch.js` | Arschloch: Hausregeln, Tausch, Plätze und Gegner, ohne Grafik |
 | `js/arschtable.js` | Arschloch: Ablauf, Bedienung, Serie und Rekord |
+| `js/luegen.js` | Lügen: Regeln und Gegner, ohne Grafik |
+| `js/luegentable.js` | Lügen: Ablauf, Bedienung, Serie und Rekord |
 | `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
 | `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner, für Poker und Schock |
 | `js/schock.js` | Schock: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |

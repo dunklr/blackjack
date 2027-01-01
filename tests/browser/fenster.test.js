@@ -52,12 +52,16 @@ const everywhere = async (g, ids, label, prepare = () => {}) => {
 test('Regeln, Kartenwerte, Stil und Rückfrage passen in die Breite', async () => {
   const g = await start();
   await everywhere(g, ['rules', 'ranks', 'styles', 'langs', 'games', 'unsaved'], 'Menü');
+  const tabs = await g.page.evaluate(() => document.querySelectorAll('#rulesTabs button').length);
+  for (let i = 1; i < tabs; i++) await everywhere(g, ['rules'], `Regeln, Reiter ${i + 1}`, () => g.page.evaluate((n) => document.querySelectorAll('#rulesTabs button')[n].click(), i));
   await g.done();
 });
 
 test('Auf Englisch passen alle Fenster in die Breite', async () => {
   const g = await start({ saves: { blackjack: { lang: 'en' } } });
   await everywhere(g, ['rules', 'ranks', 'styles', 'langs', 'games', 'friends', 'unsaved'], 'Englisch');
+  const tabs = await g.page.evaluate(() => document.querySelectorAll('#rulesTabs button').length);
+  for (let i = 1; i < tabs; i++) await everywhere(g, ['rules'], `Englisch, Regeln, Reiter ${i + 1}`, () => g.page.evaluate((n) => document.querySelectorAll('#rulesTabs button')[n].click(), i));
   await g.done();
 });
 

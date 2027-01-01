@@ -402,7 +402,7 @@ test('Jeder Stil bringt alles mit, was die Spiele brauchen, und nur gültige Far
     // Aufbau eines Stils als Liste von Pfaden. Listen zählen nur als gefüllt oder leer.
     const paths = (o, at = '') => (Array.isArray(o) ? [`${at}[${o.length ? 'voll' : 'leer'}]`] : o && typeof o === 'object' ? Object.keys(o).flatMap((k) => paths(o[k], `${at}.${k}`)) : [at]);
     return {
-      shapes: BJ.STYLES.map((s) => ({ id: s.id, music: typeof BJ.studio()[s.id], paths: ['text', 'arsch', 'schock', 'roulette'].flatMap((k) => paths(s[k], k)).concat(s.rivals.flatMap((r, i) => paths(r.lines, i))) })),
+      shapes: BJ.STYLES.map((s) => ({ id: s.id, music: typeof BJ.studio()[s.id], paths: ['text', 'arsch', 'luegen', 'schock', 'roulette'].flatMap((k) => paths(s[k], k)).concat(s.rivals.flatMap((r, i) => paths(r.lines, i))) })),
       known: BJ.RAMPS,
       tones: Object.entries(BJ.RAMPS).filter(([, r]) => r.length !== 6 || r.some((c) => !/^#[0-9a-f]{6}$/.test(c))).map(([k]) => k),
     };
@@ -424,7 +424,7 @@ test('Jeder Stil bringt alles mit, was die Spiele brauchen, und nur gültige Far
 // --- Abnahme: schnelle Klicks, Menü, Neuladen, alle Stile, alle Formate ---
 const SIZES = { quer: { width: 1280, height: 800 }, hoch: { width: 390, height: 780 }, 'Handy quer': { width: 844, height: 390 } };
 for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (const [format, size] of Object.entries(SIZES)) {
-  test(`Alle fünf Spiele: Klickgewitter, Menü und Neuladen (${style}, ${format})`, async () => {
+  test(`Alle Spiele: Klickgewitter, Menü und Neuladen (${style}, ${format})`, async () => {
     const g = await start({ size, saves: { blackjack: { style } } });
     const buttons = {
       blackjack: ['hit', 'stand', 'double', 'split', 'sheetPrimary'],
@@ -432,6 +432,7 @@ for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (co
       poker: ['pCall', 'pRaise', 'pFold', 'pNext', 'sheetPrimary'],
       schock: ['sRoll', 'sStay', 'sSix', 'sDark', 'sNext', 'sheetPrimary'],
       arsch: ['aPlay', 'aPass', 'aTake', 'aNext', 'sheetPrimary'],
+      luegen: ['lPlay', 'lDoubt', 'lAccept', 'lShed', 'lNext', 'sheetPrimary'],
     };
     for (const [game, ids] of Object.entries(buttons)) {
       await g.open(game);
@@ -454,6 +455,8 @@ for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (co
         if (s && s.lids) assert.equal(s.lids.reduce((a, b) => a + b, s.pile), 13);
         const a = await g.saved('arsch');
         if (a && a.round) assert.equal(new Set([...a.round.hands.flat(), ...a.round.rest, ...a.round.gone, ...a.round.pile.flatMap((x) => x.cards)]).size, 32);
+        const l = await g.saved('luegen');
+        if (l && l.round) assert.equal(new Set([...l.round.hands.flat(), ...l.round.pile.flatMap((x) => x.cards)]).size, 52 - 4 * l.round.gone.length);
         const p = await g.saved('poker');
         if (p && p.round) assert.equal(p.round.players.reduce((a, x) => a + x.stack + x.total, 0), p.stacks.reduce((a, b) => a + b, 0));
       }
@@ -555,9 +558,10 @@ test('Regeln: Das X oben rechts bleibt beim Schieben stehen und schließt von ü
         await g.page.evaluate(() => document.querySelector('#title [data-rules]').click());
         const spot = await g.page.evaluate((p) => {
           const box = document.getElementById('rules');
-          box.scrollTop = p * (box.scrollHeight - box.clientHeight);
+          const text = document.getElementById('rulesText');
+          text.scrollTop = p * (text.scrollHeight - text.clientHeight);
           const [b, x] = [box, box.querySelector('.close .btn')].map((e) => e.getBoundingClientRect());
-          return { x: x.x + x.width / 2, y: x.y + x.height / 2, right: b.right - x.right, top: x.top - b.top, scrolls: box.scrollHeight > box.clientHeight };
+          return { x: x.x + x.width / 2, y: x.y + x.height / 2, right: b.right - x.right, top: x.top - b.top, scrolls: text.scrollHeight > text.clientHeight };
         }, part);
         assert.ok(spot.scrolls && spot.right >= 0 && spot.right < 40 && spot.top >= 0 && spot.top < 40, JSON.stringify(spot));
         spots.push(Math.round(spot.y));
@@ -570,4 +574,37 @@ test('Regeln: Das X oben rechts bleibt beim Schieben stehen und schließt von ü
     clean(g);
     await g.done();
   }
+});
+
+test('Regeln: je Spiel ein Reiter, vorgewählt ist das Spiel, um das es gerade geht', async () => {
+  const g = await start({ size: { width: 360, height: 640 } });
+  const look = () => g.page.evaluate(() => {
+    const on = [...document.querySelectorAll('#rulesTabs [aria-pressed=true]')].map((b) => b.textContent);
+    const seen = [...document.querySelectorAll('#rulesText > [data-for]')].filter((p) => p.offsetHeight).map((p) => p.querySelector('h3').textContent);
+    return { on, seen, top: document.getElementById('rulesText').scrollTop, height: document.getElementById('rules').offsetHeight };
+  });
+  const open = (from) => g.page.evaluate((q) => { document.getElementById('rules').close(); document.querySelector(`${q} [data-rules]`).click(); }, from);
+  await open('#title');
+  const first = await look();
+  assert.deepEqual([first.on, first.seen], [['Blackjack'], ['Blackjack']]);
+  const names = await g.page.evaluate(() => [...document.querySelectorAll('#rulesTabs button')].map((b) => b.textContent));
+  const games = await g.page.evaluate(() => [...document.querySelectorAll('#games button')].map((b) => b.textContent));
+  assert.deepEqual(names, [...games, 'Mit Freunden']);
+  for (const name of names) {
+    await g.page.evaluate(() => { document.getElementById('rulesText').scrollTop = 200; });
+    await g.page.locator('#rulesTabs button', { hasText: name }).click();
+    assert.deepEqual(await look(), { on: [name], seen: [name], top: 0, height: first.height });
+  }
+  // Im Hauptmenü zählt das gewählte Spiel, am Tisch das laufende.
+  for (const [i, name] of games.entries()) {
+    await g.page.evaluate((n) => { document.getElementById('rules').close(); document.querySelectorAll('#games button')[n].click(); }, i);
+    await open('#title');
+    assert.deepEqual((await look()).seen, [name]);
+  }
+  await g.page.evaluate(() => document.getElementById('rules').close());
+  await g.open('poker');
+  await open('nav');
+  assert.deepEqual((await look()).seen, ['Poker']);
+  clean(g);
+  await g.done();
 });

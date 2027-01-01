@@ -48,7 +48,7 @@ test('Texte im Code: jedes T und jede feste Meldung hat eine Übersetzung', () =
       ...[...code.matchAll(/\blive\('\w+', '([^']+)'\)/g)].map((m) => m[1]),
       ...[...code.matchAll(/\b(?:title|primary|secondary|label|name|short): '([^']+)'/g)].map((m) => m[1]),
       ...[...code.matchAll(/\bnotes\[\w+\] = '([^']+)'/g)].map((m) => m[1]),
-      ...(file.includes('styles/') ? [...code.matchAll(/^\s*(?:start|win|lose|push|spin|dark): \[('.*')\],?$/gm)].flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1])) : []),
+      ...(file.includes('styles/') ? [...code.matchAll(/^\s*(?:start|win|lose|push|spin|dark|caught): \[('.*')\],?$/gm)].flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1])) : []),
       ...[...code.matchAll(/short: '([^']+)', der: true/g)].map((m) => `der ${m[1]}`),
     ];
     for (const text of texts) if (!known(text)) missing.push(`${file}: ${text}`);
