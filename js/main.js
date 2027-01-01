@@ -784,6 +784,7 @@
   }
   function clearTable(view) {
     document.body.dataset.view = view;
+    scene.setFigure(who(0).figure); // Als Gast hast du die Hand der Figur, als die dich die anderen sehen.
     duel = null;
     sprites = { player: [[]], dealer: [] };
     scene.cards = [];
@@ -838,6 +839,7 @@
     duel = null;
     busy = false;
     document.body.dataset.view = 'title';
+    scene.setFigure(-1);
     if (poker.close() || schock.close() || arsch.close() || jack.close()) { scene.poker = false; resize(); }
     scene.showRival = false;
     scene.deckCount = 0; // der Stapel läge unter den Knöpfen
