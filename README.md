@@ -207,3 +207,9 @@ Das Spiel ist eine statische Seite und läuft dort ohne Umbau: **Settings → Pa
 ## Schriften
 
 Jacquard 24, Jersey 10 und Jersey 25, alle unter der SIL Open Font License. Für die Überschriften sind in Jacquard 24 die Buchstaben B, D, G, N, P, R, S, T, V, e und h vereinfacht, damit man sie besser lesen kann (`fonts/siebzehn-fraktur.woff2`). Die Lizenztexte liegen in `fonts/`.
+
+## Freunde und Einladungen
+
+Wer zusammen am Tisch sitzt, kann sich unter **Tisch** gegenseitig als Freund hinzufügen. Danach genügt am nächsten Tisch **Einladen**, und der andere bekommt eine Push-Mitteilung, die ihn beim Antippen direkt an den Tisch bringt. Auf dem iPhone geht das nur, wenn das Spiel auf dem Homescreen liegt.
+
+Weil Browser sich nicht gegenseitig Push-Nachrichten schicken dürfen, läuft dafür `server/worker.js` als Cloudflare Worker mit einer D1-Datenbank (Bindung `DB`). Tabellen und Schlüsselpaar legt er beim ersten Aufruf selbst an, es gibt keine Geheimnisse im Repository. Seine Adresse steht in `js/pals.js` unter `BJ.POST`, leer schaltet die Freundesliste ab. Gespeichert werden je Gerät eine Kennung, die Push-Adresse, die Sprache, die Kennungen der Freunde und kurz die letzte Einladung. Einladen kann nur, wen der andere selbst als Freund eingetragen hat.

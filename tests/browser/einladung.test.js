@@ -1,0 +1,177 @@
+// Freunde und Einladungen: zwei Geräte, der echte Server-Code, echter Service Worker. Nur der Push-Dienst dazwischen ist nachgestellt.
+import test, { after, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { Broker } from '../vermittler.js';
+import { mailbox, receiver } from '../briefkasten.js';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
+const POST = 'https://briefkasten.example/';
+const shots = process.env.BILDER;
+const real = globalThis.fetch;
+let browser, server, url, box, wires, sent;
+
+beforeEach(async () => {
+  browser ??= await chromium.launch();
+  [box, wires, sent] = [await mailbox(), new Broker(), []];
+  globalThis.fetch = async (to, o) => { sent.push({ to, ...o }); return new Response(null, { status: 201 }); };
+  server = http.createServer(async (req, res) => {
+    const name = new URL(req.url, 'http://x').pathname.slice(1) || 'index.html';
+    try { const body = await readFile(path.join(root, name)); res.writeHead(200, { 'content-type': TYPES[path.extname(name)] }); res.end(body); } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  url = `http://127.0.0.1:${server.address().port}/`;
+});
+afterEach(async () => { globalThis.fetch = real; for (const c of browser.contexts()) await c.close(); server.closeAllConnections(); server.close(); });
+after(() => browser?.close());
+
+// Ein Handy mit eigenem Speicher. permission: was es auf die Frage nach Mitteilungen antwortet.
+async function phone(name, { permission = 'granted', size = { width: 402, height: 812 }, agent } = {}) {
+  const context = await browser.newContext({ viewport: size, userAgent: agent, deviceScaleFactor: shots ? 2 : 1 });
+  const inbox = await receiver(`https://web.push.apple.com/${name}`);
+  await context.routeWebSocket(/^wss:/, (ws) => {
+    const wire = wires.link((b) => ws.send(b), () => { wire.gone(); ws.close(); });
+    ws.onMessage((raw) => wire.data(raw));
+    ws.onClose(() => wire.gone());
+  });
+  await context.route(POST, async (route) => {
+    const r = route.request();
+    const res = await box.ask(r.postData(), new URL(url).origin);
+    await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() });
+  });
+  await context.addInitScript(([post, answer, sub, called, lost]) => {
+    globalThis.BJ = { POST: post };
+    if (lost) { delete window.PushManager; return; }
+    let now = localStorage.getItem('test-erlaubt') || 'default';
+    Object.defineProperty(Notification, 'permission', { get: () => now });
+    Notification.requestPermission = async () => { now = answer; localStorage.setItem('test-erlaubt', now); return now; };
+    let mine = null;
+    PushManager.prototype.getSubscription = async () => mine;
+    PushManager.prototype.subscribe = async ({ applicationServerKey: k }) => (mine = { options: { applicationServerKey: k.buffer }, toJSON: () => sub, unsubscribe: async () => { mine = null; } });
+    if (!localStorage.getItem('siebzehn-und-vier-name')) localStorage.setItem('siebzehn-und-vier-name', JSON.stringify({ name: called }));
+  }, [POST, permission, inbox.sub, name, !!agent]);
+  const g = { name, context, inbox, errors: [] };
+  g.open = async (hash = '') => {
+    g.page = await context.newPage();
+    g.page.on('pageerror', (e) => g.errors.push(e.message));
+    await g.page.goto(url + hash);
+    await g.page.waitForFunction(() => BJ.started);
+  };
+  g.tap = (sel) => g.page.click(sel, { timeout: 8000 });
+  g.text = (sel) => g.page.innerText(sel);
+  g.sees = (sel, text) => g.page.locator(sel, { hasText: text }).first().waitFor({ timeout: 9000 });
+  g.shot = (file) => shots && g.page.screenshot({ path: path.join(shots, `${file}.png`) });
+  await g.open();
+  return g;
+}
+const tableOf = async (g) => { await g.tap('#withFriends'); await g.tap('#fOpen'); await g.sees('#fState', 'Verbunden'); return g.text('#fShow'); };
+async function befriend(max, eva) {
+  const code = await tableOf(max);
+  await eva.tap('#withFriends');
+  await eva.page.fill('#fCode', code);
+  await eva.tap('#fJoin');
+  await eva.sees('#fSeats li', '+ Freund');
+  await eva.shot('1-hinzufuegen');
+  await eva.tap('#fSeats [data-pal]');
+  await eva.sees('#fSeats li', 'angefragt');
+  await max.sees('#fSeats li', 'Annehmen');
+  await max.shot('2-annehmen');
+  await max.tap('#fSeats [data-pal]');
+  await max.sees('#fSeats li', 'Freund');
+  await eva.page.waitForFunction(() => [...document.querySelectorAll('#fSeats span')].some((s) => s.textContent === 'Freund'));
+  await eva.tap('#fLeave');
+  await eva.tap('#fClose');
+  await max.tap('#fLeave');
+  await max.tap('#fClose');
+}
+async function inviteEva(max) {
+  const code = await tableOf(max);
+  await max.tap('#fShare');
+  await max.shot('3-einladen');
+  await max.tap('#palList .gold');
+  return code;
+}
+const clean = (...all) => { for (const g of all) assert.deepEqual(g.errors, [], g.name); };
+
+test('Freund werden, einladen, Mitteilung antippen, am Tisch sitzen', async () => {
+  const [max, eva] = [await phone('Max'), await phone('Eva')];
+  await befriend(max, eva);
+  const code = await inviteEva(max);
+  await max.sees('#palList li', 'eingeladen');
+  await max.shot('4-eingeladen');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'https://web.push.apple.com/Eva');
+  const note = await eva.inbox.read(sent[0].body);
+  // Der Service Worker zeigt sie an und bringt Eva beim Antippen an den Tisch, auch mitten aus einem Spiel allein.
+  await eva.tap('#play');
+  // Chromium ohne Fenster zeigt keine Mitteilungen, deshalb merkt sich der Test hier nur, was angezeigt würde.
+  const worker = eva.context.serviceWorkers()[0];
+  await worker.evaluate(() => { registration.showNotification = async (title, options) => { self.shown = { title, ...options, close() {} }; }; });
+  const cdp = await eva.context.newCDPSession(eva.page);
+  const found = new Promise((ok) => cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations: [r] }) => r && ok(r.registrationId)));
+  await cdp.send('ServiceWorker.enable');
+  await cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(url).origin, registrationId: await found, data: JSON.stringify(note) });
+  const shown = await worker.evaluate(async () => {
+    for (let i = 0; i < 50 && !self.shown; i++) await new Promise((r) => setTimeout(r, 50));
+    const tap = Object.assign(new Event('notificationclick'), { notification: self.shown, waitUntil() {} });
+    dispatchEvent(tap);
+    return [self.shown.title, self.shown.body];
+  });
+  assert.deepEqual(shown, ['Siebzehn & Vier', 'Max lädt dich an den Tisch ein.']);
+  await eva.sees('#fState', 'Du sitzt am Tisch');
+  assert.equal(await eva.text('#fShow'), code);
+  await max.sees('#palList li', 'dabei');
+  clean(max, eva);
+});
+
+test('Spiel war zu: Der Link aus der Mitteilung setzt gleich an den Tisch, ohne dass die Einladung noch einmal erscheint', async () => {
+  const [max, eva] = [await phone('Max'), await phone('Eva')];
+  await befriend(max, eva);
+  await eva.page.close();
+  const code = await inviteEva(max);
+  await max.sees('#palList li', 'eingeladen');
+  await eva.open(`#komm=${code}`);
+  await eva.sees('#fState', 'Du sitzt am Tisch');
+  assert.equal(await eva.page.isVisible('#sheet'), false);
+  clean(max, eva);
+});
+
+test('Ohne Mitteilungen wartet die Einladung auf dem Startbild, entfernte Freunde kommen nicht mehr durch', async () => {
+  const [max, eva] = [await phone('Max'), await phone('Eva', { permission: 'denied' })];
+  await befriend(max, eva);
+  await eva.page.close();
+  const code = await inviteEva(max);
+  await max.sees('#palNote', 'keine Mitteilungen');
+  assert.equal(sent.length, 0);
+  await eva.open();
+  await eva.sees('#sheetText', 'Max lädt dich an den Tisch ein.');
+  await eva.shot('5-startbild');
+  await eva.tap('#sheetPrimary');
+  await eva.sees('#fState', 'Du sitzt am Tisch');
+  assert.equal(await eva.text('#fShow'), code);
+  await eva.tap('#fLeave');
+  await eva.tap('#fPals');
+  await eva.shot('6-liste');
+  await eva.tap('#palList button');
+  await eva.tap('#palList button:has-text("Entfernen")');
+  await eva.sees('#palNone', 'Noch keine Freunde');
+  await max.page.waitForFunction(() => document.querySelector('#palList .gold'), null, { timeout: 25000 });
+  await max.tap('#palList .gold');
+  await max.sees('#palNote', 'hat dich nicht als Freund');
+  clean(max, eva);
+});
+
+test('iPhone im Browser: keine Freundesliste, aber der Hinweis auf den Homescreen', async () => {
+  const g = await phone('Tom', { agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1' });
+  await g.tap('#withFriends');
+  assert.equal(await g.page.isVisible('#fPals'), false);
+  assert.ok(await g.page.isVisible('#fHint'));
+  await g.shot('7-safari');
+  clean(g);
+});

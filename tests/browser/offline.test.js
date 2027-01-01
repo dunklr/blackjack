@@ -43,7 +43,7 @@ async function serve() {
 }
 
 let browser, s, context;
-beforeEach(async () => { browser ??= await chromium.launch(); s = await serve(); await s.release('1'); context = await browser.newContext({ viewport: { width: 402, height: 812 } }); });
+beforeEach(async () => { browser ??= await chromium.launch(); s = await serve(); await s.release('1'); context = await browser.newContext({ viewport: { width: 402, height: 812 } }); await context.addInitScript(() => { globalThis.BJ = { POST: '' }; }); });
 afterEach(async () => { await context.close(); await s.close(); });
 after(() => browser?.close());
 

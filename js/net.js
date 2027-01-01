@@ -137,16 +137,18 @@ globalThis.BJ = globalThis.BJ || {};
     while (code.length < CODE) { const [n] = random(1); if (n < 248) code += LETTERS[n % 31]; } // 248 = 8 mal 31, so sind alle Zeichen gleich wahrscheinlich
     return code;
   };
+  const isPal = (s) => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s);
   const cleanCode = (s) => [...String(s).toUpperCase()].filter((c) => LETTERS.includes(c)).join('').slice(0, CODE);
   const cleanName = (s) => String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, NAME).trim();
 
   // --- Der Tisch im Netz ---
   // saved: was keep() zuletzt bekam, um nach dem Schließen am selben Tisch weiterzumachen.
   // onchange: Mitspieler oder Verbindung haben sich geändert.
+  // pal(kennungen): deine Kennung für die Freundesliste (js/pals.js) und asks, wen von diesen du als Freund hast. Ohne Kennung bleibt es leer.
   class Room {
-    constructor({ host, code, name, saved = null, game = '', keep = () => {}, onchange = () => {} }) {
+    constructor({ host, code, name, saved = null, game = '', keep = () => {}, onchange = () => {}, pal = () => ({}) }) {
       Object.assign(this, {
-        isHost: host, code: cleanCode(code || newCode()), name: cleanName(name), game: saved?.game || game, keep, onchange,
+        isHost: host, code: cleanCode(code || newCode()), name: cleanName(name), game: saved?.game || game, keep, onchange, pal,
         pair: saved?.pair || null, hostPub: saved?.hostPub || null, states: (saved?.bots && saved.states) || {}, // ohne bots: eine Fassung, in der noch alle Plätze besetzt waren
         n: saved ? (saved.n || 0) + 1 : 0, started: !!saved?.started,
         bots: saved?.bots || [], lineup: saved?.lineup || null, // bots: Plätze, auf die der Spielleiter einen Computer gesetzt hat. lineup: Plätze, die in der laufenden Runde mitspielen, null heißt alle.
@@ -218,7 +220,7 @@ globalThis.BJ = globalThis.BJ || {};
     // Wer sitzt am Tisch? Plätze ohne Eintrag sind leer.
     get roster() {
       if (!this.isHost) return this.players;
-      return [{ seat: 0, name: this.name, on: true }, ...(this.returning || this.guests).map((g) => ({ seat: g.seat, name: g.name, on: !!this.returning || this.human(g.seat) })), ...this.bots.map((seat) => ({ seat, name: '', on: true, bot: true }))];
+      return [{ seat: 0, name: this.name, on: true, ...this.pal(this.guests.map((g) => g.pal?.pal)) }, ...(this.returning || this.guests).map((g) => ({ seat: g.seat, name: g.name, on: !!this.returning || this.human(g.seat), ...g.pal })), ...this.bots.map((seat) => ({ seat, name: '', on: true, bot: true }))];
     }
     // Plätze, die ab der nächsten Runde mitspielen
     get seats() { return this.roster.map((p) => p.seat).sort((a, b) => a - b); }
@@ -276,7 +278,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (let i = 2; taken.includes(out); i++) out = `${name.slice(0, NAME - 2)} ${i}`;
       return out;
     }
-    fromGuest(g, { t, n, act, info }) {
+    fromGuest(g, { t, n, act, info, pal, asks }) {
       const back = !this.human(g.seat);
       g.heard = Date.now(); // Auch wer kurz das Fenster wechselt, hat noch LOST Zeit, dann spielt der Computer.
       if (t === 'bye') { this.guests = this.guests.filter((x) => x !== g); this.save(); }
@@ -288,6 +290,10 @@ globalThis.BJ = globalThis.BJ || {};
         if (g.did === n) this.toGuest(g, { t: 'ok', n });
       }
       if (t === 'ping' && JSON.stringify(info) !== JSON.stringify(g.info)) { g.info = info; this.changed(); }
+      if (t === 'ping' && isPal(pal)) {
+        const next = { pal, asks: (Array.isArray(asks) ? asks : []).filter(isPal).slice(0, SEATS) };
+        if (JSON.stringify(next) !== JSON.stringify(g.pal)) { g.pal = next; this.beat(); this.changed(); }
+      }
       if (back !== !this.human(g.seat)) { this.beat(); this.changed(); }
     }
     // Sitzt dort ein Mensch, der gerade da ist?
@@ -388,7 +394,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (this.over || globalThis.document?.hidden) return; // Ein weggelegtes Handy gilt als weg.
       if (!this.isHost) {
         if (this.me < 0 || Date.now() - this.heard > LOST) this.send(`${this.topic}/h`, 0, this.key, { t: 'hello', v: VERSION, pub: this.pair.pub, name: this.name });
-        else this.toHost({ t: 'ping', info: this.info });
+        else this.toHost({ t: 'ping', info: this.info, ...this.pal(this.players.map((p) => p.pal)) });
         return;
       }
       this.players = this.roster;

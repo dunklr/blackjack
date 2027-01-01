@@ -778,7 +778,7 @@
   const knack = BJ.knackTable(kit);
   // Gemeinsamer Tisch per Raumcode. games: was dort gespielt werden kann.
   const together = BJ.together({
-    load, keep, signal: life.signal, choice,
+    load, keep, signal: life.signal, choice, sheet, language: () => save.lang,
     figureName: (seat) => T(style.rivals[seat ? seat - 1 : 0].short),
     games: {
       jack: { label: 'Blackjack', alone: true, open: (link) => startJack(link) },

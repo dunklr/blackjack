@@ -6,6 +6,7 @@ globalThis.BJ = globalThis.BJ || {};
   const NAME_KEY = 'siebzehn-und-vier-name';
   const KEPT = 12 * 3600 * 1000; // So lange lässt sich ein Tisch fortsetzen.
   const HASH = '#tisch=';
+  const COME = '#komm='; // aus einer Einladung per Mitteilung: setzt sich gleich dazu
   const WHY = {
     voll: 'An diesem Tisch sind alle fünf Plätze besetzt.',
     fassung: 'Eure Spiele sind nicht auf demselben Stand. Ladet beide die Seite neu.',
@@ -19,7 +20,8 @@ globalThis.BJ = globalThis.BJ || {};
   // choice: baut das Auswahlmenü am Knopf, siehe main.js.
   // swap(open): das laufende Spiel verlassen und dann open aufrufen.
   // figureName(platz): Wie heißt der Computer dort?
-  function together({ figureName, load, keep, signal, choice, games, changed, closed, swap }) {
+  // sheet: Tafel über dem Startbild.
+  function together({ figureName, load, keep, signal, choice, games, changed, closed, swap, sheet, language }) {
     let room = null;
     let playing = false;
     let link = null; // das laufende Spiel am Tisch
@@ -40,7 +42,7 @@ globalThis.BJ = globalThis.BJ || {};
       const key = KEYS[options.host ? 'host' : 'guest'];
       since = Date.now();
       playing = false;
-      room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update });
+      room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update, pal: (ids) => (pals.id ? { pal: pals.id, asks: ids.filter((id) => id && pals.has(id)) } : {}) });
       const mine = room;
       // Ein Gast soll nicht ewig vor „Suche“ sitzen.
       const watch = setInterval(() => { if (mine !== room || mine.over) clearInterval(watch); else if (box.open) show(); else showLink(); }, 1000);
@@ -131,7 +133,8 @@ globalThis.BJ = globalThis.BJ || {};
       const figure = figureName(seat);
       const name = Object.assign(document.createElement('span'), { textContent: !p ? T('frei') : p.bot ? figure : p.name });
       const right = !p ? '' : p.bot ? T('Computer') : seat === Math.max(0, room.me) && (room.isHost || room.me > 0) ? T('du') : !p.on ? T('weg') : seat ? T('dabei') : T('Spielleiter');
-      li.append(name, Object.assign(document.createElement('span'), { textContent: right }));
+      const friend = palButton(p, seat);
+      li.append(name, friend && friend.button ? friend.button : Object.assign(document.createElement('span'), { textContent: friend ? friend.text : right }));
       if (!room.isHost || !seat || (p && !p.bot && p.on)) return li;
       const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: p ? '×' : T('+ Computer') });
       b.dataset.seat = seat;
@@ -142,6 +145,24 @@ globalThis.BJ = globalThis.BJ || {};
       };
       li.append(b);
       return li;
+    }
+    // Neben jedem Mitspieler, der das auch kann: Freund werden. Erst wenn beide getippt haben, kommen Einladungen an.
+    function palButton(p, seat) {
+      if (!pals.id || !p || p.bot || !p.on || !p.pal || p.pal === pals.id || seat === Math.max(0, room.me)) return null;
+      const asked = (p.asks || []).includes(pals.id);
+      if (pals.has(p.pal)) return { text: asked ? T('Freund') : T('angefragt') };
+      const button = Object.assign(document.createElement('button'), { type: 'button', className: asked ? 'btn gold' : 'btn', textContent: asked ? T('Annehmen') : T('+ Freund') });
+      button.dataset.pal = seat;
+      button.setAttribute('aria-label', asked ? T`Freundschaft mit ${p.name} annehmen` : T`${p.name} als Freund hinzufügen`);
+      button.onclick = async () => {
+        const mine = room;
+        const ok = pals.add(p.pal, p.name); // fragt auch nach Mitteilungen, deshalb ohne Umweg aus dem Tipp
+        if (room) room.beat();
+        note(asked ? T`${p.name} und du seid jetzt Freunde.` : T`Jetzt muss ${p.name} noch auf „Annehmen“ tippen, unter „Tisch“.`);
+        if (!await ok && mine === room) note(T('Gespeichert, aber der Dienst für Einladungen antwortet gerade nicht. Das Spiel versucht es beim nächsten Start wieder.'));
+        else if (pals.muted && mine === room) note(T('Gespeichert. Ohne Mitteilungen bekommst du selbst aber keine Einladungen.'));
+      };
+      return { button };
     }
     let drawn = ''; // wofür die Liste zuletzt gebaut wurde. Sie jede Sekunde neu zu bauen, schluckte sonst Tipps auf die Knöpfe.
     function showSeats() {
@@ -167,6 +188,9 @@ globalThis.BJ = globalThis.BJ || {};
       for (const id of NEXT) $(id).disabled = playing && !enough(room.game);
       $('fStart').hidden = !!room;
       $('fTable').hidden = !room;
+      $('fPals').hidden = !pals.usable;
+      $('fHint').hidden = !pals.hint;
+      pals.show();
       $('fClose').textContent = playing ? T('Weiterspielen') : T('Zurück');
       $('fClose').hidden = !!room && !playing;
       if (!room || !room.isHost) $('fGames').close();
@@ -245,6 +269,34 @@ globalThis.BJ = globalThis.BJ || {};
       dim();
     }
 
+    const pals = BJ.pals({
+      load, keep, signal, language, share,
+      table: () => (room && (room.isHost || room.me > 0) ? { code: room.code, name: room.name, ids: room.roster.filter((p) => p.on && p.pal).map((p) => p.pal) } : null),
+      changed: () => { if (room) show(); },
+      // Lag eine Einladung bereit, zeigt das Startbild sie an. Wer schon auf die Mitteilung getippt hat, sitzt längst.
+      arrived({ name, code }) {
+        if (room || code === came || box.open || document.body.dataset.view !== 'title' || !$('sheet').hidden) return;
+        sheet({ title: 'Einladung', text: T`${name} lädt dich an den Tisch ein.`, primary: 'Mitspielen', onPrimary: () => come(code), secondary: 'Später' });
+      },
+    });
+    let came = '';
+    // Eine Einladung angenommen: gleich dazusetzen. Ein Spiel allein bleibt gespeichert.
+    function come(raw) {
+      const code = cleanCode(raw);
+      if (code.length < CODE_LENGTH) return;
+      came = code;
+      if (room) {
+        if (!box.open) openBox();
+        if (room.code !== code) note(T`Du sitzt schon an einem Tisch. Steh dort zuerst auf, dann komm mit dem Code ${code} dazu.`);
+        return;
+      }
+      if (document.body.dataset.view !== 'title') { swap(() => come(code)); return; }
+      $('sheet').hidden = true;
+      if (!box.open) openBox();
+      $('fCode').value = code;
+      join(code);
+    }
+
     const menu = choice($('fGames'), Object.entries(games).map(([id, { label }]) => ({ id, label })), ({ id }) => choose(id), true);
     $('fPick').onclick = () => menu.show($('fPick'));
     box.addEventListener('close', () => { next = null; $('fGames').close(); }, { signal });
@@ -260,7 +312,8 @@ globalThis.BJ = globalThis.BJ || {};
       if (!cleanName($('fName').value)) $('fName').value = saved.name;
       enter({ host: saved.host, code: saved.code, saved });
     };
-    $('fShare').onclick = share;
+    $('fShare').onclick = () => { if (pals.usable && pals.size) pals.open(); else share(); };
+    $('fPals').onclick = () => pals.open();
     $('fGo').onclick = go;
     $('fLeave').onclick = leave;
     box.addEventListener('cancel', (e) => { if (room && !playing) e.preventDefault(); }, { signal }); // Escape soll keinen offenen Tisch verstecken.
@@ -268,6 +321,12 @@ globalThis.BJ = globalThis.BJ || {};
     signal.addEventListener('abort', () => { if (room) room.end('pause'); });
 
     const invited = () => {
+      if (location.hash.startsWith(COME)) {
+        const code = location.hash.slice(COME.length);
+        history.replaceState(null, '', location.href.split('#')[0]);
+        come(code);
+        return;
+      }
       if (!location.hash.startsWith(HASH)) return;
       const code = cleanCode(location.hash.slice(HASH.length));
       history.replaceState(null, '', location.href.split('#')[0]);
@@ -275,7 +334,9 @@ globalThis.BJ = globalThis.BJ || {};
       $('fCode').value = code;
     };
     // Der Link kann auch in ein schon offenes Spiel kommen. Mitten in einer Runde stört er nicht.
-    window.addEventListener('hashchange', () => { if (!room && document.body.dataset.view === 'title') invited(); }, { signal });
+    window.addEventListener('hashchange', () => { if (location.hash.startsWith(COME) || (!room && document.body.dataset.view === 'title')) invited(); }, { signal });
+    // Die Mitteilung wurde angetippt, während das Spiel offen war (offline.js).
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.come) come(e.data.come); }, { signal });
 
     return {
       get room() { return playing ? room : null; },

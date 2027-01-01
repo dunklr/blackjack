@@ -95,3 +95,23 @@ addEventListener('fetch', (e) => {
 });
 // „Neu laden“ auf der Fehlerseite wartet, bis nach einer reparierten Fassung gesucht wurde.
 addEventListener('message', (e) => e.waitUntil(check().catch(() => {}).then(() => e.ports[0]?.postMessage('fertig'))));
+
+// --- Einladungen von Freunden (js/pals.js, verschickt von server/worker.js) ---
+addEventListener('push', (e) => {
+  if (e.notification) return; // Neueres iOS zeigt sie selbst an und öffnet beim Antippen das Spiel.
+  let note = null;
+  try { note = e.data.json().notification; } catch { /* unten steht ein Ersatz, denn jede Nachricht muss etwas zeigen */ }
+  const { title = 'Siebzehn & Vier', body = '', lang = 'de', tag = 'tisch', navigate = '' } = note || {};
+  e.waitUntil(registration.showNotification(title, { body, lang, tag, renotify: true, icon: 'icon.png', data: { code: navigate.split('#komm=')[1] || '' } }));
+});
+addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const code = e.notification.data?.code || '';
+  e.waitUntil((async () => {
+    const home = new URL(HOME, location).href;
+    const open = (await clients.matchAll({ type: 'window' })).find((c) => c.url.startsWith(home));
+    if (!open) { await clients.openWindow(code ? `${home}#komm=${code}` : home); return; }
+    await open.focus().catch(() => {});
+    if (code) open.postMessage({ come: code });
+  })());
+});
