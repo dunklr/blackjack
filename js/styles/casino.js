@@ -1,7 +1,7 @@
 // Stil "Agenten-Casino": Smoking, Filz und Jetons. Alle Figuren sind frei erfunden.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, head, torso, wear, both, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
+  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, head, torso, wear, both, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY, propX, dealer } = BJ;
 
   Object.assign(RAMPS, {
     tux: ['#040509', '#0c0e16', '#161925', '#242938', '#383f52', '#596179'],
@@ -195,7 +195,7 @@ globalThis.BJ = globalThis.BJ || {};
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < W; x++) {
         const u = ((x - cx) / (y + vanish)) * vanish;
-        const a = Math.abs(u);
+        const a = L.rim ? L.rim(x - cx, y) : Math.abs(u);
         const near = Math.hypot((x - cx) / (W * 0.62), (y - h * 0.38) / (h * 0.95));
         const light = 3.7 - near * near * 2.2;
         let c;
@@ -221,7 +221,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
     }
     if (L.wide) {
-      const mx = cx - Math.min(L.propX || 172, cx - 26);
+      const mx = propX(L);
       raster(p, [
         ell(5, 18, 15, 4, 'leather2', { soft: true, bias: -3 }),
         ell(0, 16, 10, 3.5, 'glass', { bias: -0.6 }),
@@ -500,6 +500,7 @@ globalThis.BJ = globalThis.BJ || {};
     id: 'casino',
     label: 'Agenten-Casino',
     hand: { ...skinHand, watch: true, r: 4.9 },
+    bank: { draw: () => dealer({ skin: 'rose', hair: 'hair', shirt: 'shirt', vest: 'tux', tie: 'tux', eyes: { iris: '#3a5a7c', lid: '#d98f78' } }) },
     rivals: [
       {
         name: 'Croupier Marcel', short: 'Marcel', draw: marcel, hand: { ...skinHand, sleeve: 'shirt', r: 4.3 },

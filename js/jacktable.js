@@ -2,7 +2,7 @@
 // Gerechnet wird nur beim Spielleiter, ein Gast bekommt nach jedem Zug seine Sicht (sightFor) und spielt sie nach.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Jack, betJack, decideJack, handValue, isBlackjack, START_GOLD, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, packCards, readCards, turner } = BJ;
+  const { Jack, betJack, decideJack, handValue, isBlackjack, START_GOLD, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, BANK, rivalSeats, seatMark, sound, upper, whole, packCards, readCards, turner } = BJ;
   const SEATS = [0, ...RIVALS];
   const $ = (id) => document.getElementById(id);
 
@@ -19,38 +19,37 @@ globalThis.BJ = globalThis.BJ || {};
     const guest = () => !!net && !net.isHost;
 
     // --- Plätze ---
-    const { round, min, max, floor } = Math;
-    const { seatX, showPlate, showNote } = rivalSeats(game, { box: 'jSeats', plateId: 'jSeat', noteId: 'jNote' });
-    const ownY = () => { const { L } = scene; return L.wide ? min(L.playerY, L.H - L.foot + 4) : L.playerY; };
+    const { round, min, floor } = Math;
+    const { seatX, showPlate, showNote } = rivalSeats(game, { box: 'jSeats', plateId: 'jSeat', noteId: 'jNote', spot: (seat) => scene.L.seats[seat] });
     const row = (n, mid, room, most, y) => {
       const step = n > 1 ? min(most, floor((room - CARD_W) / (n - 1))) : 0;
       return (i) => ({ x: round(mid - (step * (n - 1) + CARD_W) / 2) + i * step, y });
     };
-    const bankX = () => scene.L.cx + (scene.L.wide ? 98 : 0); // Im Querformat rechts, sonst klebt sie an deinen Karten.
-    const bankY = () => { const { L } = scene; return L.boardY + min(8, max(0, L.dealerY + CARD_H + 1 - L.boardY)); };
     function spots() {
       const { L } = scene;
       const map = new Map();
       table.hands.forEach((list, seat) => {
         if (seat) { // Geteilte Hände liegen nebeneinander in einer Reihe, die Werte stehen darunter.
           const all = list.flatMap((h) => h.cards);
-          const at = row(all.length, seatX(seat), L.seatStep - 2, 11, L.dealerY);
+          const at = row(all.length, seatX(seat), 46, 12, L.seats[seat].y + 1);
           all.forEach((c, i) => map.set(c, at(i)));
         } else {
           list.forEach((h, k) => {
-            const mid = L.handX + (list.length > 1 ? [-1, 1][k] * (L.wide ? 46 : 40) : 0);
-            const at = row(h.cards.length, mid, list.length > 1 ? (L.wide ? 86 : 74) : L.wide ? 150 : 110, CARD_W + 3, ownY());
+            const two = list.length > 1;
+            const at = row(h.cards.length, L.handX + (two ? [-1, 1][k] * (L.half / 2 + 1) : 0), two ? L.half - 2 : L.half * 2, CARD_W + 3, L.playerY);
             h.cards.forEach((c, i) => map.set(c, at(i)));
           });
         }
       });
-      const at = row(table.bank.length, bankX(), 140, CARD_W + 3, bankY());
+      const at = row(table.bank.length, L.cx, L.wide ? 70 : 84, CARD_W + 3, L.dealerY);
       table.bank.forEach((c, i) => map.set(c, at(i)));
       return map;
     }
-    const deck = () => ({ x: scene.L.W + 4, y: scene.L.boardY });
+    // Im Querformat liegt neben der Bank der Stapel, im Hochformat kommen die Karten aus ihrer Hand.
+    const deck = () => { const { L } = scene; return L.wide ? { x: L.deckX, y: L.deckY - 4 } : { x: L.cx - (CARD_W >> 1), y: L.dealerY }; };
     const keyOf = (c) => c.suit + c.rank;
-    const park = () => { const { L } = scene; return { x: L.handX + (L.wide ? 92 : 66), y: ownY() + 26 }; };
+    // Rechts stehen im breiten Querformat die Knöpfe, dort liegt deine Hand links neben den Karten.
+    const park = () => { const { L } = scene; return L.side ? { x: L.seats[1].x - 54, y: L.H - 28 } : L.wide ? { x: L.seats[4].x + 36, y: L.playerY + 30 } : { x: L.cx + 54, y: L.playerY + CARD_H + 6 }; };
     const home = () => { scene.hand.pose = 'rest'; return tween(scene.hand, park(), 220); };
     function stack(map = spots()) { scene.cards = [...map.keys()].map((c) => sprites.get(c)).filter(Boolean); }
     // Bringt neue Karten auf den Tisch und rückt die anderen zurecht.
@@ -90,20 +89,25 @@ globalThis.BJ = globalThis.BJ || {};
     // --- Anzeige ---
     const name = (seat) => (seat ? game.called(seat) : 'du');
     const valueText = (cards) => { const { total, soft } = handValue(cards); return isBlackjack(cards) ? 'Blackjack' : total > 21 ? `${total} zu viel` : soft && total < 21 ? `${total - 10}/${total}` : String(total); };
+    // Bei den anderen ist wenig Platz: Nach dem Teilen und am Ende steht dort nur die Zahl.
+    const shortText = (cards) => (handValue(cards).total > 21 ? String(handValue(cards).total) : valueText(cards));
+    const listed = (seats) => seats.map(name).join(', ').replace(/, ([^,]*)$/, ' und $1');
     const staked = (seat) => (table.hands[seat].length ? table.hands[seat].reduce((n, h) => n + h.bet, table.insured[seat] || 0) : table.bets[seat]);
     const visible = (cards) => cards.length > 0 && cards.every((c) => sprites.get(c) && sprites.get(c).faceUp);
     function show() {
       const { L } = scene;
       const { phase, turn, active, result } = table;
+      $('jackPage').classList.toggle('side', L.side > 0);
+      $('jackPage').style.setProperty('--side', L.side);
       $('jGold').textContent = table.golds[0];
       $('jBet').textContent = staked(0) ? `Einsatz ${staked(0)}` : phase === 'bet' ? 'Setz etwas' : '';
       $('jCode').textContent = `Tisch ${net.code}`;
       $('jRound').textContent = `Runde ${table.rounds || 1}`;
-      const sum = (seat) => (table.hands[seat].some((h) => visible(h.cards)) ? table.hands[seat].filter((h) => visible(h.cards)).map((h) => valueText(h.cards)).join(' | ') : '');
+      const sum = (seat) => table.hands[seat].filter((h) => visible(h.cards)).map((h) => (phase === 'done' || table.hands[seat].length > 1 ? shortText : valueText)(h.cards)).join(' | ');
       for (const seat of RIVALS) {
         showPlate(seat, { hidden: false, parts: [String(table.golds[seat]), ...(staked(seat) ? [seatMark('', String(staked(seat)), 'Einsatz')] : [])], active: turn === seat, folded: false });
         const gain = phase === 'done' && result ? result.nets[seat] : null;
-        showNote(seat, gain === null ? sum(seat) : `${sum(seat)} ${gain > 0 ? '+' : gain < 0 ? '−' : '±'}${Math.abs(gain)}`, min(L.boardY - 13, L.dealerY + CARD_H - 9));
+        showNote(seat, gain === null ? sum(seat) : `${sum(seat)} ${gain > 0 ? '+' : gain < 0 ? '−' : '±'}${Math.abs(gain)}`, L.seats[seat].y + CARD_H - 10);
       }
       // Deine Hände: der Wert steht dabei
       SEATS.slice(0, 2).forEach((k) => {
@@ -115,14 +119,12 @@ globalThis.BJ = globalThis.BJ || {};
         el.classList.toggle('active', table.hands[0].length > 1 && turn === 0 && active === k);
         const map = spots();
         const [s, e] = [map.get(h.cards[0]), map.get(h.cards.at(-1))];
-        // Im Querformat ist über den Karten kein Platz, dort liegt der Wert auf ihnen wie bei den anderen.
-        if (L.wide) place(el, round((s.x + e.x + CARD_W) / 2), s.y + 13); else place(el, s.x + 12, s.y - 14);
+        place(el, round((s.x + e.x + CARD_W) / 2), s.y - 13);
         for (const c of h.cards) sprites.get(c).dim = table.hands[0].length > 1 && turn === 0 && active !== k;
       });
       const bank = table.bank.filter((c) => sprites.get(c) && sprites.get(c).faceUp);
-      $('jBank').hidden = !bank.length;
-      $('jBank').textContent = `Bank ${bank.length ? valueText(bank) : ''}`;
-      if (L.wide) place($('jBank'), bankX(), bankY() + 13); else place($('jBank'), 32, L.boardY + 12);
+      $('jBank').textContent = `Bank${bank.length ? ` ${valueText(bank)}` : ''}`;
+      place($('jBank'), L.cx, L.horizon);
       showInfo();
       showControls();
     }
@@ -131,7 +133,7 @@ globalThis.BJ = globalThis.BJ || {};
     function showInfo() {
       const { phase, turn } = table;
       const missing = waitingFor.filter(open);
-      const text = phase === 'insure' && open(0) ? 'Versichern? Zahlt 2 zu 1, wenn die Bank Blackjack bekommt.' : (phase === 'bet' || phase === 'insure') && !open(0) ? (guest() || !missing.length ? 'Warte auf die anderen' : `Warte auf ${missing.map(name).join(' und ')}`) : phase === 'play' && turn > 0 && game.who(turn).name ? `${upper(name(turn))} ist dran` : '';
+      const text = phase === 'insure' && open(0) ? 'Versichern? Zahlt 2 zu 1, wenn die Bank Blackjack bekommt.' : (phase === 'bet' || phase === 'insure') && !open(0) ? (guest() || !missing.length ? 'Warte auf die anderen' : `Warte auf ${listed(missing)}`) : phase === 'play' && turn > 0 && game.who(turn).name ? `${upper(name(turn))} ist dran` : '';
       $('jInfo').hidden = !text;
       $('jInfo').textContent = text;
     }
@@ -334,7 +336,7 @@ globalThis.BJ = globalThis.BJ || {};
         const { money } = game.style().text;
         const what = natural ? 'Die Bank hat Blackjack.' : alone ? 'Die Bank braucht nicht mehr zu ziehen.' : bank > 21 ? `Die Bank hat sich mit ${bank} überkauft.` : `Die Bank hat ${bank}.`;
         const you = nets[0] > 0 ? `Du gewinnst ${nets[0]} ${money}.` : nets[0] < 0 ? `Du verlierst ${-nets[0]} ${money}.` : 'Dein Einsatz kommt zurück.';
-        const out = broke.length ? ` ${upper(broke.map(name).join(' und '))} ${broke.length > 1 ? 'sind' : broke[0] ? 'ist' : 'bist'} pleite, neu geht es mit ${START_GOLD} weiter.` : '';
+        const out = broke.length ? ` ${upper(listed(broke))} ${broke.length > 1 ? 'sind' : broke[0] ? 'ist' : 'bist'} pleite, neu geht es mit ${START_GOLD} weiter.` : '';
         return `${what} ${you}${out}${guest() ? ` ${net.hostName} startet die nächste Runde.` : ''}`;
       });
       $('jMessage').hidden = false;
@@ -426,7 +428,13 @@ globalThis.BJ = globalThis.BJ || {};
     $('jSplit').onclick = () => act('split');
     $('jNext').onclick = () => { if (!$('jAfter').hidden) { $('jAfter').hidden = true; startRound(); } };
 
-    const seatGuests = () => { scene.guests = RIVALS.map((s) => ({ index: game.who(s).figure, x: seatX(s) })); };
+    const seatGuests = () => {
+      const { L } = scene;
+      scene.guests = [{ index: BANK, x: L.cx }];
+      // Der Kopf endet hinter dem Namensschild.
+      scene.heads = RIVALS.map((s) => ({ index: game.who(s).figure, x: seatX(s), y: L.seats[s].y - 10 }));
+      scene.deckCount = L.wide ? 52 : 0;
+    };
     function start(link) {
       net = link;
       const { state } = net;
@@ -435,7 +443,7 @@ globalThis.BJ = globalThis.BJ || {};
       mine = false;
       waitingFor = [];
       sprites = new Map();
-      Object.assign(scene, { cards: [], coins: [], deckCount: 0 });
+      Object.assign(scene, { cards: [], coins: [] });
       Object.assign(scene.hand, park(), { pose: 'rest', card: null });
       $('jMessage').hidden = $('jAfter').hidden = true;
       seatGuests();
@@ -459,7 +467,7 @@ globalThis.BJ = globalThis.BJ || {};
       askAll = null;
       if (answer) answer(null);
       sprites = new Map();
-      Object.assign(scene, { cards: [], guests: null, deckCount: 52 });
+      Object.assign(scene, { cards: [], guests: null, heads: [], deckCount: 52 });
       return true;
     }
     function refresh(moved) {

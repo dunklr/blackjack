@@ -1,7 +1,7 @@
 // Stil "Piratenschiff": unter Deck bei Laternenlicht. Alle Figuren sind frei erfunden.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, textured, head, torso, wear, both, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY } = BJ;
+  const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, textured, head, torso, wear, both, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY, propX, dealer } = BJ;
 
   Object.assign(RAMPS, {
     bilge: ['#0d0a0f', '#1e1519', '#372521', '#553a2b', '#785438', '#a67a4e'],
@@ -230,7 +230,7 @@ globalThis.BJ = globalThis.BJ || {};
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < W; x++) {
         const u = ((x - cx) / (y + vanish)) * vanish;
-        const a = Math.abs(u);
+        const a = L.rim ? L.rim(x - cx, y) : Math.abs(u);
         const near = Math.hypot((x - cx) / (W * 0.62), (y - h * 0.38) / (h * 0.95));
         let light = 3.8 - near * near * 2.3;
         let c;
@@ -269,7 +269,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
     if (L.wide) {
       // Bauchige Rumflasche mit Korken
-      const mx = cx - Math.min(L.propX || 172, cx - 26);
+      const mx = propX(L);
       raster(p, [
         ell(6, 17, 19, 5, 'bilge', { soft: true, bias: -4 }),
         blob([[0, 4, 0, 8, 13, 12.5], [0, -8, 0, -20, 4.4, 3.6]], [], 'verdigris', { bevel: 11, melt: 5, detail: (u) => ({ bias: u < -6 && u > -9 ? 1.6 : -1.2 }) }),
@@ -536,6 +536,12 @@ wear(fog, (u, v) => ragged(u, v) && !(Math.abs(u) < 5 && v < -45), 'ghost', { li
     id: 'piraten',
     label: 'Piratenschiff',
     hand: { main: 'skin', sleeve: 'linen', stripes: 'red', band: 'leather', tattoo: true, trim: 'brass', r: 5 },
+    bank: { draw: () => dealer({ skin: 'skin', hair: 'copper', shirt: 'foam', vest: 'drowned', tie: 'macaw', eyes: { iris: '#2f6a5a', lid: '#d98f67' }, hat: [
+      // Dreispitz mit Goldborte
+      blob([[-12, -80, 12, -80, 8, 8]], [], 'leather', { bevel: 9, melt: 6 }),
+      blob([[-29, -76, -14, -75, 2, 5], [-14, -75, 14, -75, 5, 5], [14, -75, 29, -76, 5, 2]], [], 'leather', { bevel: 6, melt: 4, detail: (_u, _v, d) => (d > 1 && d < 2.4 ? { ramp: 'brass', bias: 0.6 } : { bias: 0.5 }) }),
+      ell(0, -79, 3, 3, 'brass', { bias: 1 }),
+    ] }) },
     rivals: [
       { name: 'Smutje Pökel', short: 'Smutje', der: true, draw: smutje, hand: { main: 'skin', sleeve: 'linen', stripes: 'navy', r: 4.9 },
         lines: {

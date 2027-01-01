@@ -1,7 +1,7 @@
 // Zeichnet einen Gegner als Brustbild, die Formen liefert der Stil. Ursprung unten in der Mitte (Tischkante), nach oben negativ.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Pix, RAMPS, raster, blob } = BJ;
+  const { Pix, RAMPS, raster, blob, ell, cap, poly } = BJ;
   const W = 96;
   const H = 98;
   const X = 48;
@@ -111,9 +111,50 @@ globalThis.BJ = globalThis.BJ || {};
     return { open: make(false, false), blink: make(true, false), talk: make(false, true), ox: X, oy: H };
   }
 
+  // Die Bank am Tisch mit Freunden: Hochsteckfrisur, Hemd, Weste und Fliege. Farben und Kopfbedeckung (hat) gibt der Stil.
+  function dealer({ skin, hair, shirt, vest, tie, trim = 'brass', eyes, hat = [] }) {
+    const face = head(skin, { w: 15.2, top: -79, jaw: 10, chin: -40, nose: 1.9, noseY: -52, cheek: 1.7, brow: 0.6, socket: 1.2 });
+    const crown = blob([[0, -65, 0, -63, 17.4, 17]], [], hair, { bevel: 14 });
+    const body = torso(shirt, { y: -17, half: 25, r: 9, neck: 7, belly: 21, arm: 9, detail: (u, v) => ({ bias: Math.sin(u * 0.45 + Math.sin(v * 0.12) * 1.5) * 0.6 }) });
+    const s = [
+      ...(hat.length ? [] : [ell(0, -84, 8, 6.5, hair, { bias: 0.4 })]), // Dutt
+      body,
+      wear(body, (u, v) => Math.abs(u) < 17 + (v + 20) * 0.1 && v > -33 && Math.abs(u) > (-7 - v) * 0.4, vest, { bias: 0.8 }),
+      ...both((k) => poly([[k * 8, -32], [k * 14, -29], [k * 12, -19], [k * 1, -4], [k * 1, -8]], vest, { cx: k * 8, span: 14, bias: k < 0 ? 1.8 : 1.1 })),
+      ...[-2, 3].map((y) => ell(0, y, 1.4, 1.4, trim, { soft: true, bias: 1 })),
+      cap(0, -42, 0, -35, 6.6, 7, skin, { bias: -1.4 }),
+      ...both((k) => poly([[k * 8, -37], [k * 1, -30.5], [k * 7, -26.5], [k * 10, -32]], shirt, { cx: k * 6, span: 14, bias: k < 0 ? 0.8 : 0.2 })),
+      ...both((k) => poly([[k, -29], [k * 8, -33], [k * 8, -25]], tie, { cx: k * 5, span: 8, bias: k < 0 ? 0.9 : 0.5 })), ell(0, -29, 2.2, 2.6, tie, { bias: 1 }),
+      ...both((k) => ell(k * 15, -56, 2.6, 4.4, skin)),
+      face,
+      // Seitenscheitel, zurückgesteckt
+      wear(crown, (u, v) => (v < -69 + Math.abs(u - 3) * 0.55 && v < -56), hair, { line: -0.8, bias: 0.6, detail: (u, v) => Math.sin(u * 0.9 + v * (u < 3 ? 0.8 : -0.8)) * 0.8 }),
+      ...both((k) => ell(k * 15.2, -50, 1.5, 1.9, trim, { bias: 1.2 })),
+      cap(-11, -64, -5, -65.2, 0.7, 1, hair, { soft: true }), cap(5, -65.2, 11, -64, 1, 0.7, hair, { soft: true }),
+      ell(0, -44.9, 4.2, 1.8, 'blush', { soft: true, bias: 0.2 }),
+      ...hat,
+    ];
+    return { s, eyes: [[-8, -58], [6, -58]], eye: '#1a1018', lash: true, mouth: [0, -46, 7, '#5c1a24'], smile: true, ...eyes };
+  }
+
+  // Halb so groß, für die Köpfe am Tischrand: je vier Bildpunkte gemittelt, der Umriss bleibt hart.
+  function halve(img) {
+    const from = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
+    const [w, h] = [img.width >> 1, img.height >> 1];
+    const out = new Pix(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const four = [0, 4, img.width * 4, img.width * 4 + 4].map((d) => (y * 2 * img.width + x * 2) * 4 + d).filter((i) => from[i + 3]);
+        if (four.length < 2) continue;
+        out.d.set([0, 1, 2].map((c) => four.reduce((n, i) => n + from[i + c], 0) / four.length).concat(255), (y * w + x) * 4);
+      }
+    }
+    return out.canvas();
+  }
+
   // Wie ein Gegner in Meldungen heißt: „der Ritter“, aber „Anselm“. big: am Satzanfang.
   const upper = (s) => s[0].toUpperCase() + s.slice(1);
   const called = (rival, big) => (rival.der ? `${big ? 'Der' : 'der'} ${rival.short}` : rival.short);
 
-  Object.assign(BJ, { upper, called, makeRival, head, torso, wear, both });
+  Object.assign(BJ, { upper, called, makeRival, dealer, halve, head, torso, wear, both });
 }

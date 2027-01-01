@@ -608,3 +608,37 @@ test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem
   await until(all, async () => (await figures())[1] === -1, 60);
   await clean(all);
 });
+
+test('Blackjack: Die Bank sitzt oben in der Mitte, die Spieler im Halbkreis darum, nichts ragt aus dem Bild', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'WWWWWWWWWW', [h], { size: { width: 320, height: 568 } });
+  const b = await guest(wires, code, 'Tom', [h, a], { size: { width: 812, height: 375 } });
+  const all = [h, a, b];
+  await pickGame(h, 'jack');
+  await h.press('fGo');
+  const check = async () => {
+    for (const g of all) {
+      const s = await g.page.evaluate(() => {
+        const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.bottom, left: r.left, right: r.right, width: r.width }; };
+        return { W: innerWidth, bank: box('jBank'), seats: [1, 2, 3, 4].map((n) => box(`jSeat${n}`)), notes: [1, 2, 3, 4].map((n) => box(`jNote${n}`)).filter((r) => r.width) };
+      });
+      assert.ok(Math.abs(s.bank.x - s.W / 2) < 6, 'Bank in der Mitte');
+      const [lowL, upL, upR, lowR] = s.seats;
+      assert.ok(s.bank.y < upL.y && upL.y < lowL.y && Math.abs(upL.y - upR.y) < 2 && Math.abs(lowL.y - lowR.y) < 2, 'Halbkreis');
+      assert.ok(upL.x <= lowL.x + 12 && lowL.x < s.bank.x && s.bank.x < lowR.x && lowR.x <= upR.x + 12, 'links und rechts');
+      for (const r of [...s.seats, ...s.notes]) assert.ok(r.left >= 0 && r.right <= s.W, `abgeschnitten: ${JSON.stringify(r)}`);
+    }
+  };
+  await until(all, async () => (await Promise.all(all.map((g) => g.shown('jBets')))).every(Boolean));
+  await check();
+  await until(all, async () => { for (const g of all) await tap(g, PAGES.jack.play); return (await Promise.all(all.map((g) => ended(g, PAGES.jack)))).every(Boolean); }, 1500);
+  await check();
+  // Im Querformat liegen Meldung und Knöpfe rechts neben allen Karten.
+  const [cards, text] = await b.page.evaluate(() => {
+    const [seat, message] = ['jSeat4', 'jMessage'].map((id) => document.getElementById(id).getBoundingClientRect());
+    return [seat.x + seat.width / 2 + 23 * parseFloat(document.documentElement.style.getPropertyValue('--u')), message.left]; // Die Karten reichen 23 Kunstpixel zur Seite.
+  });
+  assert.ok(text >= cards, 'Meldung rechts neben den Karten');
+  await clean(all);
+});
