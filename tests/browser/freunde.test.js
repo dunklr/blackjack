@@ -597,7 +597,7 @@ test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem
     await until(all, async () => String(await figures()) === '-1,0,1', 30);
   }
   // Stilwechsel mitten im Spiel: dieselbe Figur, andere Hand
-  await b.press('nextStyle');
+  await b.nextStyle();
   await until(all, async () => (await b.page.evaluate(() => window.hand.style)) !== 'mittelalter', 30);
   assert.deepEqual(await figures(), [-1, 0, 1]);
   // Zurück im Menü und allein ist es wieder die eigene.

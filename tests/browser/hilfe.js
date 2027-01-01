@@ -59,6 +59,12 @@ export async function start({ saves = {}, size = { width: 1280, height: 800 }, b
     run: (ms) => page.clock.runFor(ms),
     // Klick direkt am Element, auch wenn es verdeckt oder gesperrt ist: So wird der Ereignishandler geprüft.
     press: (id) => page.evaluate((i) => document.getElementById(i).click(), id),
+    // Wechselt über das Stilmenü zum jeweils nächsten Stil.
+    nextStyle: () => page.evaluate(() => {
+      document.getElementById(document.body.dataset.view === 'title' ? 'titleStyle' : 'showStyles').click();
+      const all = [...document.getElementById('styles').children];
+      all[(all.findIndex((b) => b.getAttribute('aria-pressed') === 'true') + 1) % all.length].click();
+    }),
     // Wie press, aber der Handler wird auch bei disabled aufgerufen.
     force: (id) => page.evaluate((i) => document.getElementById(i).onclick(new MouseEvent('click')), id),
     roll: (id, ...values) => page.evaluate(([i, v]) => { window.__next = v; document.getElementById(i).click(); window.__next = []; }, [id, values]),

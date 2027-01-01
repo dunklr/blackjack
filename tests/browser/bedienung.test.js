@@ -61,11 +61,11 @@ async function brokeOnce(g) {
     new MutationObserver(() => { if (!document.getElementById('sheet').hidden) window.__sheets++; }).observe(document.getElementById('sheet'), { attributes: true, attributeFilter: ['hidden'] });
   });
   await g.until(async () => /verlierst/.test(await g.text('rMessage')));
-  await g.press('nextStyle'); // zeichnet alles neu
+  await g.nextStyle(); // zeichnet alles neu
   assert.ok(!(await g.shown('rAfter')), 'Weiter-Knöpfe bei Pleite sichtbar');
   for (let i = 0; i < 8; i++) { for (const id of ['rNext', 'rAgain', 'rSpin']) await g.force(id); await field(g, 1); await g.run(400); }
   assert.ok(await g.shown('sheet'));
-  await g.press('nextStyle');
+  await g.nextStyle();
   assert.ok(!(await g.shown('rAfter')));
   await g.force('rNext');
   await g.run(5000);
@@ -368,7 +368,7 @@ test('T1 Speichern klappt wieder: Der Hinweis verschwindet von selbst', async ()
   await g.run(200);
   assert.ok(await notice(g));
   await g.page.evaluate(() => { window.__storage = ''; });
-  await g.press('nextStyle');
+  await g.nextStyle();
   assert.equal(await notice(g), false);
   await g.done();
 });
@@ -418,8 +418,8 @@ for (const style of ['mittelalter', 'casino']) for (const [format, size] of Obje
           if (b) for (let k = 0; k < 3; k++) b.click();
         }, [ids, i * 7 + i]);
         await g.run(130);
-        if (i === 30) await g.press('nextStyle');
-        if (i === 31) await g.press('nextStyle');
+        if (i === 30) await g.nextStyle();
+        if (i === 31) await g.nextStyle();
         if (i === 40) { await g.press('menu'); await g.until(async () => (await g.shown('title')) || (await g.shown('sheet'))); if (await g.shown('sheet')) await g.press('sheetSecondary'); await g.press(game); }
         if (i === 60) { await g.reload(); await g.press(game); }
         if (i === 70) await g.page.setViewportSize({ width: size.height, height: size.width });
