@@ -51,8 +51,9 @@ globalThis.BJ = globalThis.BJ || {};
     cactus: { soft: 0.7, at: (x) => (x % 3 === 0 ? -0.5 : 0.1) },
     glass: { soft: 0.9, at: () => 0 },
   };
-  const KERNEL = [];
-  for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const d = x * x + y * y; if (d <= 38) KERNEL.push([y * GW + x, Math.exp(-d / 3.5), Math.exp(-d / 30)]); }
+  // Umkreis, über den finish() mittelt: Abstand im Puffer, Gewicht für den nahen und den weiten Verlauf
+  const [REACH, NEAR, FAR] = [[], [], []];
+  for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const d = x * x + y * y; if (d <= 38) { REACH.push(y * GW + x); NEAR.push(Math.exp(-d / 3.5)); FAR.push(Math.exp(-d / 30)); } }
   const mixed = new Map();
   function between(a, b) {
     const id = a + b;
@@ -134,23 +135,39 @@ globalThis.BJ = globalThis.BJ || {};
     // Linien, Augen und alles aus R() bleiben, wie sie sind.
     finish() {
       const { b, k } = this;
-      const tone = b.map((c) => (c && this.tones.get(c)) || null);
+      const look = b.map((c) => (c && this.tones.get(c)) || null);
       const same = (i, j) => b[i] === b[j] && k[i] === k[j];
-      const plane = b.map((_, i) => !!(tone[i] && k[i]) && [1, -1].some((h) => [GW, -GW].some((v) => same(i, i + h) && same(i, i + v) && same(i, i + h + v))));
+      const stuffs = []; // Farbreihe und Stoff zusammen, ihr Platz hier ist die Nummer in area
+      const area = new Int16Array(b.length).fill(-1); // -1: keine Fläche, bleibt unberührt
+      const tone = new Float32Array(b.length);
+      for (let i = 0; i < b.length; i++) {
+        if (!look[i] || !k[i] || ![1, -1].some((h) => [GW, -GW].some((v) => same(i, i + h) && same(i, i + v) && same(i, i + h + v)))) continue;
+        const [row, step] = look[i];
+        let n = stuffs.findIndex((s) => s[0] === row && s[1] === k[i]);
+        if (n < 0) n = stuffs.push([row, k[i]]) - 1;
+        area[i] = n;
+        tone[i] = step;
+      }
       const out = b.slice();
       for (let i = 0; i < b.length; i++) {
-        if (!plane[i]) continue;
-        const [row, step] = tone[i];
-        const akin = (j) => plane[j] && tone[j][0] === row && k[j] === k[i];
+        const mine = area[i];
+        if (mine < 0) continue;
+        const row = stuffs[mine][0];
+        const step = tone[i];
         const x = i % GW - P - W / 2;
         const y = Math.floor(i / GW) - P;
         if (y > H) break;
         let [near, nearW, far, farW] = [0, 0, 0, 0];
-        for (const [d, n, f] of KERNEL) if (akin(i + d)) { near += tone[i + d][1] * n; nearW += n; far += tone[i + d][1] * f; farW += f; }
+        for (let n = 0; n < REACH.length; n++) {
+          const j = i + REACH[n];
+          if (area[j] !== mine) continue;
+          near += tone[j] * NEAR[n]; nearW += NEAR[n];
+          far += tone[j] * FAR[n]; farW += FAR[n];
+        }
         const grain = GRAIN[k[i]];
         let t = step * (1 - grain.soft) + (near / nearW * 0.55 + far / farW * 0.45) * grain.soft;
         // Licht von links oben: Oberkanten fangen es ein, unter fremden Kanten liegt Schatten
-        const other = (j) => b[j] && !akin(j) && (k[j] !== k[i] || !tone[j] || tone[j][0] !== row) && plane[j];
+        const other = (j) => area[j] >= 0 && area[j] !== mine;
         if (other(i - GW) || other(i - 1)) t -= 0.7;
         else if (other(i - 2 * GW) || other(i - GW - 1)) t -= 0.35;
         else if (other(i + GW) || other(i + 1) || !b[i - GW]) t += 0.4;
