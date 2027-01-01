@@ -13,7 +13,7 @@ for (const [format, size] of Object.entries(SIZES)) {
   test(`Stilmenü im Hauptmenü und am Tisch (${format})`, async () => {
     const g = await start({ size, touch: size.width < 1000 });
     for (const button of ['titleStyle', 'showStyles']) {
-      if (button === 'showStyles') { await g.press('play'); await g.run(3000); }
+      if (button === 'showStyles') { await g.open('blackjack'); await g.run(3000); }
       const before = await now(g);
       await g.page.click(`#${button}`);
       assert.ok(await open(g));
@@ -42,7 +42,7 @@ for (const [format, size] of Object.entries(SIZES)) {
 
 test('Stilmenü mit der Tastatur: Escape schließt, Spieltasten ziehen nicht', async () => {
   const g = await start();
-  await g.press('play');
+  await g.open('blackjack');
   await g.until(() => g.shown('bets'));
   await g.page.click('#showStyles');
   await g.page.keyboard.press('1');

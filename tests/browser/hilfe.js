@@ -59,6 +59,12 @@ export async function start({ saves = {}, size = { width: 1280, height: 800 }, b
     run: (ms) => page.clock.runFor(ms),
     // Klick direkt am Element, auch wenn es verdeckt oder gesperrt ist: So wird der Ereignishandler geprüft.
     press: (id) => page.evaluate((i) => document.getElementById(i).click(), id),
+    // Startbild: Spiel im Auswahlmenü wählen und starten, mit fresh als neue Partie.
+    open: (game, fresh = false) => page.evaluate(([id, neu]) => {
+      document.getElementById('pickGame').click();
+      document.querySelector(`#games [data-id=${id}]`).click();
+      document.getElementById(neu ? 'restart' : 'play').click();
+    }, [game, fresh]),
     // Wechselt über das Stilmenü zum jeweils nächsten Stil.
     nextStyle: () => page.evaluate(() => {
       document.getElementById(document.body.dataset.view === 'title' ? 'titleStyle' : 'showStyles').click();

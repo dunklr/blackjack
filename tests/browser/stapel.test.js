@@ -18,7 +18,7 @@ async function over(g) {
 for (const way of ['Weiter', 'Menü', 'Neuladen']) {
   test(`Vor jeder Runde alle Karten neu gemischt: ${way}`, async () => {
     const g = await start({ saves: { blackjack: base } });
-    await g.press('play');
+    await g.open('blackjack');
     const seen = new Set();
     for (let n = 0; n < 2; n++) {
       await ready(g);
@@ -30,8 +30,8 @@ for (const way of ['Weiter', 'Menü', 'Neuladen']) {
       assert.equal(new Set(all).size, 52);
       seen.add(all.join());
       await over(g);
-      if (way === 'Menü') { await g.press('menu'); await g.until(() => g.shown('title')); await g.press('play'); }
-      if (way === 'Neuladen') { await g.reload(); await g.page.evaluate(() => Math.random()); await g.press('play'); } // der feste Zufall begänne sonst von vorn
+      if (way === 'Menü') { await g.press('menu'); await g.until(() => g.shown('title')); await g.open('blackjack'); }
+      if (way === 'Neuladen') { await g.reload(); await g.page.evaluate(() => Math.random()); await g.open('blackjack'); } // der feste Zufall begänne sonst von vorn
     }
     assert.equal(seen.size, 2);
     assert.deepEqual(g.errors, []);
@@ -41,7 +41,7 @@ for (const way of ['Weiter', 'Menü', 'Neuladen']) {
 test('Eine unterbrochene Runde behält ihre Karten', async () => {
   const round = { phase: 'player', gold: 90, playerHearts: 5, goldenHearts: 0, rivalHearts: 3, active: 0, deck, dealer: ['laubK', 'laub7'], hands: [{ cards: ['herzK', 'eichel7'], doubled: false, bet: 10 }] };
   const g = await start({ saves: { blackjack: { ...base, gold: 100, round } } });
-  await g.press('play');
+  await g.open('blackjack');
   await g.until(() => g.shown('moves'));
   await g.press('hit');
   assert.equal((await g.saved('blackjack')).round.hands[0].cards[2], 'laub8');
@@ -50,7 +50,7 @@ test('Eine unterbrochene Runde behält ihre Karten', async () => {
 test('Spielstand mit Reststapel von früher: läuft weiter, gemischt wird trotzdem', async () => {
   for (const old of [deck, 'quatsch']) {
     const g = await start({ saves: { blackjack: { ...base, deck: old } } });
-    await g.press('play');
+    await g.open('blackjack');
     await ready(g);
     await bet(g);
     assert.equal((await g.saved('blackjack')).round.deck.length, 48);
@@ -62,7 +62,7 @@ test('Neuer Gegner bekommt einen frischen Stapel', async () => {
   // Der Gegner hat noch ein Herz und verliert mit 17 gegen 20.
   const lost = { phase: 'dealer', gold: 90, playerHearts: 5, goldenHearts: 0, rivalHearts: 1, active: 0, deck, dealer: ['laubK', 'laub7'], hands: [{ cards: ['herzK', 'eichelK'], doubled: false, bet: 10 }] };
   const g = await start({ saves: { blackjack: { ...base, rivalHearts: 1, round: lost } } });
-  await g.press('play');
+  await g.open('blackjack');
   await g.until(() => g.shown('sheet'));
   const s = await g.saved('blackjack');
   assert.equal(s.rival, 1);

@@ -12,7 +12,7 @@ const clean = (g) => { assert.deepEqual(g.errors, []); assert.deepEqual(g.outsid
 
 // --- 01 und 02: Roulette ---
 async function toPayout(g) {
-  await g.press('roulette');
+  await g.open('roulette');
   await field(g, 0); // 10 auf Null
   await g.roll('rSpin', number(0));
   await g.until(async () => /gewinnst/.test(await g.text('rMessage')));
@@ -37,7 +37,7 @@ async function lockedThenAllIn(g) {
   assert.deepEqual([await g.text('rGold'), await g.text('rStake')], ['0', 'Einsatz 450']);
   assert.equal(await g.shown('sheet'), false);
   await g.reload();
-  await g.press('roulette');
+  await g.open('roulette');
   await g.run(3000);
   assert.deepEqual([await g.text('rGold'), await g.text('rStake')], ['0', 'Einsatz 450']);
   assert.equal(await g.shown('sheet'), false);
@@ -51,7 +51,7 @@ test('01 Gewinn auf Null: gesperrt bis zum Ende, danach bleiben 450 gesetzte Gol
 });
 test('01 Dasselbe nach dem Laden eines gespeicherten Wurfs', async () => {
   const g = await start({ saves: { roulette } });
-  await g.press('roulette');
+  await g.open('roulette');
   await lockedThenAllIn(g);
   clean(g);
   await g.done();
@@ -79,7 +79,7 @@ async function brokeOnce(g) {
 }
 test('01 Echte Pleite: genau ein Neustart', async () => {
   const g = await start();
-  await g.press('roulette');
+  await g.open('roulette');
   await chip(g, 'all');
   await field(g, 1);
   await g.roll('rSpin', number(2));
@@ -89,7 +89,7 @@ test('01 Echte Pleite: genau ein Neustart', async () => {
 });
 test('01 Echte Pleite nach dem Laden eines gespeicherten Wurfs', async () => {
   const g = await start({ saves: { roulette: { gold: 0, best: 100, last: [['1', 100]], history: [2], stack: [], spun: { number: 2, staked: 100, back: 0, record: false } } } });
-  await g.press('roulette');
+  await g.open('roulette');
   await brokeOnce(g);
   clean(g);
   await g.done();
@@ -111,7 +111,7 @@ test('02 „Nochmal so“: Dauerklicken ergibt genau einen weiteren Wurf', async
 test('02 Menü mitten im Wurf und in der Auszahlung: kein alter Ablauf wirkt nach', async () => {
   for (const delay of [100, 1500, 5400, 5700, 6000, 6300]) {
     const g = await start();
-    await g.press('roulette');
+    await g.open('roulette');
     await field(g, 0);
     await g.roll('rSpin', number(0));
     await g.run(delay);
@@ -120,7 +120,7 @@ test('02 Menü mitten im Wurf und in der Auszahlung: kein alter Ablauf wirkt nac
     await g.run(4000);
     const s = await g.saved('roulette');
     assert.deepEqual([s.gold, s.history, s.spun], [450, [0], null], `Menü nach ${delay} ms`);
-    await g.press('roulette');
+    await g.open('roulette');
     await g.run(500);
     assert.deepEqual([await g.text('rGold'), await g.shown('betting')], ['450', true]);
     clean(g);
@@ -147,9 +147,9 @@ const pokerSave = { stacks: [250, 2, 248, 0, 0], button: 0, hands: 3, unit: 1, t
 for (const reload of [false, true]) {
   test(`03 Geber scheidet aus, Markierungen im Duell${reload ? ' nach Neuladen' : ''}`, async () => {
     const g = await start({ saves: { poker: pokerSave } });
-    await g.press('poker');
+    await g.open('poker');
     await g.until(() => g.shown('pAfter'));
-    if (reload) { await g.reload(); await g.press('poker'); } else await g.press('pNext');
+    if (reload) { await g.reload(); await g.open('poker'); } else await g.press('pNext');
     await g.run(600);
     assert.deepEqual(await marks(g), { D: 0, SB: 0, BB: 2 });
     await g.until(() => g.shown('pTurn')); // Der Geber handelt vor dem Flop zuerst
@@ -164,7 +164,7 @@ test('05 Alle passen: Rückgabe steht in der Meldung und wird nur einmal gebucht
   const round = { ...showdown, button: 0, small: 1, big: 2, board: [], current: 100, raises: 1, players: [seat(100, ['herzA', 'laubA']), folded(1, []), folded(2, []), nobody, nobody] };
   round.players[1].cards = ['herz3', 'laub4']; round.players[2].cards = ['herz5', 'laub6'];
   const g = await start({ saves: { poker: { stacks: [100, 100, 100, 0, 0], button: 2, hands: 3, unit: 1, table: 1, best: 100, round } } });
-  await g.press('poker');
+  await g.open('poker');
   await g.until(() => g.shown('pAfter'));
   const said = await g.text('pMessage');
   assert.match(said, /Topf mit 5 Gold/);
@@ -174,7 +174,7 @@ test('05 Alle passen: Rückgabe steht in der Meldung und wird nur einmal gebucht
   await g.done();
   // Gegenprobe: voll gedeckt
   const covered = await start({ saves: { poker: pokerSave } });
-  await covered.press('poker');
+  await covered.open('poker');
   await covered.until(() => covered.shown('pAfter'));
   assert.doesNotMatch(await covered.text('pMessage'), /zurück/);
   await covered.done();
@@ -187,7 +187,7 @@ test('07 Gespeicherter Zug des Gegners mit zwei und drei Karten endet gleich', a
   const ends = [];
   for (const round of [{ ...cards, dealer: ['laub9', 'laub6'], deck: [...rest, 'schellen4'] }, { ...cards, dealer: ['laub9', 'laub6', 'schellen4'], deck: rest }]) {
     const g = await start({ saves: { blackjack: { rival: 0, rounds: 1, gold: 100, hearts: 5, golden: 0, rivalHearts: 3, lastBet: 10, best: 0, round, muted: true, style: 'mittelalter' } } });
-    await g.press('play');
+    await g.open('blackjack');
     await g.until(() => g.shown('bets'));
     const s = await g.saved('blackjack');
     ends.push([await g.text('rivalTotal'), await g.text('gold'), s.gold, s.hearts, s.round]);
@@ -202,7 +202,7 @@ const match = (more) => ({ lids: null, pile: 13, lost: [], begin: 0, rounds: 3, 
 for (const lids of [[0, 0, 6, 7, 0], [6, 0, 7, 0, 0]]) {
   test(`09 Ungültiges Finale ${lids.join('-')}: Hinweis, neue Partie, Rekord und Serie unverändert`, { timeout: 20000 }, async () => {
     const g = await start({ saves: { schock: match({ lids, pile: 0, lost: [0, 1] }) } });
-    await Promise.race([g.press('schock'), new Promise((_, no) => { setTimeout(() => no(new Error('Browser hängt')), 5000).unref(); })]);
+    await Promise.race([g.open('schock'), new Promise((_, no) => { setTimeout(() => no(new Error('Browser hängt')), 5000).unref(); })]);
     await g.run(500);
     assert.ok(await g.shown('sheet'));
     assert.match(await g.text('sheetText'), /Spielstand/);
@@ -213,7 +213,7 @@ for (const lids of [[0, 0, 6, 7, 0], [6, 0, 7, 0, 0]]) {
     assert.equal(await g.text('sHalf'), '1. Hälfte');
     await g.press('menu');
     await g.until(() => g.shown('title'));
-    await g.press('schock');
+    await g.open('schock');
     await g.run(300);
     assert.equal(await g.shown('sheet'), false); // Hinweis nur einmal
     clean(g);
@@ -222,7 +222,7 @@ for (const lids of [[0, 0, 6, 7, 0], [6, 0, 7, 0, 0]]) {
 }
 test('09 Gültiges Finale geht weiter, nur Platz 0 und 1 spielen', async () => {
   const g = await start({ saves: { schock: match({ lids: [6, 7, 0, 0, 0], pile: 0, lost: [0, 1] }) } });
-  await g.press('schock');
+  await g.open('schock');
   await g.run(800);
   assert.equal(await g.shown('sheet'), false);
   assert.equal(await g.text('sHalf'), 'Finale');
@@ -233,7 +233,7 @@ test('09 Gültiges Finale geht weiter, nur Platz 0 und 1 spielen', async () => {
 });
 test('09 Unlesbarer Spielstand und beschädigte Runde: Hinweis statt Absturz', async () => {
   const lost = await start({ saves: { schock: '{kaputt' } });
-  await lost.press('schock');
+  await lost.open('schock');
   await lost.run(300);
   assert.match(await lost.text('sheetText'), /Spielstand/);
   await lost.press('sheetPrimary');
@@ -243,7 +243,7 @@ test('09 Unlesbarer Spielstand und beschädigte Runde: Hinweis statt Absturz', a
   await lost.done();
   // Deckel gültig, nur die laufende Runde nicht: Die Runde beginnt neu, die Deckel bleiben.
   const g = await start({ saves: { schock: match({ lids: [3, 2, 0, 0, 0], pile: 8, round: { phase: 'roll' } }) } });
-  await g.press('schock');
+  await g.open('schock');
   await g.run(300);
   assert.match(await g.text('sheetText'), /Runde/);
   await g.press('sheetPrimary');
@@ -258,7 +258,7 @@ const cup = (...dice) => ({ dice, from: [1, 1, 1], out: [], held: [false, false,
 const mine = { phase: 'roll', turn: 0, order: [0, 1, 2, 3, 4], begin: 0, dark: false, limit: 3, players: [cup(6, 6, 1), idle, idle, idle, idle] };
 test('10 „6 zur 1“ ist bis zum nächsten Wurf als vorläufig gekennzeichnet', async () => {
   const g = await start({ saves: { schock: match({ round: mine, lids: [0, 0, 0, 0, 0] }) } });
-  await g.press('schock');
+  await g.open('schock');
   await g.until(() => g.shown('sTurn'));
   assert.equal(await g.text('sHand'), '6-6-1');
   await g.press('sSix');
@@ -272,7 +272,7 @@ test('10 „6 zur 1“ ist bis zum nächsten Wurf als vorläufig gekennzeichnet'
   clean(g);
   await g.done();
   const more = await start({ saves: { schock: match({ round: mine, lids: [0, 0, 0, 0, 0] }) } });
-  await more.press('schock');
+  await more.open('schock');
   await more.until(() => more.shown('sTurn'));
   await more.press('sSix');
   await more.roll('sRoll', 3.5 / 6);
@@ -283,7 +283,7 @@ test('10 „6 zur 1“ ist bis zum nächsten Wurf als vorläufig gekennzeichnet'
 test('10 Der Hinweis verdeckt weder die Wurfzahl noch die Würfel', async () => {
   for (const size of [{ width: 1280, height: 800 }, { width: 844, height: 390 }, { width: 390, height: 780 }]) {
     const g = await start({ size, saves: { schock: match({ round: mine, lids: [0, 0, 0, 0, 0] }) } });
-    await g.press('schock');
+    await g.open('schock');
     await g.until(() => g.shown('sTurn'));
     await g.press('sSix');
     const hit = await g.page.evaluate(() => {
@@ -301,7 +301,7 @@ for (const [style, size] of [['mittelalter', { width: 1280, height: 800 }], ['ca
   test(`11 Verlierermarke erst nach dem letzten Becher (${style})`, async () => {
     const round = { ...mine, phase: 'show', turn: -1, dark: true, limit: 1, players: [cup(6, 5, 4), cup(1, 1, 1), cup(2, 2, 1), cup(6, 5, 1), cup(6, 5, 2)] };
     const g = await start({ size, saves: { schock: match({ round, lids: [0, 0, 0, 0, 0] }), blackjack: { style } } });
-    await g.press('schock');
+    await g.open('schock');
     let steps = 0;
     while (await covered(g)) {
       assert.equal(await halves(g), 0, `Marke sichtbar, obwohl noch ${await covered(g)} Becher stehen`);
@@ -318,7 +318,7 @@ for (const [style, size] of [['mittelalter', { width: 1280, height: 800 }], ['ca
 test('12 Gegnerfinale: Serie steigt genau einmal. Mit dir im Finale wird gespielt', async () => {
   const round = { ...mine, phase: 'show', turn: -1, dark: true, limit: 1, players: [cup(6, 5, 4), cup(1, 1, 1), cup(2, 2, 1), cup(6, 5, 1), cup(6, 5, 2)] };
   const g = await start({ saves: { schock: match({ round, lids: [0, 0, 0, 0, 0], lost: [1] }) } });
-  await g.press('schock');
+  await g.open('schock');
   await g.until(() => g.shown('sheet'));
   assert.match(await g.text('sheetText'), /Finale unter sich aus/);
   await g.run(5000);
@@ -327,7 +327,7 @@ test('12 Gegnerfinale: Serie steigt genau einmal. Mit dir im Finale wird gespiel
   assert.equal((await g.saved('schock')).streak, 3);
   await g.done();
   const fin = await start({ saves: { schock: match({ round, lids: [0, 0, 0, 0, 0], lost: [0] }) } });
-  await fin.press('schock');
+  await fin.open('schock');
   await fin.until(() => fin.shown('sAfter'));
   assert.equal(await fin.text('sNext'), 'Ins Finale');
   assert.equal((await fin.saved('schock')).streak, 2);
@@ -346,7 +346,7 @@ test('T1 Schreiben scheitert: ein Hinweis, das Spiel läuft weiter, der alte Sta
   await g.run(200);
   assert.ok(await notice(g));
   await g.page.click('#unsaved button');
-  await g.press('roulette');
+  await g.open('roulette');
   for (let i = 0; i < 4; i++) await field(g, 7);
   await g.roll('rSpin', number(7));
   await g.until(async () => !(await g.off('rNext')));
@@ -355,11 +355,11 @@ test('T1 Schreiben scheitert: ein Hinweis, das Spiel läuft weiter, der alte Sta
   assert.equal(gold, String(250 + 40 * 35));
   await g.press('menu');
   await g.run(300);
-  await g.press('roulette');
+  await g.open('roulette');
   assert.equal(await g.text('rGold'), gold); // im Speicher erhalten
   await g.page.evaluate(() => { window.__storage = ''; });
   await g.reload();
-  await g.press('roulette');
+  await g.open('roulette');
   assert.ok(['250', gold].includes(await g.text('rGold')));
   clean(g);
   await g.done();
@@ -378,7 +378,7 @@ test('T1 Lesen scheitert: Hinweis, und der vorhandene Stand wird nicht überschr
   await g.run(200);
   assert.ok(await notice(g));
   await g.page.click('#unsaved button');
-  await g.press('roulette');
+  await g.open('roulette');
   await field(g, 7);
   await g.run(200);
   assert.equal(await g.text('rGold'), '90');
@@ -391,7 +391,7 @@ test('T1 Funktioniert der Speicher, erscheint kein Hinweis', async () => {
   const g = await start({ saves: { roulette: oldRoulette } });
   await g.run(500);
   assert.equal(await notice(g), false);
-  await g.press('roulette');
+  await g.open('roulette');
   assert.equal(await g.text('rGold'), '250');
   await g.done();
 });
@@ -427,14 +427,14 @@ for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (co
   test(`Alle fünf Spiele: Klickgewitter, Menü und Neuladen (${style}, ${format})`, async () => {
     const g = await start({ size, saves: { blackjack: { style } } });
     const buttons = {
-      play: ['hit', 'stand', 'double', 'split', 'sheetPrimary'],
+      blackjack: ['hit', 'stand', 'double', 'split', 'sheetPrimary'],
       roulette: ['rSpin', 'rNext', 'rAgain', 'rUndo', 'sheetPrimary'],
       poker: ['pCall', 'pRaise', 'pFold', 'pNext', 'sheetPrimary'],
       schock: ['sRoll', 'sStay', 'sSix', 'sDark', 'sNext', 'sheetPrimary'],
       arsch: ['aPlay', 'aPass', 'aTake', 'aNext', 'sheetPrimary'],
     };
     for (const [game, ids] of Object.entries(buttons)) {
-      await g.press(game);
+      await g.open(game);
       for (let i = 0; i < 90; i++) {
         // Nur was sichtbar und frei ist, dafür doppelt und dreifach
         await g.page.evaluate(([list, n]) => {
@@ -446,8 +446,8 @@ for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (co
         await g.run(130);
         if (i === 30) await g.nextStyle();
         if (i === 31) await g.nextStyle();
-        if (i === 40) { await g.press('menu'); await g.until(async () => (await g.shown('title')) || (await g.shown('sheet'))); if (await g.shown('sheet')) await g.press('sheetSecondary'); await g.press(game); }
-        if (i === 60) { await g.reload(); await g.press(game); }
+        if (i === 40) { await g.press('menu'); await g.until(async () => (await g.shown('title')) || (await g.shown('sheet'))); if (await g.shown('sheet')) await g.press('sheetSecondary'); await g.open(game); }
+        if (i === 60) { await g.reload(); await g.open(game); }
         if (i === 70) await g.page.setViewportSize({ width: size.height, height: size.width });
         if (i === 75) await g.page.setViewportSize(size);
         const s = await g.saved('schock');
@@ -471,7 +471,7 @@ const note = (g, seat) => g.text(`sNote${seat}`);
 test('Schocken: Der einzige Wurf eines Gegners liegt offen, wenn zwei erlaubt waren', async () => {
   const round = { phase: 'roll', turn: 0, order: [3, 4, 0, 1, 2], begin: 3, dark: false, limit: 2, players: [idle, idle, idle, { ...cup(6, 4, 2), from: [2, 2, 2], used: 2 }, cup(5, 5, 4)] };
   const g = await start({ saves: { schock: match({ round, begin: 3, lids: [0, 0, 0, 0, 0] }) } });
-  await g.press('schock');
+  await g.open('schock');
   await g.until(() => g.shown('sTurn'));
   assert.deepEqual([await note(g, 3), await note(g, 4)], ['6-4-2', '5-5-4']);
   clean(g);
@@ -481,7 +481,7 @@ test('Schocken: Die Anzeige bleibt beim Werfer, bis sein letzter Wurf steht', as
   // Nur ein Wurf erlaubt: Jeder Wurf ist der letzte, in der Partie ist danach sofort der Nächste dran.
   const round = { phase: 'roll', turn: 0, order: [3, 4, 0, 1, 2], begin: 3, dark: false, limit: 1, players: [idle, idle, idle, cup(6, 4, 2), cup(5, 5, 4)] };
   const g = await start({ saves: { schock: match({ round, begin: 3, lids: [0, 0, 0, 0, 0] }) } });
-  await g.press('schock');
+  await g.open('schock');
   await g.until(() => g.shown('sTurn'));
   await g.press('sRoll');
   const lit = [];
@@ -503,11 +503,11 @@ for (const [id, own, move] of [['schock', 'sTurn', 'sRoll'], ['poker', 'pTurn', 
     const g = await start({ size: { width: 402, height: 812 }, wires });
     const view = () => g.page.evaluate(() => document.body.dataset.view);
     const mine = () => g.shown(own);
-    await g.press(id);
+    await g.open(id);
     await g.until(mine);
     await g.press('menu');
     await g.until(async () => await view() === 'title');
-    await g.press(id);
+    await g.open(id);
     await g.run(500);
     assert.ok(await mine(), 'nach dem Menü');
     await g.press('menu');
@@ -523,7 +523,7 @@ for (const [id, own, move] of [['schock', 'sTurn', 'sRoll'], ['poker', 'pTurn', 
     await g.press('sheetSecondary');
     await g.until(async () => await view() === 'title');
 
-    await g.press(id);
+    await g.open(id);
     await g.until(mine, 20000);
     if (id === 'arsch') {
       const cards = await g.page.evaluate(() => document.querySelectorAll('.pick').length);
