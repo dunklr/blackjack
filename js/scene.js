@@ -3,10 +3,12 @@ globalThis.BJ = globalThis.BJ || {};
 {
   const { CARD_W, CARD_H } = BJ;
 
+  const BANK = 4; // Figur der Bank, nach den vier Gegnern
   const BEAT = 110; // ms je Bild von Flammen, Mündern und Zittern
 
   // clear: Streifen am oberen Rand in CSS-Pixeln, der frei bleiben muss (Statusleiste, siehe --clear-top)
-  function layout(vw, vh, dpr, clear, poker) {
+  // shape: '' für Duell und Roulette, 'rows' für die drei Reihen beim Poker, 'arc' für den Halbkreis beim Blackjack mit Freunden
+  function layout(vw, vh, dpr, clear, shape) {
     const dw = vw * dpr;
     const dh = vh * dpr;
     const scale = Math.max(1, Math.floor(dw >= dh ? Math.min(dw / 280, dh / 216) : Math.min(dw / 180, dh / 300)));
@@ -18,7 +20,7 @@ globalThis.BJ = globalThis.BJ || {};
     // Hochformat: Zwischen Herzleiste und Gegner muss die Sprechblase passen, der Tisch behält mindestens 185.
     if (!wide) horizon = Math.max(horizon, Math.min(Math.max(5, Math.ceil((clear * dpr) / scale)) + 149, H - 185));
     const u = scale / dpr;
-    if (poker) return pokerLayout({ W, H, cx, wide, u, horizon, head: Math.max(5, Math.ceil(clear / u)) });
+    if (shape) return (shape === 'arc' ? arcLayout : pokerLayout)({ W, H, cx, wide, u, horizon, head: Math.max(5, Math.ceil(clear / u)) });
     const slack = Math.max(0, H - horizon - 132);
     const dealerY = horizon + 5 + Math.min(14, Math.round(slack * 0.12));
     const playerY = dealerY + CARD_H + 5 + Math.min(46, Math.round(slack * 0.3));
@@ -52,6 +54,34 @@ globalThis.BJ = globalThis.BJ || {};
     };
   }
 
+  // Blackjack mit Freunden: Die Bank sitzt oben in der Mitte, ihr im Halbkreis darum, du unten in der Mitte.
+  // seats: je Platz die Mitte x, die Unterkante des Namensschilds y und die Karten. Reihum im Uhrzeigersinn, 1 sitzt links neben dir.
+  const HEAD = 26; // so hoch schaut ein Mitspieler über sein Namensschild
+  function arcLayout({ W, H, cx, wide, u, horizon: usual, head }) {
+    const foot = Math.ceil((wide ? 62 : 146) / u);
+    const end = H - foot;
+    const plate = Math.ceil((Math.max(16, 8 * u) * 1.9 + 5) / u);
+    const block = HEAD + plate + CARD_H + 1;
+    const horizon = wide ? usual : Math.max(84, Math.min(head + 90 + Math.max(0, Math.min(24, end - head - 290)), end - 158));
+    const out = wide ? Math.min(150, cx - 24) : cx - 25;
+    const low = wide ? Math.min(80, Math.round(out * 0.6)) : out;
+    const side = wide && cx >= 176 ? cx - low - 27 : 0; // Platz für die Knöpfe rechts unten, 0: Sie stehen unter deinen Karten
+    const upY = horizon + (wide ? 11 : 16);
+    const lowY = Math.max(upY + 30, Math.min(end - CARD_H + 2, upY + (wide ? 56 : block + 14)));
+    const at = (x, y) => ({ x: cx + x, y });
+    const dealerY = horizon + 5;
+    const playerY = side ? Math.min(lowY + 20, H - CARD_H - 5) : wide ? Math.max(dealerY + CARD_H + 4, Math.min(lowY + 14, end - 26)) : Math.min(end - CARD_H + 2, lowY + 30);
+    const rx = wide ? out + 40 : cx + 12;
+    const ry = (wide ? H - 8 : end + 14) - horizon;
+    return {
+      W, H, cx, wide, horizon, dealerY, boardY: dealerY, playerY, handX: cx, u, foot, side,
+      seats: [null, at(-low, lowY), at(-out, upY), at(out, upY), at(low, lowY)],
+      half: low - 24, // so weit dürfen deine Karten zur Seite reichen
+      deckX: cx + 38, deckY: dealerY + 2, lampX: cx - 58, lampY: dealerY + 32, lights: wide ? 96 : 54, propX: W / 2 > out + 46 ? out + 46 : 0,
+      runner: rx, rim: (x, y) => rx * ((Math.abs(x) / rx) ** 2.5 + (y / ry) ** 2.5) ** 0.4, // wie weit außen ein Punkt liegt, ab runner beginnt das Holz
+    };
+  }
+
   // hand ist null bei einer Hand, nach dem Teilen 0 (links) oder 1 (rechts).
   function slot(L, who, index, count, hand = null) {
     const split = hand !== null;
@@ -82,10 +112,12 @@ globalThis.BJ = globalThis.BJ || {};
 
   // Plätze der Wandlichter und des Tischlichts
   // Mit vier Gegnern am Tisch rücken die Wandlichter im Querformat nach außen, sonst hängen sie hinter den Köpfen.
-  const wallXs = (L) => (L.wide && L.seatStep ? [L.cx - Math.min(172, L.cx - 11), L.cx + Math.min(172, L.W - L.cx - 11)]
+  const wallXs = (L) => (L.lights ? [L.cx - L.lights, L.cx + L.lights] : L.wide && L.seatStep ? [L.cx - Math.min(172, L.cx - 11), L.cx + Math.min(172, L.W - L.cx - 11)]
     : L.wide ? [L.cx - Math.min(150, L.cx - 24), L.cx + Math.min(150, L.W - L.cx - 24)] : [L.cx - 70, L.cx + 70]);
-  const wallY = (L) => (L.wide ? L.horizon - (L.seatStep ? 34 : 40) : L.horizon - 78);
-  const lampX = (L) => L.cx - 118;
+  const wallY = (L) => (L.wide ? L.horizon - (L.seatStep ? 34 : 40) : L.horizon - (L.lights ? 40 : 78));
+  // Krug, Glas oder Flasche links auf dem Tisch. Am runden Tisch nur, wenn neben den Spielern Platz ist.
+  const propX = (L) => (L.rim && !L.propX ? -99 : L.cx - Math.min(L.propX || 172, L.cx - 26));
+  const lampX = (L) => L.lampX || L.cx - 118;
   const lampY = (L) => L.lampY || L.dealerY + 10;
 
   function buildGlow(color, r) {
@@ -124,8 +156,9 @@ globalThis.BJ = globalThis.BJ || {};
       this.rivalHand = { x: 0, y: 0, visible: false };
       this.wheel = null; // Roulette: { rot, ball, win }, ersetzt Stapel und Karten
       this.covered = false; // das Setzfeld verdeckt den Tisch
-      this.poker = false; // Layout mit drei Reihen, für Poker und Schocken
-      this.guests = null; // Poker und Schocken: alle Gegner am Tisch, je { index, x }
+      this.shape = ''; // Aufteilung des Tisches, siehe layout
+      this.guests = null; // alle Gegner hinter dem Tisch, je { index, x }; BANK ist die Bank
+      this.heads = []; // kleine Köpfe am Tischrand, je { index, x, y }
       this.speaker = 0; // Wer von ihnen gerade spricht
       this.drawn = null; // wofür Hintergrund und Tisch zuletzt gezeichnet wurden, siehe setRival
       this.shake = 0;
@@ -134,9 +167,9 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     resize(vw, vh, dpr, clear = 0) {
-      const L = layout(vw, vh, dpr, clear, this.poker);
+      const L = layout(vw, vh, dpr, clear, this.shape);
       // Am Kartentisch ist der Arm länger. Gleich so lang zeichnen, sonst hakt es beim ersten Öffnen.
-      this.reach = Math.max(...[L, layout(vw, vh, dpr, clear, true)].map((l) => l.H + 40 - l.dealerY));
+      this.reach = Math.max(...[L, layout(vw, vh, dpr, clear, 'rows'), layout(vw, vh, dpr, clear, 'arc')].map((l) => l.H + 40 - l.dealerY));
       this.L = L;
       this.canvas.width = L.W;
       this.canvas.height = L.H;
@@ -184,10 +217,15 @@ globalThis.BJ = globalThis.BJ || {};
     rivalArt(index) {
       const { style, kit } = this;
       if (!kit.rivals[index]) {
-        const { draw, hand } = style.rivals[index];
-        kit.rivals[index] = { bust: BJ.makeRival(draw()), hand: BJ.makeHand(hand, 'pinch', { angle: Math.PI + 0.12, scale: 0.8, arm: 40 }) };
+        const { draw, hand } = index === BANK ? style.bank : style.rivals[index];
+        kit.rivals[index] = { bust: BJ.makeRival(draw()), hand: hand && BJ.makeHand(hand, 'pinch', { angle: Math.PI + 0.12, scale: 0.8, arm: 40 }) };
       }
       return kit.rivals[index];
+    }
+
+    headArt(index) {
+      const art = this.rivalArt(index);
+      return art.small ||= Object.fromEntries(['open', 'blink', 'talk'].map((k) => [k, BJ.halve(art.bust[k])]));
     }
 
     restSpot(count = 2, split = false) {
@@ -214,7 +252,7 @@ globalThis.BJ = globalThis.BJ || {};
       wallXs(L).forEach((x, i) => {
         const img = this.lights.wall[(f + i * 3) % this.lights.wall.length];
         this.drawGlow(this.lights.wallGlow, x, wallY(L) - 8, f + i * 2);
-        if (L.wide || !this.guests) g.drawImage(img, x - (img.width >> 1), wallY(L) - img.height + 1); // im Hochformat brennt es sonst hinter den Köpfen
+        if (L.wide || L.lights || !this.guests) g.drawImage(img, x - (img.width >> 1), wallY(L) - img.height + 1); // im Hochformat brennt es sonst hinter den Köpfen
       });
 
       for (const { index, x } of this.guests || []) {
@@ -242,6 +280,13 @@ globalThis.BJ = globalThis.BJ || {};
         const img = this.lights.table[(f + 2) % this.lights.table.length];
         this.drawGlow(this.lights.tableGlow, lampX(L), lampY(L) - 5, f);
         g.drawImage(img, lampX(L) - (img.width >> 1), lampY(L) - img.height + 1);
+      }
+
+      for (const { index, x, y } of this.heads) {
+        const art = this.headArt(index);
+        const at = now + index * 1370;
+        const img = index === this.speaker && now < this.talkUntil && f & 1 ? art.talk : at % 4300 < 130 ? art.blink : art.open;
+        g.drawImage(img, x - (img.width >> 1), y - img.height + 1);
       }
 
       if (this.covered) return;
@@ -327,5 +372,5 @@ globalThis.BJ = globalThis.BJ || {};
     }
   }
 
-  Object.assign(BJ, { BEAT, Scene, slot, stackSpot, coinSpot, MAX_COINS, dithered, wallXs, wallY, lampX, lampY });
+  Object.assign(BJ, { BEAT, BANK, Scene, slot, stackSpot, coinSpot, MAX_COINS, dithered, wallXs, wallY, lampX, lampY, propX });
 }
