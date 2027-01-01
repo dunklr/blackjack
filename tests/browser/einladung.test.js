@@ -158,7 +158,7 @@ test('Ohne Mitteilungen wartet die Einladung auf dem Startbild, entfernte Freund
   await eva.tap('#fLeave');
   await eva.tap('#fPals');
   await eva.shot('6-liste');
-  await eva.tap('#palList button');
+  await eva.tap('#palList [aria-label="Max entfernen"]');
   await eva.tap('#palList button:has-text("Entfernen")');
   await eva.sees('#palNone', 'Noch keine Freunde');
   await max.page.waitForFunction(() => document.querySelector('#palList .gold'), null, { timeout: 25000 });
@@ -174,4 +174,23 @@ test('iPhone im Browser: keine Freundesliste, aber der Hinweis auf den Homescree
   assert.ok(await g.page.isVisible('#fHint'));
   await g.shot('7-safari');
   clean(g);
+});
+
+test('Lämpchen: grün, solange das Spiel beim Freund offen ist, und Tippen klappt trotz Auffrischen', async () => {
+  const [max, eva] = [await phone('Max'), await phone('Eva')];
+  await befriend(max, eva);
+  await max.tap('#withFriends');
+  await max.tap('#fPals');
+  const lamps = () => max.page.$$eval('#palList .lamp', (l) => l.map((i) => i.getAttribute('aria-label')).join());
+  const wait = (want) => max.page.waitForFunction((w) => [...document.querySelectorAll('#palList .lamp')].map((i) => i.getAttribute('aria-label')).join() === w, want, { timeout: 20000 });
+  await wait('online,online');
+  await max.shot('8-online');
+  // Eva legt das Handy weg: Die Seite meldet sich sofort ab.
+  await eva.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await wait('online,offline');
+  await max.shot('9-offline');
+  const node = await max.page.$('#palList button');
+  await max.page.waitForTimeout(1500);
+  assert.ok(await node.evaluate((n) => n.isConnected), await lamps());
+  clean(max, eva);
 });

@@ -6,6 +6,7 @@ export function database() {
   const prepare = (sql, values = []) => ({
     bind: (...v) => prepare(sql, v),
     first: async () => db.prepare(sql).get(...values) ?? null,
+    all: async () => ({ results: db.prepare(sql).all(...values) }),
     run: async () => { db.prepare(sql).run(...values); },
   });
   return { raw: db, prepare, batch: async (list) => { for (const s of list) await s.run(); } };

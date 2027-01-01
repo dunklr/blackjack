@@ -1,6 +1,6 @@
 // Briefkasten für Einladungen: läuft als Cloudflare Worker mit einer D1-Datenbank (Bindung DB).
 // Der Browser darf Push-Nachrichten nicht selbst verschicken, deshalb gibt es diesen kleinen Server.
-// Gespeichert wird je Gerät: Kennung, Push-Adresse, Sprache, Kennungen der Freunde und kurz die letzte Einladung. Keine Namenslisten, keine Spielzüge.
+// Gespeichert wird je Gerät: Kennung, Push-Adresse, Sprache, Kennungen der Freunde kurz die letzte Einladung und wann das Spiel zuletzt offen war. Keine Namenslisten, keine Spielzüge.
 // Die Kennung ist der Anfang der Prüfsumme eines Geheimnisses, das nur das Gerät hat. So braucht es kein Konto.
 // Tabellen und Schlüssel legt er beim ersten Aufruf selbst an, es gibt nichts von Hand einzutragen.
 const GAME = 'https://dunklr.github.io/blackjack/';
@@ -13,6 +13,7 @@ const PAUSE = 15000; // zwischen zwei Einladungen an dasselbe Gerät
 const HOURLY = 40; // Einladungen je Absender und Stunde
 const KEPT = 200 * DAY; // ungenutzte Geräte fliegen danach raus
 const DEVICES = 5000;
+const OPEN = 100000; // so lange nach der letzten Meldung gilt ein Spiel noch als offen, js/pals.js meldet sich jede Minute
 
 const utf = new TextEncoder();
 export const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -63,6 +64,7 @@ async function prepare(db) {
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)'),
     db.prepare("CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, sub TEXT, lang TEXT, friends TEXT NOT NULL DEFAULT '[]', seen INTEGER NOT NULL, invite TEXT, sent TEXT NOT NULL DEFAULT '[]')"),
+    db.prepare('CREATE TABLE IF NOT EXISTS presence (id TEXT PRIMARY KEY, at INTEGER NOT NULL)'),
   ]);
 }
 const cleanSub = (sub) => {
@@ -82,6 +84,7 @@ const acts = {
     const old = await device(db, id);
     if (!old) {
       await db.prepare('DELETE FROM devices WHERE seen < ?').bind(now - KEPT).run();
+      await db.prepare('DELETE FROM presence WHERE at < ?').bind(now - DAY).run();
       if ((await db.prepare('SELECT COUNT(*) AS n FROM devices').first()).n >= DEVICES) return { error: 'voll' };
     }
     const list = JSON.stringify([...new Set(Array.isArray(friends) ? friends.filter(isId) : [])].slice(0, 100));
@@ -90,6 +93,13 @@ const acts = {
       .bind(id, address && JSON.stringify(address), lang === 'en' ? 'en' : 'de', list, now).run();
     const invite = old?.invite && JSON.parse(old.invite);
     return { key: pub, invite: invite && now - invite.at < FRESH && JSON.parse(list).includes(invite.from) ? { name: invite.name, code: invite.code } : null };
+  },
+  // Das Spiel ist offen oder wird weggelegt. Zurück kommen die Freunde, deren Spiel auch offen ist, aber nur gegenseitige.
+  async here(db, id, { away }, now) {
+    if (away) { await db.prepare('DELETE FROM presence WHERE id = ?').bind(id).run(); return { online: [] }; }
+    await db.prepare('INSERT INTO presence (id, at) SELECT id, ?2 FROM devices WHERE id = ?1 ON CONFLICT (id) DO UPDATE SET at = ?2').bind(id, now).run();
+    const { results } = await db.prepare('SELECT d.id FROM json_each((SELECT friends FROM devices WHERE id = ?1)) AS f JOIN devices AS d ON d.id = f.value JOIN presence AS p ON p.id = d.id WHERE instr(d.friends, ?1) > 0 AND p.at > ?2').bind(id, now - OPEN).all();
+    return { online: results.map((r) => r.id) };
   },
   // Einladen darf nur, wen der andere selbst als Freund hat.
   async invite(db, id, { to, name, code }, now) {

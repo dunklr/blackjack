@@ -375,13 +375,15 @@ body:not(.narrow) #kTurn .btn { padding-block: calc(2 * var(--u)) calc(3 * var(-
 #friends label { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 1; min-width: 0; white-space: nowrap; }
 #friends input { min-width: 0; width: 8em; flex: 1; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 0; font: inherit; background: #fffaf0; color: #2a1a22; box-shadow: inset 0 0 0 2px #8a4f22; user-select: text; -webkit-user-select: text; }
 #fCode { text-transform: uppercase; letter-spacing: 0.12em; }
+.lamp { flex: none; width: 12px; height: 12px; background: #b9a888; box-shadow: 0 0 0 2px #6d5a44; }
+.lamp.on { background: #3fae3a; box-shadow: 0 0 0 2px #1d5a1e, inset 3px 3px 0 #a5ec8f; }
 #friends .join { display: flex; gap: 10px; align-items: center; }
 #friends .fine, #pals .fine { font-size: 0.9em; line-height: 1.15; }
 #friends .code b { font-size: 2.4em; letter-spacing: 0.15em; line-height: 1; user-select: text; -webkit-user-select: text; }
 #friends .small, #pals .small { align-self: center; color: inherit; text-shadow: none; text-decoration: underline; text-underline-offset: 0.2em; min-height: 40px; }
 :is(#fSeats, #palList) { list-style: none; padding: 0; margin: 0; text-align: left; }
 :is(#fSeats, #palList) li { display: flex; align-items: center; gap: 10px; min-height: max(38px, 1.9em); padding: 3px 8px 5px; margin: 0; }
-:is(#fSeats, #palList) span:first-child { flex: 1; }
+:is(#fSeats, #palList) span:first-child, .lamp + span { flex: 1; }
 :is(#fSeats, #palList) .btn { min-height: 30px; min-width: 44px; padding: 0 9px 3px; line-height: 1; position: relative; }
 :is(#fSeats, #palList) .btn::after { content: ''; position: absolute; inset: -4px 0; } /* größere Fläche für den Finger */
 :is(#fSeats, #palList) li:nth-child(odd) { background: rgb(120 70 30 / 0.14); }

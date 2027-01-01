@@ -97,3 +97,21 @@ test('Fremde Herkunft, fremde Push-Adressen und Unsinn werden abgewiesen', async
   }
   assert.equal((await box.ask({ act: 'invite', secret: A, to: idOf(B), name: 'Max', code: 'zu lang' })).status, 400);
 });
+
+test('Online sieht nur, wer gegenseitig befreundet ist, und nur, solange das Spiel offen ist', async () => {
+  const here = async (secret, more) => (await box.say({ act: 'here', secret, ...more })).online;
+  assert.deepEqual(await here(A), []); // noch nicht angemeldet
+  assert.equal(box.DB.raw.prepare('SELECT COUNT(*) AS n FROM presence').get().n, 0);
+  await box.say({ act: 'sync', secret: A, friends: [idOf(B), idOf(C)] });
+  await box.say({ act: 'sync', secret: B, friends: [idOf(A)] });
+  await box.say({ act: 'sync', secret: C, friends: [] });
+  assert.deepEqual(await here(A), []);
+  assert.deepEqual(await here(B), [idOf(A)]);
+  assert.deepEqual(await here(C), []);
+  assert.deepEqual(await here(A), [idOf(B)]); // C hat A nicht eingetragen
+  await here(B, { away: true });
+  assert.deepEqual(await here(A), []);
+  await here(B);
+  box.DB.raw.prepare('UPDATE presence SET at = at - 110000 WHERE id = ?').run(idOf(B)); // ohne Abmeldung verschwunden
+  assert.deepEqual(await here(A), []);
+});

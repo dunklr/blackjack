@@ -26,6 +26,8 @@ globalThis.BJ = globalThis.BJ || {};
     const store = () => keep(KEY, me);
     const has = (id) => me.list.some((p) => p.id === id);
     let sure = ''; // diesen Freund fragt „Entfernen?“ gerade ab
+    let online = []; // Freunde, deren Spiel gerade offen ist
+    let linked = false; // Ist dein eigenes Gerät gerade beim Server gemeldet?
     const sent = new Map(); // Freund: was aus der letzten Einladung wurde
 
     const ready = (async () => {
@@ -85,13 +87,36 @@ globalThis.BJ = globalThis.BJ || {};
       return sync();
     }
 
+    // --- Lämpchen ---
+    // Solange das Spiel zu sehen ist, meldet es sich jede Minute, bei offener Freundesliste öfter. Weggelegt meldet es sich ab und ruht.
+    let pulse = 0;
+    async function beat() {
+      clearTimeout(pulse);
+      if (!usable || signal.aborted || document.hidden || !(me.list.length || box.open)) return;
+      pulse = setTimeout(beat, box.open ? 15000 : 60000);
+      try {
+        await tail;
+        const answer = await call({ act: 'here' });
+        [online, linked] = [answer.online, true];
+      } catch { [online, linked] = [[], false]; }
+      show();
+    }
+    function lamp(on, label) {
+      const i = Object.assign(document.createElement('i'), { className: on ? 'lamp on' : 'lamp' });
+      i.setAttribute('role', 'img');
+      i.setAttribute('aria-label', label);
+      return i;
+    }
+
     // --- Liste ---
     function add(id, name) {
       if (!isId(id) || id === me.id || has(id)) return Promise.resolve(false);
       me.list = [...me.list, { id, name }].slice(-MOST);
       store();
       changed();
-      return allow();
+      const job = allow();
+      job.then(beat);
+      return job;
     }
     function remove(id) {
       me.list = me.list.filter((p) => p.id !== id);
@@ -132,7 +157,8 @@ globalThis.BJ = globalThis.BJ || {};
         b.setAttribute('aria-label', label);
         return b;
       };
-      li.append(Object.assign(document.createElement('span'), { textContent: p.name }));
+      const on = online.includes(p.id) || !!at?.ids.includes(p.id);
+      li.append(lamp(on, on ? T('online') : T('offline')), Object.assign(document.createElement('span'), { textContent: p.name }));
       if (sure === p.id) {
         li.append(button(T('Entfernen'), T`${p.name} entfernen`, () => { sure = ''; remove(p.id); }), button(T('Behalten'), T`${p.name} behalten`, () => { sure = ''; show(); }));
         return li;
@@ -144,11 +170,20 @@ globalThis.BJ = globalThis.BJ || {};
       li.append(button('×', T`${p.name} entfernen`, () => { sure = p.id; show(); }));
       return li;
     }
+    // Du selbst stehst oben: Ist dein Lämpchen grün, sehen dich deine Freunde.
+    function myself() {
+      const li = document.createElement('li');
+      const text = linked ? T('online') : T('nicht verbunden');
+      li.append(lamp(linked, text), Object.assign(document.createElement('span'), { textContent: T('Du') }), Object.assign(document.createElement('span'), { textContent: text }));
+      return li;
+    }
+    let drawn = ''; // Nur bei Änderungen neu bauen, sonst verschluckt der Umbau Tipps auf die Knöpfe.
     function show() {
       if (!box.open) return;
       const at = table();
-      $('palList').replaceChildren(...me.list.map((p) => row(p, at)));
-      $('palList').hidden = !me.list.length;
+      const rows = [myself(), ...me.list.map((p) => row(p, at))];
+      const now = rows.map((r) => r.outerHTML).join();
+      if (now !== drawn) { drawn = now; $('palList').replaceChildren(...rows); }
       $('palNone').hidden = !!me.list.length;
       const granted = Notification.permission === 'granted';
       $('palBell').hidden = granted && addressed;
@@ -157,7 +192,7 @@ globalThis.BJ = globalThis.BJ || {};
         : granted && addressed ? T('Mitteilungen sind an. Freunde können dich einladen.') : T('Damit du Einladungen bekommst, müssen Mitteilungen an sein.');
       $('palShare').hidden = !at;
     }
-    function open() { sure = ''; note(); box.showModal(); show(); }
+    function open() { sure = ''; note(); box.showModal(); show(); beat(); }
     $('palBell').onclick = async () => {
       const ok = await allow();
       if (!ok) note(T('Der Dienst für Einladungen antwortet nicht. Versuch es später noch einmal.'));
@@ -168,8 +203,17 @@ globalThis.BJ = globalThis.BJ || {};
     $('palClose').onclick = () => box.close();
 
     if (usable) {
-      sync();
-      document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 20000) sync(); }, { signal });
+      sync().then(beat);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          clearTimeout(pulse);
+          if (linked) navigator.sendBeacon(BJ.POST, JSON.stringify({ act: 'here', away: true, secret: me.secret }));
+          [online, linked] = [[], false];
+          return;
+        }
+        if (Date.now() - last > 20000) sync();
+        beat();
+      }, { signal });
     }
     return {
       usable, has, add, open, show, sync,

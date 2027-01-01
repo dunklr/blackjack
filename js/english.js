@@ -127,6 +127,7 @@ BJ.ENGLISH = {
 
   // --- Freunde und Einladungen ---
   Freunde: 'Friends', Freund: 'Friend', '+ Freund': '+ Friend', Annehmen: 'Accept', angefragt: 'asked', Entfernen: 'Remove', Behalten: 'Keep', Einladung: 'Invitation', Mitspielen: 'Join', Später: 'Later',
+  online: 'online', offline: 'offline', 'nicht verbunden': 'not connected',
   eingeladen: 'invited', 'Mitteilung ging nicht': 'not notified', 'nicht befreundet': 'not friends', 'gleich nochmal': 'try again soon', 'ging nicht': 'failed',
   '{0} einladen': 'Invite {0}', '{0} entfernen': 'Remove {0}', '{0} behalten': 'Keep {0}', '{0} als Freund hinzufügen': 'Add {0} as a friend', 'Freundschaft mit {0} annehmen': 'Accept {0} as a friend',
   '{0} lädt dich an den Tisch ein.': '{0} invites you to the table.', '{0} und du seid jetzt Freunde.': 'You and {0} are now friends.', 'Jetzt muss {0} noch auf „Annehmen“ tippen, unter „Tisch“.': 'Now {0} has to tap “Accept” under “Table”.',
@@ -142,7 +143,7 @@ BJ.ENGLISH = {
   'Freunde einladen geht am iPhone nur vom Homescreen: im Browser auf Teilen tippen, dann „Zum Home-Bildschirm“, und das Spiel von dort öffnen.': 'On iPhone, inviting friends only works from the Home Screen: tap Share in the browser, then “Add to Home Screen”, and open the game from there.',
   'Noch keine Freunde. Setzt euch zusammen an einen Tisch und tippt dort neben dem Namen auf „+ Freund“.': 'No friends yet. Sit at a table together and tap “+ Friend” next to the name.',
   'Code oder Link teilen': 'Share Code or Link', 'Mitteilungen einschalten': 'Turn On Notifications',
-  'Die Liste gilt für dieses Gerät. Für Einladungen speichert ein kleiner Server eine Kennung des Geräts, die Kennungen deiner Freunde und kurz die letzte Einladung.': 'The list belongs to this device. For invitations, a small server stores an ID of the device, the IDs of your friends and, briefly, the last invitation.',
+  'Die Liste gilt für dieses Gerät. Grün heißt: Das Spiel ist dort gerade offen. Das sehen nur Freunde, die sich gegenseitig hinzugefügt haben. Ein kleiner Server speichert dafür eine Kennung des Geräts, die Kennungen deiner Freunde, kurz die letzte Einladung und wann dein Spiel zuletzt offen war.': 'The list belongs to this device. Green means the game is open there right now. Only friends who have added each other can see this. For this, a small server stores an ID of the device, the IDs of your friends, briefly the last invitation, and when your game was last open.',
   'Freunde:': 'Friends:', 'Sitzt ihr zusammen am Tisch, tippt einer unter „Tisch“ neben dem Namen auf „+ Freund“ und der andere auf „Annehmen“. Danach lädst du ihn mit „Einladen“ an jeden neuen Tisch ein, und er bekommt eine Mitteilung. Am iPhone geht das nur, wenn das Spiel auf dem Homescreen liegt und von dort geöffnet wurde.': 'When you sit at a table together, one of you taps “+ Friend” next to the name under “Table” and the other taps “Accept”. After that, “Invite” asks them to any new table, and they get a notification. On iPhone this only works if the game is on the Home Screen and was opened from there.',
 
   // --- Mit Freunden ---
