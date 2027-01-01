@@ -262,7 +262,8 @@ globalThis.BJ = globalThis.BJ || {};
       if (t === 'sync') this.sync(g);
       if (t === 'act') {
         const done = n === this.n && this.waiting.get(g.seat);
-        if (done) { this.waiting.delete(g.seat); g.did = n; done(act); } else if (g.did !== this.n) this.sync(g);
+        if (done) { this.waiting.delete(g.seat); g.did = n; done(act); } else if (n === this.n && g.did !== n && g.early?.n !== n) g.early = { n, act }; // Hier läuft noch die Bewegung, wait holt ihn gleich ab.
+        else if (g.did !== this.n) { g.early = null; this.sync(g); }
         if (g.did === n) this.toGuest(g, { t: 'ok', n });
       }
       if (t === 'ping' && JSON.stringify(info) !== JSON.stringify(g.info)) { g.info = info; this.changed(); }
@@ -283,6 +284,10 @@ globalThis.BJ = globalThis.BJ || {};
     // Auf mehrere zugleich zu warten geht auch. ms: höchstens so lange.
     wait(seat, ms = 0) {
       return new Promise((done) => {
+        const g = this.guests.find((x) => x.seat === seat);
+        const early = g?.early;
+        if (early) g.early = null;
+        if (early?.n === this.n) { g.did = this.n; this.toGuest(g, { t: 'ok', n: this.n }); done(early.act); return; }
         this.waiting.set(seat, done);
         if (ms) setTimeout(() => { if (this.waiting.get(seat) === done) { this.waiting.delete(seat); done(null); } }, ms);
         this.check();
@@ -307,7 +312,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { t, n } = data;
       if (kind === 0) {
         if (t !== 'welcome' || (this.hostPub && this.hostPub !== data.pub)) return;
-        if (data.no) { if (this.me < 0) this.end(data.no); return; }
+        if (data.no) { this.end(data.no); return; } // auch wer schon saß: Sein Platz ist inzwischen vergeben
         if (!(data.seat > 0 && data.seat < SEATS)) return;
         if (!this.hostPub) Object.assign(this, { hostPub: data.pub, pairKey: await shared(this.pair.secret, data.pub) });
         Object.assign(this, { me: data.seat, heard: Date.now() });

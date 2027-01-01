@@ -155,7 +155,12 @@ globalThis.BJ = globalThis.BJ || {};
       const { L } = scene;
       return L.wide ? { x: Math.min(L.W - 34, L.cx + WHEEL_R + 34), y: L.horizon + 78 } : { x: L.W - 34, y: Math.min(L.H - 24, wheelY() + WHEEL_R - 8) };
     };
-    const rotAt = (t) => flight.rot + 0.3 * t + 1.7 * 1.8 * (1 - Math.exp(-t / 1.8));
+    const REST = 4; // So viele Sekunden nach der Kugel steht der Kessel still, das schont den Akku.
+    function rotAt(t) {
+      const after = Math.max(0, Math.min(REST, t - flight.time));
+      const turned = Math.min(t, flight.time) + after - after ** 2 / (2 * REST); // wird gleichmäßig langsamer
+      return flight.rot + 0.3 * turned + 1.7 * 1.8 * (1 - Math.exp(-turned / 1.8));
+    }
 
     // Der Ausgang steht vor dem Wurf fest, die Kugel läuft in ihr Fach.
     // Meldet, wie viele ms das Bild danach stehen bleiben darf. 0: Die Kugel läuft.
@@ -176,10 +181,11 @@ globalThis.BJ = globalThis.BJ || {};
         if (hop > flight.hop) { flight.hop = hop; sound.click(); }
       } else {
         wheel.ball = { a: wheel.rot + home, r: 0.54 };
-        wheel.win = (phase === 'payout' || phase === 'result') && Math.floor(now / 260) % 2 ? WHEEL.indexOf(flight.number) : null;
+        wheel.win = (phase === 'payout' || phase === 'result') && Math.floor(now / (2 * BJ.BEAT)) % 2 ? WHEEL.indexOf(flight.number) : null;
         if (flight.landed) { flight.landed(); flight.landed = null; }
       }
-      return x < 1 ? 0 : 33; // Danach dreht der Kessel so langsam aus, dass halb so viele Bilder reichen.
+      // Danach dreht der Kessel so langsam aus, dass halb so viele Bilder reichen. Steht er, blinkt nur noch das Fach.
+      return x < 1 ? 0 : t < flight.time + REST ? 33 : Infinity;
     }
 
     async function spin() {
@@ -230,11 +236,12 @@ globalThis.BJ = globalThis.BJ || {};
       save.spun = null;
       shownBest = save.best;
       if (toss.end) store(); // bei 0 speichert erst broke die neue Partie
+      const nets = net && pot.spin.nets; // jetzt merken: Beim Stilwechsel wird der Text neu geschrieben, auch wenn der Wurf längst vorbei ist
       live('rMessage', () => {
         const { money } = game.style().text;
         const what = result.number ? `${result.number}, ${COLOR_NAMES[result.color]}.` : 'Null!';
         const sum = result.net > 0 ? `Du gewinnst ${result.net} ${money}.` : result.net < 0 ? `Du verlierst ${-result.net} ${money}.` : 'Du bekommst deinen Einsatz zurück.';
-        if (net) return `${what} ${result.staked ? sum : 'Du hattest nichts gesetzt.'}${toss.end ? '' : ` Du bist pleite und fängst mit ${PURSE} neu an.`}${othersText()}${guest() ? ` ${net.hostName} macht weiter.` : ''}`;
+        if (net && nets) return `${what} ${result.staked ? sum : 'Du hattest nichts gesetzt.'}${toss.end ? '' : ` Du bist pleite und fängst mit ${PURSE} neu an.`}${othersText(nets)}${guest() ? ` ${net.hostName} macht weiter.` : ''}`;
         return `${what} ${sum}${record ? ' Neuer Rekord!' : ''}`;
       });
       show();
@@ -303,8 +310,8 @@ globalThis.BJ = globalThis.BJ || {};
     // Plätze mit Menschen, aus deiner Sicht. Der Computer spielt beim Roulette nicht mit.
     const seats = () => [0, 1, 2, 3, 4].filter((s) => !s || game.who(s).name);
     // Was die anderen beim letzten Wurf gewonnen oder verloren haben
-    function othersText() {
-      const list = seats().filter((s) => s && pot.spin.nets[s] !== null).map((s) => `${game.called(s)} ${pot.spin.nets[s] > 0 ? '+' : pot.spin.nets[s] < 0 ? '−' : '±'}${Math.abs(pot.spin.nets[s])}`);
+    function othersText(nets) {
+      const list = seats().filter((s) => s && nets[s] !== null).map((s) => `${game.called(s)} ${nets[s] > 0 ? '+' : nets[s] < 0 ? '−' : '±'}${Math.abs(nets[s])}`);
       return list.length ? ` ${list.join(', ')}.` : '';
     }
     function sightFor(me) {
@@ -331,6 +338,7 @@ globalThis.BJ = globalThis.BJ || {};
       closing = true;
       game.setBusy(true);
       show();
+      keepPot(); // Nach einem Neuladen muss die Zählung der Nachrichten weiter sein als jetzt, sonst übergeht der Gast die erste.
       tell('close');
       const stacks = await Promise.all([1, 2, 3, 4].map((s) => (net.human(s) ? net.wait(s, COLLECT) : null)));
       if (net !== here || !round) return;

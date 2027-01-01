@@ -625,6 +625,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // Setzt sich an den gemeinsamen Tisch.
     function openShared() {
+      paused = null; // Würfel, Becher und Ansagen gehören jetzt dem gemeinsamen Tisch. Die eigene Runde kommt danach aus dem Spielstand.
       const { state } = net;
       const part = state && state.lids && state.lost.length < 3 && !(state.lost.length === 2 && state.lost[0] === state.lost[1]) ? state : null;
       rounds = (state && state.rounds) || 0;
@@ -652,6 +653,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (paused) {
         table = paused;
         paused = null;
+        mine = true;
         $('sMessage').hidden = $('sAfter').hidden = true;
         Object.assign(scene, { cards: [], coins: [], deckCount: 0 });
         Object.assign(scene.hand, { pose: 'rest', card: null });

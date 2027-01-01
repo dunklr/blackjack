@@ -507,6 +507,72 @@ test('Beim Poker ausgeschieden: Nach dem Spielwechsel fangen alle frisch an, auc
   await clean(all);
 });
 
+test('Stil wechseln nach einem gemeinsamen Spiel: kein Fehler, alles wechselt mit', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'Eva', [h]);
+  const all = [h, a];
+  const view = (g) => g.page.evaluate(() => document.body.dataset.view);
+  const pick = (game) => h.page.evaluate((id) => document.querySelector(`#fGames [data-game=${id}]`).click(), game);
+  const to = async (game) => { await h.press('showTable'); await pick(game); await until(all, async () => await view(h) === game && await view(a) === game); };
+  await pick('roulette');
+  await h.press('fGo');
+  await until(all, async () => await view(a) === 'roulette' && !(await a.off('rReady')));
+  for (const g of all) await g.page.evaluate(() => document.querySelector('#board .field').click());
+  await a.press('rReady');
+  await until(all, async () => !(await h.off('rSpin')));
+  await h.press('rSpin');
+  await until(all, async () => !(await h.off('rNext')));
+  await to('jack');
+  await to('roulette');
+  for (const g of all) await g.nextStyle();
+  assert.deepEqual([h.errors, a.errors], [[], []], 'Roulette');
+  await to('jack');
+  await until(all, async () => {
+    for (const g of all) {
+      if (await g.shown('jBets')) await g.page.evaluate(() => document.querySelector('#jBets .btn').click());
+      if (await g.shown('jInsure')) await g.press('jNo');
+      if (await g.shown('jMoves')) await g.press('jStand');
+    }
+    return h.shown('jAfter');
+  });
+  for (const g of all) {
+    await g.press('menu');
+    await g.press('sheetSecondary');
+  }
+  await until(all, async () => await view(h) === 'title' && await view(a) === 'title');
+  for (const g of all) {
+    const before = await g.page.evaluate(() => document.body.dataset.style);
+    await g.nextStyle();
+    assert.notEqual(await g.page.evaluate(() => document.body.dataset.style), before);
+  }
+  await clean(all);
+});
+
+test('Roulette: Spielleiter lädt neu, während er die Einsätze einsammelt; der Gast kann danach wieder setzen', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'Eva', [h]);
+  const all = [h, a];
+  await h.page.evaluate(() => document.querySelector('#fGames [data-game=roulette]').click());
+  await h.press('fGo');
+  await until(all, async () => !(await a.off('rReady')));
+  await h.page.evaluate(() => document.querySelector('#board .field').click());
+  await a.press('rReady');
+  await until(all, async () => !(await h.off('rSpin')));
+  await a.page.evaluate(() => { window.act = BJ.Room.prototype.act; BJ.Room.prototype.act = () => {}; }); // Der Einsatz des Gastes bleibt unterwegs hängen.
+  await h.press('rSpin');
+  await until(all, async () => /Nichts geht mehr/.test(await a.text('rOthers')));
+  await h.reload();
+  await h.press('withFriends');
+  await h.press('fBack');
+  await until(all, () => h.shown('fGo'));
+  await a.page.evaluate(() => { BJ.Room.prototype.act = window.act; });
+  await h.press('fGo');
+  await until(all, async () => !(await a.off('rReady')), 200);
+  await clean(all);
+});
+
 test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem Spiel und Stil', async () => {
   const wires = new Broker();
   const [h, code] = await host(wires);

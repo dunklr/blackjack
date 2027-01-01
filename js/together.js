@@ -210,17 +210,21 @@ globalThis.BJ = globalThis.BJ || {};
     document.addEventListener('visibilitychange', () => { if (room) { room.visible(document.hidden); awake(); } }, { signal });
     signal.addEventListener('abort', () => { if (room) room.end('pause'); });
 
+    const invited = () => {
+      if (!location.hash.startsWith(HASH)) return;
+      const code = cleanCode(location.hash.slice(HASH.length));
+      history.replaceState(null, '', location.href.split('#')[0]);
+      if (!box.open) openBox();
+      $('fCode').value = code;
+    };
+    // Der Link kann auch in ein schon offenes Spiel kommen. Mitten in einer Runde stört er nicht.
+    window.addEventListener('hashchange', () => { if (!room && document.body.dataset.view === 'title') invited(); }, { signal });
+
     return {
       get room() { return playing ? room : null; },
       leave,
       // Kam jemand über einen Einladungslink? Beitreten tut er selbst.
-      invited() {
-        if (!location.hash.startsWith(HASH)) return;
-        const code = cleanCode(location.hash.slice(HASH.length));
-        history.replaceState(null, '', location.href.split('#')[0]);
-        openBox();
-        $('fCode').value = code;
-      },
+      invited,
     };
   }
 

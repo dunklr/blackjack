@@ -328,10 +328,11 @@ globalThis.BJ = globalThis.BJ || {};
     }
     function showEnd() {
       const { nets, bank, natural } = table.result;
+      const alone = table.bank.length < 2; // jetzt merken: Der Text wird beim Stilwechsel neu geschrieben, auch wenn der Tisch schon zu ist
       const broke = SEATS.filter((s) => !table.golds[s]);
       live('jMessage', () => {
         const { money } = game.style().text;
-        const what = natural ? 'Die Bank hat Blackjack.' : table.bank.length < 2 ? 'Die Bank braucht nicht mehr zu ziehen.' : bank > 21 ? `Die Bank hat sich mit ${bank} überkauft.` : `Die Bank hat ${bank}.`;
+        const what = natural ? 'Die Bank hat Blackjack.' : alone ? 'Die Bank braucht nicht mehr zu ziehen.' : bank > 21 ? `Die Bank hat sich mit ${bank} überkauft.` : `Die Bank hat ${bank}.`;
         const you = nets[0] > 0 ? `Du gewinnst ${nets[0]} ${money}.` : nets[0] < 0 ? `Du verlierst ${-nets[0]} ${money}.` : 'Dein Einsatz kommt zurück.';
         const out = broke.length ? ` ${upper(broke.map(name).join(' und '))} ${broke.length > 1 ? 'sind' : broke[0] ? 'ist' : 'bist'} pleite, neu geht es mit ${START_GOLD} weiter.` : '';
         return `${what} ${you}${out}${guest() ? ` ${net.hostName} startet die nächste Runde.` : ''}`;
