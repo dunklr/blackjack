@@ -214,7 +214,7 @@ globalThis.BJ = globalThis.BJ || {};
     get roster() {
       return this.isHost ? [{ seat: 0, name: this.name, on: true }, ...this.guests.map((g) => ({ seat: g.seat, name: g.name, on: this.human(g.seat) }))] : this.players;
     }
-    get hostName() { return this.roster[0]?.name || 'Der Spielleiter'; }
+    get hostName() { return this.roster[0]?.name || (BJ.T || String)('Der Spielleiter'); }
     // local: Platz aus deiner Sicht, du bist 0. Die Figur des eigenen Platzes ist frei, die bekommt bei einem Gast der Spielleiter.
     who(local) {
       const me = Math.max(0, this.me);

@@ -280,7 +280,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
     // Leuchtpunkte am Rand
     for (const y of [26, 30, 34, 38]) p.rect(4, y, 3, 2, y === 26 ? top : '#b8c6d2');
-    const digits = tall(BJ.GLYPHS[rank]);
+    const digits = tall(BJ.glyph(rank));
     p.bitmap(4, 4, digits, { '#': dark });
     p.bitmap(3, 3, digits, { '#': '#ffffff' });
     p.bitmap(2, 16, SMALL[suit], { '#': top });
@@ -383,15 +383,15 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Sauberer Landeanflug!', 'Du hast ja Sternenglück!'],
       lose: ['Ins schwarze Loch damit.', 'Die Boje dankt.'],
     },
-    text: {
+    text: BJ.spoken({
       money: 'Credits',
       double: 'Verdoppeln',
       doubleName: 'Verdoppeln',
       broke: 'Konto leer!',
       last: 'deine letzten Credits',
-      loot: (prize) => `verlässt den Tisch und lässt ${prize} Credits zurück`,
+      loot: (prize) => BJ.T`verlässt den Tisch und lässt ${prize} Credits zurück`,
       victory: 'Station erobert',
-      home: (money) => `Du fliegst mit ${money} Credits nach Hause.`,
-    },
+      home: (money) => BJ.T`Du fliegst mit ${money} Credits nach Hause.`,
+    }),
   };
 }

@@ -1,7 +1,7 @@
 // Mit Freunden: Tisch öffnen, beitreten, wer sitzt wo. Die Verbindung selbst steckt in net.js, das Spiel in den Tischen.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Room, Link, cleanCode, cleanName, CODE_LENGTH } = BJ;
+  const { Room, Link, cleanCode, cleanName, CODE_LENGTH, T } = BJ;
   const KEYS = { host: 'siebzehn-und-vier-tisch', guest: 'siebzehn-und-vier-gast' }; // zwei Spielstände, damit beides im selben Browser geht
   const NAME_KEY = 'siebzehn-und-vier-name';
   const KEPT = 12 * 3600 * 1000; // So lange lässt sich ein Tisch fortsetzen.
@@ -31,7 +31,7 @@ globalThis.BJ = globalThis.BJ || {};
     function note(text = '') { $('fNote').textContent = text; $('fNote').hidden = !text; }
     function enter(options) {
       const name = cleanName($('fName').value);
-      if (!name) { note('Wie heißt du?'); $('fName').focus(); return; }
+      if (!name) { note(T('Wie heißt du?')); $('fName').focus(); return; }
       keep(NAME_KEY, { name });
       note();
       if (document.activeElement) document.activeElement.blur(); // Tastatur zu
@@ -56,7 +56,7 @@ globalThis.BJ = globalThis.BJ || {};
         dim();
         show();
         if (why === 'selbst' || why === 'pause') return;
-        if (was) { box.close(); closed(WHY[why]); } else note(WHY[why]);
+        if (was) { box.close(); closed(WHY[why]); } else note(T(WHY[why]));
         return;
       }
       if (!playing && !room.isHost && room.me > 0 && room.started) play();
@@ -112,25 +112,25 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Anzeige ---
     function stateText() {
-      if (!room.up && navigator.onLine === false) return 'Kein Internet. Gemeinsam spielen geht nur mit Verbindung, allein geht alles auch ohne.';
-      if (next && room.up) return 'Damit endet das laufende Spiel für alle, das neue beginnt von vorn.';
-      if (!room.up) return Date.now() - since > 12000 ? 'Keine Verbindung. Prüfe dein Internet, manche WLANs sperren so etwas. Im Mobilfunk klappt es meist.' : 'Verbinde …';
-      if (room.isHost) return room.guests.length ? '' : 'Verbunden. Gib den anderen den Code.';
-      if (room.me < 0) return Date.now() - since > 12000 ? 'Unter diesem Code meldet sich niemand. Stimmt er, und ist das Spiel beim Spielleiter offen?' : 'Suche den Tisch …';
-      return room.linked ? `Du sitzt am Tisch. ${room.hostName} startet ${games[room.game]?.label || 'das Spiel'}.` : `${room.hostName} ist gerade weg.`;
+      if (!room.up && navigator.onLine === false) return T('Kein Internet. Gemeinsam spielen geht nur mit Verbindung, allein geht alles auch ohne.');
+      if (next && room.up) return T('Damit endet das laufende Spiel für alle, das neue beginnt von vorn.');
+      if (!room.up) return Date.now() - since > 12000 ? T('Keine Verbindung. Prüfe dein Internet, manche WLANs sperren so etwas. Im Mobilfunk klappt es meist.') : T('Verbinde …');
+      if (room.isHost) return room.guests.length ? '' : T('Verbunden. Gib den anderen den Code.');
+      if (room.me < 0) return Date.now() - since > 12000 ? T('Unter diesem Code meldet sich niemand. Stimmt er, und ist das Spiel beim Spielleiter offen?') : T('Suche den Tisch …');
+      return room.linked ? T`Du sitzt am Tisch. ${room.hostName} startet ${T(games[room.game]?.label || 'das Spiel')}.` : T`${room.hostName} ist gerade weg.`;
     }
     function show() {
       $('showTable').hidden = !playing;
       showLink();
       $('fStart').hidden = !!room;
       $('fTable').hidden = !room;
-      $('fClose').textContent = playing ? 'Weiterspielen' : 'Zurück';
+      $('fClose').textContent = playing ? T('Weiterspielen') : T('Zurück');
       $('fClose').hidden = !!room && !playing;
       if (!room || !room.isHost) $('fGames').close();
       if (!room) {
         const saved = stored('host') || stored('guest');
         $('fBack').hidden = !saved;
-        if (saved) $('fBack').textContent = `Zurück an Tisch ${saved.code}`;
+        if (saved) $('fBack').textContent = T`Zurück an Tisch ${saved.code}`;
         return;
       }
       $('fShow').textContent = room.code;
@@ -139,8 +139,8 @@ globalThis.BJ = globalThis.BJ || {};
         const p = roster.find((x) => x.seat === seat);
         const li = document.createElement('li');
         li.className = p ? '' : 'free';
-        const right = !p ? 'Computer' : seat === Math.max(0, room.me) && (room.isHost || room.me > 0) ? 'du' : !p.on ? 'weg' : seat ? 'dabei' : 'Spielleiter';
-        li.append(Object.assign(document.createElement('span'), { textContent: p ? p.name : 'frei' }), Object.assign(document.createElement('span'), { textContent: right }));
+        const right = !p ? T('Computer') : seat === Math.max(0, room.me) && (room.isHost || room.me > 0) ? T('du') : !p.on ? T('weg') : seat ? T('dabei') : T('Spielleiter');
+        li.append(Object.assign(document.createElement('span'), { textContent: p ? p.name : T('frei') }), Object.assign(document.createElement('span'), { textContent: right }));
         return li;
       }));
       $('fSeats').hidden = !roster.length;
@@ -148,20 +148,20 @@ globalThis.BJ = globalThis.BJ || {};
       $('fState').textContent = text;
       $('fState').hidden = !text;
       const game = next || room.game;
-      const label = games[game]?.label;
+      const label = T(games[game]?.label);
       $('fGo').hidden = !room.isHost || (playing && !next);
-      $('fGo').textContent = `${label} ${!playing && room.states[game] ? 'fortsetzen' : 'starten'}`;
+      $('fGo').textContent = !playing && room.states[game] ? T`${label} fortsetzen` : T`${label} starten`;
       $('fPick').hidden = !room.isHost;
-      $('fPick').setAttribute('aria-label', `Spiel: ${label}`);
+      $('fPick').setAttribute('aria-label', T`Spiel: ${label}`);
       $('fGame').textContent = label;
       for (const b of $('fGames').children) b.setAttribute('aria-pressed', b.dataset.id === game);
       $('fShare').hidden = !room.isHost && room.me < 0;
       $('fLeave').hidden = playing;
-      $('fLeave').textContent = room.isHost ? 'Tisch schließen' : 'Abbrechen';
+      $('fLeave').textContent = room.isHost ? T('Tisch schließen') : T('Abbrechen');
     }
     // Streifen oben im Spiel, wenn etwas hakt
     function showLink() {
-      const text = !room || !playing ? '' : !room.up ? 'Keine Verbindung, versuche es weiter …' : !room.linked ? `${room.hostName} ist weg. Das Spiel wartet.` : '';
+      const text = !room || !playing ? '' : !room.up ? T('Keine Verbindung, versuche es weiter …') : !room.linked ? T`${room.hostName} ist weg. Das Spiel wartet.` : '';
       $('link').textContent = text;
       $('link').hidden = !text;
     }
@@ -169,16 +169,16 @@ globalThis.BJ = globalThis.BJ || {};
     // --- Einladen ---
     async function share() {
       const url = `${location.href.split('#')[0]}${HASH}${room.code}`;
-      const text = `Komm an meinen Tisch bei Siebzehn & Vier. Code: ${room.code}`;
+      const text = T`Komm an meinen Tisch bei Siebzehn & Vier. Code: ${room.code}`;
       try {
-        if (navigator.share) { await navigator.share({ title: 'Siebzehn & Vier', text, url }); return; }
+        if (navigator.share) { await navigator.share({ title: T('Siebzehn & Vier'), text, url }); return; }
         await navigator.clipboard.writeText(`${text}\n${url}`);
-        note('Einladung kopiert.');
+        note(T('Einladung kopiert.'));
         setTimeout(note, 2500);
-      } catch (e) { if (e.name !== 'AbortError') note(`Teilen geht hier nicht. Sag den anderen den Code ${room.code}.`); }
+      } catch (e) { if (e.name !== 'AbortError') note(T`Teilen geht hier nicht. Sag den anderen den Code ${room.code}.`); }
     }
     function join(code) {
-      if (code.length < CODE_LENGTH) { note(`Der Code hat ${CODE_LENGTH} Zeichen.`); $('fCode').focus(); return; }
+      if (code.length < CODE_LENGTH) { note(T`Der Code hat ${CODE_LENGTH} Zeichen.`); $('fCode').focus(); return; }
       const old = stored('guest');
       enter({ host: false, code, saved: old && old.code === code ? old : null });
     }

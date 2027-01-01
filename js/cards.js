@@ -19,7 +19,11 @@ globalThis.BJ = globalThis.BJ || {};
     B: ['####.', '##.##', '##.##', '####.', '##.##', '##.##', '####.'],
     D: ['####.', '##.##', '##.##', '##.##', '##.##', '##.##', '####.'],
     K: ['##.##', '##.##', '####.', '###..', '####.', '##.##', '##.##'],
+    J: ['..###', '...##', '...##', '...##', '...##', '##.##', '.###.'],
+    Q: ['.###.', '##.##', '##.##', '##.##', '##.##', '.###.', '...##'],
   };
+
+  const glyph = (rank) => GLYPHS[(BJ.english() && { B: 'J', D: 'Q' }[rank]) || rank];
 
   // Figuren von vorn: Hier steht die linke Hälfte mit der Mittelspalte, die rechte wird gespiegelt.
   const mirror = (rows) => rows.map((row) => row + [...row.slice(0, -1)].reverse().join(''));
@@ -105,5 +109,5 @@ globalThis.BJ = globalThis.BJ || {};
   // Münze oder Jeton, der Stil gibt die Farben dazu
   const COIN = ['...kkkkk...', '.kkhhhyykk.', 'khhyYYYyyyk', 'khyyyyyyyYk', 'kYkkyyyYkkk', 'kbYYkkkYYbk', '.kkbbbbbkk.'];
 
-  Object.assign(BJ, { blankCard, makeCards, symbol, figure, isFigure: (rank) => rank in FIGURES, GLYPHS, COIN, CARD_W: CW, CARD_H: CH });
+  Object.assign(BJ, { blankCard, makeCards, symbol, figure, isFigure: (rank) => rank in FIGURES, glyph, COIN, CARD_W: CW, CARD_H: CH });
 }

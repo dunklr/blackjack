@@ -2,7 +2,7 @@
 // Gerechnet wird nur beim Spielleiter, ein Gast bekommt nach jedem Zug seine Sicht (sightFor) und spielt sie nach.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Jack, betJack, decideJack, handValue, isBlackjack, START_GOLD, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, BANK, rivalSeats, seatMark, sound, upper, whole, packCards, readCards, turner } = BJ;
+  const { Jack, betJack, decideJack, handValue, isBlackjack, START_GOLD, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, BANK, rivalSeats, seatMark, sound, upper, whole, packCards, readCards, turner, T } = BJ;
   const SEATS = [0, ...RIVALS];
   const $ = (id) => document.getElementById(id);
 
@@ -88,11 +88,11 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     // --- Anzeige ---
-    const name = (seat) => (seat ? game.called(seat) : 'du');
-    const valueText = (cards) => { const { total, soft } = handValue(cards); return isBlackjack(cards) ? 'Blackjack' : total > 21 ? `${total} zu viel` : soft && total < 21 ? `${total - 10}/${total}` : String(total); };
+    const name = (seat) => (seat ? game.called(seat) : T('du'));
+    const valueText = (cards) => { const { total, soft } = handValue(cards); return isBlackjack(cards) ? 'Blackjack' : total > 21 ? T`${total} zu viel` : soft && total < 21 ? `${total - 10}/${total}` : String(total); };
     // Bei den anderen ist wenig Platz: Nach dem Teilen und am Ende steht dort nur die Zahl.
     const shortText = (cards) => (handValue(cards).total > 21 ? String(handValue(cards).total) : valueText(cards));
-    const listed = (seats) => seats.map(name).join(', ').replace(/, ([^,]*)$/, ' und $1');
+    const listed = (seats) => seats.map(name).join(', ').replace(/, ([^,]*)$/, `${T(' und ')}$1`);
     const staked = (seat) => (table.hands[seat].length ? table.hands[seat].reduce((n, h) => n + h.bet, table.insured[seat] || 0) : table.bets[seat]);
     const visible = (cards) => cards.length > 0 && cards.every((c) => sprites.get(c) && sprites.get(c).faceUp);
     function show() {
@@ -101,12 +101,12 @@ globalThis.BJ = globalThis.BJ || {};
       $('jackPage').classList.toggle('side', L.side > 0);
       $('jackPage').style.setProperty('--side', L.side);
       $('jGold').textContent = table.golds[0];
-      $('jBet').textContent = table.out[0] ? 'Du schaust zu' : table.broke(0) ? 'Pleite' : staked(0) ? `Einsatz ${staked(0)}` : phase === 'bet' ? 'Setz etwas' : '';
-      $('jCode').textContent = `Tisch ${net.code}`;
-      $('jRound').textContent = `Runde ${table.rounds || 1}`;
+      $('jBet').textContent = table.out[0] ? T('Du schaust zu') : table.broke(0) ? T('Pleite') : staked(0) ? T`Einsatz ${staked(0)}` : phase === 'bet' ? T('Setz etwas') : '';
+      $('jCode').textContent = T`Tisch ${net.code}`;
+      $('jRound').textContent = T`Runde ${table.rounds || 1}`;
       const sum = (seat) => table.hands[seat].filter((h) => visible(h.cards)).map((h) => (phase === 'done' || table.hands[seat].length > 1 ? shortText : valueText)(h.cards)).join(' | ');
       for (const seat of RIVALS) {
-        showPlate(seat, { hidden: false, parts: table.out[seat] ? ['schaut zu'] : [String(table.golds[seat]), ...(staked(seat) ? [seatMark('', String(staked(seat)), 'Einsatz')] : [])], active: turn === seat, folded: table.out[seat] });
+        showPlate(seat, { hidden: false, parts: table.out[seat] ? [T('schaut zu')] : [String(table.golds[seat]), ...(staked(seat) ? [seatMark('', String(staked(seat)), 'Einsatz')] : [])], active: turn === seat, folded: table.out[seat] });
         const gain = phase === 'done' && result && table.hands[seat].length ? result.nets[seat] : null;
         showNote(seat, gain === null ? sum(seat) : `${sum(seat)} ${gain > 0 ? '+' : gain < 0 ? '−' : '±'}${Math.abs(gain)}`, L.seats[seat].y + CARD_H - 10);
       }
@@ -124,7 +124,7 @@ globalThis.BJ = globalThis.BJ || {};
         for (const c of h.cards) sprites.get(c).dim = table.hands[0].length > 1 && turn === 0 && active !== k;
       });
       const bank = table.bank.filter((c) => sprites.get(c) && sprites.get(c).faceUp);
-      $('jBank').textContent = `Bank${bank.length ? ` ${valueText(bank)}` : ''}`;
+      $('jBank').textContent = `${T('Bank')}${bank.length ? ` ${valueText(bank)}` : ''}`;
       place($('jBank'), L.cx, L.horizon);
       showInfo();
       showControls();
@@ -134,7 +134,7 @@ globalThis.BJ = globalThis.BJ || {};
     function showInfo() {
       const { phase, turn } = table;
       const missing = waitingFor.filter(open);
-      const text = mine && table.broke(0) ? 'Du bist pleite. Möchtest du wieder mitspielen oder zuschauen?' : phase === 'insure' && open(0) ? 'Versichern? Zahlt 2 zu 1, wenn die Bank Blackjack bekommt.' : (phase === 'bet' || phase === 'insure') && !open(0) ? (guest() || !missing.length ? 'Warte auf die anderen' : `Warte auf ${listed(missing)}`) : phase === 'play' && turn > 0 && game.who(turn).name ? `${upper(name(turn))} ist dran` : '';
+      const text = mine && table.broke(0) ? T('Du bist pleite. Möchtest du wieder mitspielen oder zuschauen?') : phase === 'insure' && open(0) ? T('Versichern? Zahlt 2 zu 1, wenn die Bank Blackjack bekommt.') : (phase === 'bet' || phase === 'insure') && !open(0) ? (guest() || !missing.length ? T('Warte auf die anderen') : T`Warte auf ${listed(missing)}`) : phase === 'play' && turn > 0 && game.who(turn).name ? T`${upper(name(turn))} ist dran` : '';
       $('jInfo').hidden = !text;
       $('jInfo').textContent = text;
     }
@@ -145,7 +145,7 @@ globalThis.BJ = globalThis.BJ || {};
       const playing = mine && table.phase === 'play';
       $('jBets').hidden = !betting;
       $('jInsure').hidden = !(mine && table.phase === 'insure');
-      $('jYes').textContent = `Versichern ${table.premium(0)}`;
+      $('jYes').textContent = T`Versichern ${table.premium(0)}`;
       $('jMoves').hidden = !playing;
       for (const b of $('jBets').children) b.disabled = b.dataset.bet !== 'all' && Number(b.dataset.bet) > table.golds[0];
       if (!playing) return;
@@ -345,7 +345,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (!table.hands[0].length) { /* Du schaust zu. */ } else if (gain > 0) { sound[gain >= table.bets[0] * 1.5 ? 'blackjack' : 'win'](); scene.hand.pose = 'fist'; } else sound[gain ? 'lose' : 'push']();
       await wait(700);
       home();
-      if (!guest()) { $('jNext').textContent = allGone() ? 'Neu anfangen' : 'Nächste Runde'; $('jAfter').hidden = false; $('jNext').focus({ preventScroll: true }); }
+      if (!guest()) { live('jNext', allGone() ? 'Neu anfangen' : 'Nächste Runde'); $('jAfter').hidden = false; $('jNext').focus({ preventScroll: true }); }
       game.setBusy(false);
     }
     function showEnd() {
@@ -356,10 +356,10 @@ globalThis.BJ = globalThis.BJ || {};
       const empty = !guest() && allGone();
       live('jMessage', () => {
         const { money } = game.style().text;
-        const what = natural ? 'Die Bank hat Blackjack.' : alone ? 'Die Bank braucht nicht mehr zu ziehen.' : bank > 21 ? `Die Bank hat sich mit ${bank} überkauft.` : `Die Bank hat ${bank}.`;
-        const you = !played ? '' : nets[0] > 0 ? `Du gewinnst ${nets[0]} ${money}.` : nets[0] < 0 ? `Du verlierst ${-nets[0]} ${money}.` : 'Dein Einsatz kommt zurück.';
-        const out = broke.length ? ` ${upper(listed(broke))} ${broke.length > 1 ? 'sind' : broke[0] ? 'ist' : 'bist'} pleite.` : '';
-        return `${what}${you && ` ${you}`}${out}${empty ? ' Fang neu an oder wähl unter „Tisch“ ein anderes Spiel.' : guest() ? ` ${net.hostName} startet die nächste Runde.` : ''}`;
+        const what = natural ? T('Die Bank hat Blackjack.') : alone ? T('Die Bank braucht nicht mehr zu ziehen.') : bank > 21 ? T`Die Bank hat sich mit ${bank} überkauft.` : T`Die Bank hat ${bank}.`;
+        const you = !played ? '' : nets[0] > 0 ? T`Du gewinnst ${nets[0]} ${money}.` : nets[0] < 0 ? T`Du verlierst ${-nets[0]} ${money}.` : T('Dein Einsatz kommt zurück.');
+        const out = broke.length ? T` ${upper(listed(broke))} ${T(broke.length > 1 ? 'sind' : broke[0] ? 'ist' : 'bist')} pleite.` : '';
+        return `${what}${you && ` ${you}`}${out}${empty ? T(' Fang neu an oder wähl unter „Tisch“ ein anderes Spiel.') : guest() ? T` ${net.hostName} startet die nächste Runde.` : ''}`;
       });
       $('jMessage').hidden = false;
     }

@@ -2,12 +2,12 @@
 // Am gemeinsamen Tisch rechnet nur der Spielleiter, ein Gast bekommt nach jedem Zug seine Sicht (sightFor) und spielt sie nach.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, playSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, turner } = BJ;
+  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, playSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, turner, T } = BJ;
   const KEY = 'siebzehn-und-vier-schocken';
   const SEATS = [0, ...RIVALS];
   const $ = (id) => document.getElementById(id);
   const throws = (n) => (n === 1 ? '1 Wurf' : `${n} Würfe`);
-  const lidsText = (n) => (n === 1 ? 'einen Deckel' : `${n} Deckel`);
+  const lidsText = (n) => (n === 1 ? T('einen Deckel') : T`${n} Deckel`);
 
   // game liefert Bühne, Bewegung und Anzeigen aus main.js.
   function schockTable(game) {
@@ -128,15 +128,15 @@ globalThis.BJ = globalThis.BJ || {};
       const half = table.result && table.result.loser !== null && phase === 'done' ? table.result.half : table.lost.length + 1;
       $('sLids').textContent = lidsOf(0);
       $('sMarks').replaceChildren(...marks(0));
-      $('sHalf').textContent = ['1. Hälfte', '2. Hälfte', 'Finale'][half - 1];
-      $('sBest').textContent = net ? `Runde ${rounds + (phase === 'done' ? 0 : 1)}` : `Rekord ${save.best}`;
-      $('sStreak').textContent = net ? `Tisch ${net.code}` : `Serie ${save.streak}`;
+      $('sHalf').textContent = T(['1. Hälfte', '2. Hälfte', 'Finale'][half - 1]);
+      $('sBest').textContent = net ? T`Runde ${rounds + (phase === 'done' ? 0 : 1)}` : T`Rekord ${save.best}`;
+      $('sStreak').textContent = net ? T`Tisch ${net.code}` : T`Serie ${save.streak}`;
       const pile = shownPile();
       const dark = table.dark && phase !== 'idle' && phase !== 'call';
       const active = thrower ?? table.turn; // -1, wenn alle fertig sind
       const setLimit = (phase === 'roll' || thrower !== null) && !dark && active !== table.begin;
       const count = mine && phase === 'roll' && table.players[0].used;
-      $('sPile').textContent = dark ? 'Dunkel im Ersten, doppelt' : count && count === table.limit - 1 ? `Der ${table.limit}. Wurf bleibt verdeckt` : count ? `Wurf ${count} von höchstens ${table.limit}` : setLimit ? (table.limit === 1 ? 'Nur 1 Wurf, verdeckt' : `Höchstens ${throws(table.limit)}`) : pile ? `Stapel ${pile}` : 'Stapel leer';
+      $('sPile').textContent = dark ? T('Dunkel im Ersten, doppelt') : count && count === table.limit - 1 ? T`Der ${table.limit}. Wurf bleibt verdeckt` : count ? T`Wurf ${count} von höchstens ${table.limit}` : setLimit ? (table.limit === 1 ? T('Nur 1 Wurf, verdeckt') : T`Höchstens ${table.limit} Würfe`) : pile ? T`Stapel ${pile}` : T('Stapel leer');
       place($('sPile'), pileX(), L.boardY + 33);
       for (const seat of RIVALS) {
         showPlate(seat, {
@@ -151,7 +151,7 @@ globalThis.BJ = globalThis.BJ || {};
       const covered = !seen && phase !== 'call' && phase !== 'idle' && table.players[0].used > 0 && table.blind(0);
       $('sHand').hidden = !seen && !covered;
       // Die gedrehte Sechs gilt erst mit dem nächsten Wurf, bis dahin gibt es noch keinen neuen Wurfnamen.
-      $('sHand').textContent = covered ? 'Verdeckt' : seen && turned >= 0 ? '6 wird zur 1 erst mit dem nächsten Wurf' : seen ? rateDice(places[0].dice.map((d) => d.v), table.whole(0)).name : '';
+      $('sHand').textContent = covered ? T('Verdeckt') : seen && turned >= 0 ? T('6 wird zur 1 erst mit dem nächsten Wurf') : seen ? T(rateDice(places[0].dice.map((d) => d.v), table.whole(0)).name) : '';
       // Der längere Hinweis steht im Querformat zweizeilig über der Zeile mit der Wurfzahl.
       const soon = L.wide && seen && turned >= 0;
       $('sHand').classList.toggle('soon', soon);
@@ -170,19 +170,19 @@ globalThis.BJ = globalThis.BJ || {};
       $('sDark').hidden = !calling;
       $('sSix').hidden = first || !o.sixes.length;
       $('sSix').setAttribute('aria-pressed', turned >= 0);
-      $('sSix').textContent = turned >= 0 ? 'Doch 6' : '6 zur 1';
+      $('sSix').textContent = turned >= 0 ? T('Doch 6') : T('6 zur 1');
       $('sStay').hidden = first;
-      $('sRoll').textContent = first ? 'Würfeln' : fresh === 3 ? 'Alle neu' : fresh ? `${fresh} neu würfeln` : 'Alle liegen';
+      $('sRoll').textContent = first ? T('Würfeln') : fresh === 3 ? T('Alle neu') : fresh ? T`${fresh} neu würfeln` : T('Alle liegen');
       $('sRoll').disabled = !first && !fresh;
       const { L } = scene;
       if (!first) me.dice.forEach((v, i) => {
         const stays = !!held[i] || i === turned;
         const b = $(`sDie${i}`);
         b.hidden = false;
-        b.setAttribute('aria-label', `${i === turned ? 1 : v} liegen lassen`);
+        b.setAttribute('aria-label', T`${i === turned ? 1 : v} liegen lassen`);
         b.setAttribute('aria-pressed', stays);
         b.firstChild.hidden = L.u < 1.6; // sonst verdeckt das Schild die Augen
-        b.firstChild.textContent = stays ? 'bleibt' : 'neu';
+        b.firstChild.textContent = stays ? T('bleibt') : T('neu');
         const s = dieSpot(0, i);
         place(b, s.x - 1, s.y - 1);
         b.style.width = `${(BIG_DIE + 2) * L.u}px`;
@@ -500,8 +500,8 @@ globalThis.BJ = globalThis.BJ || {};
       const r = table.result;
       live('sMessage', () => {
         if (!net) return resultText(r);
-        const end = r.match === null ? '' : ` Damit ${r.match ? `hat ${name(r.match)}` : 'hast du'} die Partie verloren.`;
-        return `${resultText(r)}${end}${guest() ? ` ${net.hostName} macht weiter.` : ''}`;
+        const end = r.match === null ? '' : r.match ? T` Damit hat ${name(r.match)} die Partie verloren.` : T(' Damit hast du die Partie verloren.');
+        return `${resultText(r)}${end}${guest() ? T` ${net.hostName} macht weiter.` : ''}`;
       });
       $('sMessage').hidden = false;
     }
@@ -511,7 +511,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (guest()) return;
       const { loser, match } = table.result;
       const final = match === null && table.lost.length === 2;
-      $('sNext').textContent = match !== null ? 'Neue Partie' : loser === null ? 'Nächste Runde' : final ? 'Ins Finale' : 'Zweite Hälfte';
+      live('sNext', match !== null ? 'Neue Partie' : loser === null ? 'Nächste Runde' : final ? 'Ins Finale' : 'Zweite Hälfte');
       next = () => {
         if (match !== null) table = new Schock({ begin: match });
         else if (loser !== null) table.nextHalf();
@@ -521,17 +521,18 @@ globalThis.BJ = globalThis.BJ || {};
       $('sNext').focus({ preventScroll: true });
     }
 
-    const name = (seat) => (seat ? game.called(seat) : 'du');
+    const name = (seat) => (seat ? game.called(seat) : T('du'));
     function resultText(r) {
-      const before = r.shit === null ? '' : ` wie vorher ${name(r.shit)}`; // „Mit ist Shit“ hat die Runde entschieden
-      const verb = (seat, you, other) => `${upper(name(seat))} ${seat ? other : you}`;
-      if (r.all) return `Schock aus! ${upper(name(r.best))} ${r.best ? 'deckt' : 'deckst'} drei Einsen auf, ${name(r.worst)} ${r.worst ? 'bekommt' : 'bekommst'} alle Deckel.${before && ` Mit ist Shit: gleicher Wurf${before}.`} ${halfText(r.loser, r.half)}`;
-      const source = r.from === 'pile' ? 'vom Stapel' : r.from ? `von ${name(r.from)}`.replace('von der ', 'vom ') : 'von dir';
-      const what = (seat) => r.rated[seat].name.replaceAll('-', '-\u2060'); // Würfe nicht am Bindestrich umbrechen
-      const line = `${before ? 'Mit ist Shit!' : `${verb(r.best, 'gewinnst', 'gewinnt')} mit ${what(r.best)}.`} ${verb(r.worst, 'hast', 'hat')} ${what(r.worst)}${before} und ${r.worst ? 'bekommt' : 'bekommst'} ${lidsText(r.moved)} ${source}.`;
+      const before = r.shit === null ? '' : T` wie vorher ${name(r.shit)}`; // „Mit ist Shit“ hat die Runde entschieden
+      const verb = (seat, you, other) => `${upper(name(seat))} ${T(seat ? other : you)}`;
+      const gets = T(r.worst ? 'bekommt' : 'bekommst');
+      if (r.all) return `${T`Schock aus! ${verb(r.best, 'deckst', 'deckt')} drei Einsen auf, ${name(r.worst)} ${gets} alle Deckel.`}${before && T` Mit ist Shit: gleicher Wurf${before}.`} ${halfText(r.loser, r.half)}`;
+      const source = r.from === 'pile' ? T('vom Stapel') : r.from ? T`von ${name(r.from)}`.replace('von der ', 'vom ') : T('von dir');
+      const what = (seat) => T(r.rated[seat].name).replaceAll('-', '-\u2060'); // Würfe nicht am Bindestrich umbrechen
+      const line = `${before ? T('Mit ist Shit!') : T`${verb(r.best, 'gewinnst', 'gewinnt')} mit ${what(r.best)}.`} ${T`${verb(r.worst, 'hast', 'hat')} ${what(r.worst)}${before} und ${gets} ${lidsText(r.moved)} ${source}.`}`;
       return r.loser === null ? line : `${line} ${halfText(r.loser, r.half)}`;
     }
-    const halfText = (loser, half) => `${upper(name(loser))} ${loser ? 'verliert' : 'verlierst'} ${half === 3 ? 'das Finale' : `die ${half}. Hälfte`}.`;
+    const halfText = (loser, half) => `${upper(name(loser))} ${T(loser ? 'verliert' : 'verlierst')} ${T(half === 3 ? 'das Finale' : `die ${half}. Hälfte`)}.`;
 
     // Hält den Stand fest und sagt, ob Hälfte oder Partie vorbei sind.
     function conclude(r) {
@@ -561,12 +562,12 @@ globalThis.BJ = globalThis.BJ || {};
       const inIt = table.field.includes(0);
       if (over) {
         const fin = table.lost.length === 2;
-        $('sNext').textContent = fin ? 'Ins Finale' : 'Zweite Hälfte';
+        live('sNext', fin ? 'Ins Finale' : 'Zweite Hälfte');
         next = () => { table.nextHalf(); startRound(); };
       } else {
-        $('sNext').textContent = inIt ? 'Nächste Runde' : 'Weiter ohne dich';
+        live('sNext', inIt ? 'Nächste Runde' : 'Weiter ohne dich');
         next = () => startRound();
-        if (!inIt) live('sMessage', ((old) => () => `${old()} Du hast keine Deckel und bist raus aus dieser Hälfte.`)(messageNow()));
+        if (!inIt) live('sMessage', ((old) => () => old() + T(' Du hast keine Deckel und bist raus aus dieser Hälfte.'))(messageNow()));
       }
       $('sAfter').hidden = false;
       $('sNext').focus({ preventScroll: true });
@@ -595,7 +596,7 @@ globalThis.BJ = globalThis.BJ || {};
       const over = conclude(r);
       seatGuests();
       setPlaces(false);
-      live('sMessage', () => `Nach ${rounds === 1 ? 'einer weiteren Runde' : `${rounds} weiteren Runden`} hat ${name(r.loser)} alle 13 Deckel. ${halfText(r.loser, r.half)}`);
+      live('sMessage', () => T`Nach ${rounds === 1 ? T('einer weiteren Runde') : T`${rounds} weiteren Runden`} hat ${name(r.loser)} alle 13 Deckel. ${halfText(r.loser, r.half)}`);
       $('sMessage').hidden = false;
       show();
       home();
@@ -609,10 +610,10 @@ globalThis.BJ = globalThis.BJ || {};
       sheet({
         title: bad ? 'Verloren!' : 'Nicht verloren!',
         text: () => {
-          const games = (n) => (n === 1 ? 'einer Partie' : `${n} Partien`);
-          if (bad) return `${final ? 'Du hast das Finale verloren' : 'Du hast beide Hälften verloren'} und zahlst die Runde.${streak ? ` Deine Serie endet nach ${games(streak)}.` : ''}`;
-          const why = final ? `${upper(name(lost[2]))} verliert das Finale.` : lost[0] === lost[1] ? `${upper(name(lost[0]))} hat beide Hälften verloren.` : `${upper(name(lost[0]))} und ${name(lost[1])} machen das Finale unter sich aus.`;
-          return `${why} Du bist fein raus. ${now === 1 ? 'Deine erste Partie ohne Niederlage.' : `Das sind ${now} Partien in Folge ohne Niederlage.`}${record && now > 1 ? ' Neuer Rekord!' : ''}`;
+          const games = (n) => (n === 1 ? T('einer Partie') : T`${n} Partien`);
+          if (bad) return T(final ? 'Du hast das Finale verloren und zahlst die Runde.' : 'Du hast beide Hälften verloren und zahlst die Runde.') + (streak ? T` Deine Serie endet nach ${games(streak)}.` : '');
+          const why = final ? T`${upper(name(lost[2]))} verliert das Finale.` : lost[0] === lost[1] ? T`${upper(name(lost[0]))} hat beide Hälften verloren.` : T`${upper(name(lost[0]))} und ${name(lost[1])} machen das Finale unter sich aus.`;
+          return `${why} ${T('Du bist fein raus.')} ${now === 1 ? T('Deine erste Partie ohne Niederlage.') : T`Das sind ${now} Partien in Folge ohne Niederlage.`}${record && now > 1 ? T(' Neuer Rekord!') : ''}`;
         },
         primary: 'Neue Partie', onPrimary: again, secondary: 'Hauptmenü', onSecondary: game.leave,
       });
@@ -681,8 +682,8 @@ globalThis.BJ = globalThis.BJ || {};
       show();
       sheet({
         title: 'Spielstand beschädigt',
-        text: all ? `Die angefangene Partie ließ sich aus dem Spielstand nicht wiederherstellen und beginnt neu.${save.best ? ` Deine Serie (${save.streak}) und dein Rekord (${save.best}) bleiben.` : ''}`
-          : 'Die angefangene Runde ließ sich nicht wiederherstellen und beginnt neu. Deckel, Serie und Rekord bleiben.',
+        text: () => all ? T('Die angefangene Partie ließ sich aus dem Spielstand nicht wiederherstellen und beginnt neu.') + (save.best ? T` Deine Serie (${save.streak}) und dein Rekord (${save.best}) bleiben.` : '')
+          : T('Die angefangene Runde ließ sich nicht wiederherstellen und beginnt neu. Deckel, Serie und Rekord bleiben.'),
         primary: 'Weiter', onPrimary: () => startRound(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }

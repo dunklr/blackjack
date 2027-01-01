@@ -27,7 +27,10 @@
         </div>
         <div class="mode"><button id="withFriends" class="btn" aria-haspopup="dialog">Mit Freunden</button><button class="btn" data-rules>Regeln</button></div>
       </div>
-      <button class="small" id="titleStyle" aria-haspopup="dialog">Stil: <span id="styleName"></span></button>
+      <div id="titleSet">
+        <button class="small" id="titleLang" aria-haspopup="dialog">Sprache: <span id="langName"></span></button>
+        <button class="small" id="titleStyle" aria-haspopup="dialog">Stil: <span id="styleName"></span></button>
+      </div>
       <button class="small mute" aria-label="Ton" aria-pressed="true">Ton<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M6 0h1v1h-1zM5 1h2v1h-2zM0 2h7v1h-7zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h7v1h-7zM5 6h2v1h-2zM6 7h1v1h-1z"/><path class="waves" d="M9 0h1v1h-1zM10 1h1v1h-1zM8 2h1v1h-1zM11 2h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM8 5h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1zM9 7h1v1h-1z"/><path class="slash" d="M0 1h2v1h-2zM1 2h2v1h-2zM2 3h2v1h-2zM3 4h2v1h-2zM4 5h2v1h-2zM5 6h2v1h-2z"/></svg></button>
     </section>
 
@@ -341,6 +344,7 @@
   </dialog>
 
   <dialog id="styles" class="panel choice" aria-label="Stil wählen"></dialog>
+  <dialog id="langs" class="panel choice" aria-label="Sprache wählen"></dialog>
   <dialog id="games" class="panel choice" aria-label="Spiel wählen"></dialog>
   <dialog id="fGames" class="panel choice" aria-label="Spiel für alle wählen"></dialog>
 
@@ -370,9 +374,14 @@
       const name = (url) => (url || '').split('/').slice(-2).join('/');
       const lost = e.target.tagName === 'SCRIPT';
       if (!lost && !e.message) return;
+      // Hier läuft words.js vielleicht noch nicht, deshalb stehen beide Sprachen direkt im Text.
+      let en = false;
+      try { en = JSON.parse(localStorage.getItem('siebzehn-und-vier')).lang === 'en'; } catch { /* dann Deutsch */ }
+      if (en) { box.querySelector('h2').textContent = 'The game will not start'; document.getElementById('again').textContent = 'Reload'; }
       document.getElementById('oopsText').textContent = lost
-        ? `Die Datei ${name(e.target.src)} wurde nicht geladen. Vielleicht sperrt sie ein Werbeblocker oder eine andere Erweiterung im Browser. Schalte sie für diese Seite aus und lade neu.`
-        : `${e.message} (${name(e.filename)}, Zeile ${e.lineno})`;
+        ? en ? `The file ${name(e.target.src)} was not loaded. An ad blocker or another browser extension may be blocking it. Turn it off for this page and reload.`
+          : `Die Datei ${name(e.target.src)} wurde nicht geladen. Vielleicht sperrt sie ein Werbeblocker oder eine andere Erweiterung im Browser. Schalte sie für diese Seite aus und lade neu.`
+        : `${e.message} (${name(e.filename)}, ${en ? 'line' : 'Zeile'} ${e.lineno})`;
       box.hidden = false;
     }, true);
     // Vor dem Neuladen nach einer reparierten Fassung suchen lassen (offline.js), höchstens acht Sekunden.
@@ -386,6 +395,8 @@
       setTimeout(reload, 8000);
     };
   </script>
+  <script src="js/english.js"></script>
+  <script src="js/words.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/roulette.js"></script>
   <script src="js/poker.js"></script>

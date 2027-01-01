@@ -2,7 +2,7 @@
 // Am gemeinsamen Tisch rechnet nur der Spielleiter. Ein Gast bekommt nach jedem Zug seine Sicht (sightFor) und spielt sie nach (adopt).
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Arsch, ARSCH_RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseLay, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, packCards, readCards } = BJ;
+  const { Arsch, ARSCH_RULES, ARSCH_TITLES: TITLES, ARSCH_TEMPERS, decideArsch, chooseLay, cardWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, packCards, readCards, T } = BJ;
   const KEY = 'siebzehn-und-vier-arschloch';
   const SHORT = ['K', 'VK', 'M', 'VA', 'A'];
   const NAMES = { 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', B: 'Bube', D: 'Dame', K: 'König', A: 'Ass' };
@@ -10,7 +10,7 @@ globalThis.BJ = globalThis.BJ || {};
   const LAST = TITLES.length - 1;
   const MIDDLE = 2;
   const $ = (id) => document.getElementById(id);
-  const cardsText = (n) => (n === 1 ? 'eine Karte' : `${['', '', 'zwei', 'drei', 'vier'][n]} Karten`);
+  const cardsText = (n) => T(n === 1 ? 'eine Karte' : `${['', '', 'zwei', 'drei', 'vier'][n]} Karten`);
 
   // game liefert Bühne, Bewegung und Anzeigen aus main.js.
   function arschTable(game) {
@@ -114,9 +114,9 @@ globalThis.BJ = globalThis.BJ || {};
     const pause = (ms) => wait(!room && table.left(0) ? ms * 0.35 : ms);
 
     // --- Anzeige ---
-    const name = (seat) => (seat ? game.called(seat) : 'du');
+    const name = (seat) => (seat ? game.called(seat) : T('du'));
     const giver = (seat) => name(seat).replace(/^der /, 'dem '); // dritter Fall
-    const listText = (list) => { if (list.length === 1) return cardWords(list[0].rank, 1); const words = list.map((c) => NAMES[c.rank]); return words[0] === words[1] ? cardWords(list[0].rank, 2) : words.join(' und '); };
+    const listText = (list) => { if (list.length === 1) return T(cardWords(list[0].rank, 1)); const words = list.map((c) => T(NAMES[c.rank])); return words[0] === words[1] ? T(cardWords(list[0].rank, 2)) : words.join(T(' und ')); };
     const roles = () => (table.phase === 'done' ? table.result : table.places);
     function marks(seat) {
       const at = roles() ? roles().indexOf(seat) : -1;
@@ -130,14 +130,14 @@ globalThis.BJ = globalThis.BJ || {};
     function infoText() {
       const { phase } = table;
       const top = seen.pile.at(-1);
-      if (mine && phase === 'swap') return table.took ? `Leg ${cardsText(table.spare)} ab` : 'Mittelmann: Die übrigen zwei gehören dir';
+      if (mine && phase === 'swap') return table.took ? T`Leg ${cardsText(table.spare)} ab` : T('Mittelmann: Die übrigen zwei gehören dir');
       if (phase !== 'play') return '';
       if (mine && picked.length && table.fits(picked) && table.ruins(picked)) {
-        return table.hands[0].length > picked.length ? 'Vorsicht: Dann bleibt dir nur das Ass!' : 'Vorsicht: Ass als letzte Karte!';
+        return table.hands[0].length > picked.length ? T('Vorsicht: Dann bleibt dir nur das Ass!') : T('Vorsicht: Ass als letzte Karte!');
       }
-      if (!top) return mine ? 'Du spielst aus' : '';
-      if (mine && !table.options.length) return 'Da kommst du nicht drüber';
-      return `${top.cards.length === 1 ? 'Einzeln' : `${top.cards.length} gleiche`}, höher als ${NAMES[top.cards[0].rank]}`;
+      if (!top) return mine ? T('Du spielst aus') : '';
+      if (mine && !table.options.length) return T('Da kommst du nicht drüber');
+      return T`${top.cards.length === 1 ? T('Einzeln') : T`${top.cards.length} gleiche`}, höher als ${T(NAMES[top.cards[0].rank])}`;
     }
     function show() {
       const { L } = scene;
@@ -145,13 +145,13 @@ globalThis.BJ = globalThis.BJ || {};
       $('aMarks').replaceChildren(...marks(0));
       const at = placed(0);
       const role = phase === 'done' ? table.result.indexOf(0) : at >= 0 ? at : roles() ? roles().indexOf(0) : -1;
-      $('aRole').textContent = role < 0 ? '1. Runde' : TITLES[role];
-      $('aBest').textContent = room ? `Runde ${shared.rounds + (phase === 'done' ? 0 : 1)}` : `Rekord ${save.best}`;
-      $('aStreak').textContent = room ? `Tisch ${room.code}` : `Serie ${save.streak}`;
+      $('aRole').textContent = T(role < 0 ? '1. Runde' : TITLES[role]);
+      $('aBest').textContent = room ? T`Runde ${shared.rounds + (phase === 'done' ? 0 : 1)}` : T`Rekord ${save.best}`;
+      $('aStreak').textContent = room ? T`Tisch ${room.code}` : T`Serie ${save.streak}`;
       for (const seat of RIVALS) {
         const n = seen.hands[seat].length;
         showPlate(seat, {
-          hidden: false, parts: [n === 1 ? '1 Karte' : n ? `${n} Karten` : 'fertig', ...marks(seat)],
+          hidden: false, parts: [n === 1 ? T('1 Karte') : n ? T`${n} Karten` : T('fertig'), ...marks(seat)],
           active: ['play', 'swap'].includes(phase) && table.turn === seat, folded: phase === 'play' && (table.passed.includes(seat) || !n),
         });
         const done = phase === 'done' ? table.result.indexOf(seat) : placed(seat);
@@ -160,7 +160,7 @@ globalThis.BJ = globalThis.BJ || {};
       const info = infoText();
       $('aInfo').hidden = !info;
       $('aInfo').textContent = info;
-      $('aInfo').classList.toggle('warn', info.startsWith('Vorsicht'));
+      $('aInfo').classList.toggle('warn', info.startsWith(T('Vorsicht')));
       if (L.wide) place($('aInfo'), L.cx + 104, L.boardY + 12);
       else place($('aInfo'), L.cx, rowY() - 13);
       showControls();
@@ -177,13 +177,13 @@ globalThis.BJ = globalThis.BJ || {};
       $('aTake').hidden = $('aLeave').hidden = !taking;
       $('aPass').hidden = swap || !table.need;
       $('aPlay').hidden = taking;
-      $('aPlay').textContent = swap ? 'Ablegen' : 'Legen';
+      $('aPlay').textContent = T(swap ? 'Ablegen' : 'Legen');
       $('aPlay').disabled = swap ? picked.length !== table.spare : !picked.length || !table.fits(picked);
       const { hands: [hand] } = table;
       const { u } = scene.L;
       $('aCards').replaceChildren(...hand.map((data, i) => {
         const b = Object.assign(document.createElement('button'), { className: 'pick', disabled: !usable(data) });
-        b.setAttribute('aria-label', NAMES[data.rank]);
+        b.setAttribute('aria-label', T(NAMES[data.rank]));
         b.setAttribute('aria-pressed', picked.includes(data));
         b.onclick = () => pick(data);
         const s = handSpot(i, hand.length);
@@ -303,7 +303,7 @@ globalThis.BJ = globalThis.BJ || {};
         for (const { from, cards: { length } } of table.gave) notes[from] = length === 1 ? 'Gibt eine' : 'Gibt zwei';
         const off = table.gave.find((x) => x.from === 0);
         const got = table.gave.find((x) => x.to === 0);
-        if (off) say(() => `Du gibst ${giver(off.to)} ${listText(off.cards)} und bekommst ${listText(got.cards)}.`);
+        if (off) say(() => T`Du gibst ${giver(off.to)} ${listText(off.cards)} und bekommst ${listText(got.cards)}.`);
         show();
         // Was du abgibst und was du bekommst, ragt kurz heraus.
         const raise = (x) => { for (const data of x ? x.cards : []) spriteOf(data).lift = LIFT; };
@@ -569,9 +569,9 @@ globalThis.BJ = globalThis.BJ || {};
       const aced = table.aced.includes(0);
       const beaten = record;
       say(() => {
-        const you = place === MIDDLE ? 'Du bist Mittelmann.' : place === LAST ? `Du bist das Arschloch${aced ? ', das Ass kam zuletzt' : ''}.` : `Du bist ${TITLES[place]}.`;
-        const rest = [[0, 'König'], [LAST, 'das Arschloch']].filter(([i]) => i !== place).map(([i, what], k) => `${k ? name(result[i]) : upper(name(result[i]))} ${k ? '' : 'ist '}${what}`).join(', ');
-        return `${you} ${rest}.${beaten ? ' Neuer Rekord!' : ''}${guest() ? ` ${room.hostName} startet die nächste Runde.` : ''}`;
+        const you = place === LAST ? T(aced ? 'Du bist das Arschloch, das Ass kam zuletzt.' : 'Du bist das Arschloch.') : T`Du bist ${T(TITLES[place])}.`;
+        const rest = [[0, 'König'], [LAST, 'das Arschloch']].filter(([i]) => i !== place).map(([i, what], k) => `${k ? name(result[i]) : upper(name(result[i]))} ${k ? '' : T('ist ')}${T(what)}`).join(', ');
+        return `${you} ${rest}.${beaten ? T(' Neuer Rekord!') : ''}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
       });
       if (!place) { sound.blackjack(); scene.hand.pose = 'fist'; talk(result[LAST], 'lose', game.style().arsch); }
       else if (place === LAST) { sound.lose(); game.quake(2, 240); talk(result[0], 'win', game.style().arsch); }
@@ -656,7 +656,7 @@ globalThis.BJ = globalThis.BJ || {};
       show();
       sheet({
         title: 'Spielstand beschädigt',
-        text: `${all ? 'Die Plätze ließen' : 'Die angefangene Runde ließ'} sich nicht wiederherstellen${all ? ', ihr fangt ohne Tausch neu an' : ' und beginnt neu'}. Serie (${save.streak}) und Rekord (${save.best}) bleiben.`,
+        text: () => T(all ? 'Die Plätze ließen sich nicht wiederherstellen, ihr fangt ohne Tausch neu an.' : 'Die angefangene Runde ließ sich nicht wiederherstellen und beginnt neu.') + T` Serie (${save.streak}) und Rekord (${save.best}) bleiben.`,
         primary: 'Weiter', onPrimary: () => startRound(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
@@ -670,7 +670,7 @@ globalThis.BJ = globalThis.BJ || {};
         const pic = Object.assign(document.createElement('canvas'), { width: CARD_W, height: CARD_H });
         pic.getContext('2d').drawImage(scene.kit.art.faces[suit + low], 0, 0);
         pic.style.width = `${CARD_W * scene.L.u}px`;
-        item.append(pic, Object.assign(document.createElement('span'), { textContent: names[suit] }));
+        item.append(pic, Object.assign(document.createElement('span'), { textContent: T(names[suit]) }));
         return item;
       }));
     }

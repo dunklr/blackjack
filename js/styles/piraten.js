@@ -347,7 +347,7 @@ globalThis.BJ = globalThis.BJ || {};
   function face(suit, rank) {
     const sign = SIGNS[suit];
     const p = worn('#fbf0d0', '#f0dfb6', '#d2b684', 3 + rank.charCodeAt(0));
-    p.bitmap(rank === '10' ? 2 : 3, 3, BJ.GLYPHS[rank], { '#': sign.ink });
+    p.bitmap(rank === '10' ? 2 : 3, 3, BJ.glyph(rank), { '#': sign.ink });
     p.bitmap(3, 12, sign.small, { ...(suit === 'schellen' ? sign.pal : {}), k: suit === 'schellen' ? '#4a2410' : sign.ink });
     // Wellen am unteren Rand
     const crest = (x) => 34 + Math.round(Math.sin(x * 0.75) * 1.3);
@@ -453,15 +453,15 @@ globalThis.BJ = globalThis.BJ || {};
       lose: [[[330, 0, 0.22], [294, 0.18, 0.22], [247, 0.36, 0.22], [165, 0.54, 0.6]], 'triangle', 0.1],
       victory: [[[294, 0, 0.16], [392, 0.18, 0.3], [392, 0.5, 0.1], [440, 0.62, 0.1], [494, 0.74, 0.3], [440, 1.06, 0.14], [494, 1.22, 0.14], [587, 1.38, 0.14], [784, 1.54, 0.8]], 'triangle', 0.11],
     },
-    text: {
+    text: BJ.spoken({
       money: 'Dublonen',
       double: 'Verdoppeln',
       doubleName: 'Verdoppeln',
       broke: 'Kiste leer!',
       last: 'deine letzten Dublonen',
-      loot: (prize) => `geht von Bord und lässt ${prize} Dublonen Beute da`,
+      loot: (prize) => BJ.T`geht von Bord und lässt ${prize} Dublonen Beute da`,
       victory: 'Freie See!',
-      home: (money) => `Du gehst mit ${money} Dublonen an Land.`,
-    },
+      home: (money) => BJ.T`Du gehst mit ${money} Dublonen an Land.`,
+    }),
   };
 }

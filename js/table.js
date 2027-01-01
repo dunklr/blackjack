@@ -2,7 +2,7 @@
 // Am gemeinsamen Tisch setzt jeder für sich aus seiner eigenen Kasse. Dreht der Spielleiter, sammelt er die Einsätze ein, wirft und rechnet für alle ab.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Roulette, ROULETTE_FIELDS: FIELDS, WHEEL, PURSE, colorOf, slotAngle, WHEEL_R, sound, whole, turner } = BJ;
+  const { Roulette, ROULETTE_FIELDS: FIELDS, WHEEL, PURSE, colorOf, slotAngle, WHEEL_R, sound, whole, turner, T } = BJ;
   const KEY = 'siebzehn-und-vier-roulette';
   const CHIPS = [1, 5, 10, 25, 100];
   const COLOR_NAMES = { red: 'Rot', black: 'Schwarz', green: 'Null' };
@@ -105,8 +105,8 @@ globalThis.BJ = globalThis.BJ || {};
       const { money } = game.style().text;
       const betting = phase === 'bet';
       $('rGold').textContent = phase === 'spin' ? round.gold - flight.back : round.gold;
-      $('rStake').textContent = betting && !round.staked ? 'Tippe auf ein Feld' : `Einsatz ${betting ? round.staked : flight.staked}`;
-      $('rBest').textContent = net ? `Tisch ${net.code}` : `Rekord ${phase === 'spin' ? shownBest : save.best}`; // erst verraten, wenn die Kugel liegt
+      $('rStake').textContent = betting && !round.staked ? T('Tippe auf ein Feld') : T`Einsatz ${betting ? round.staked : flight.staked}`;
+      $('rBest').textContent = net ? T`Tisch ${net.code}` : T`Rekord ${phase === 'spin' ? shownBest : save.best}`; // erst verraten, wenn die Kugel liegt
       const past = net ? pot.history : save.history;
       const known = phase === 'spin' ? past.slice(1) : past;
       $('rHistory').replaceChildren(...known.slice(0, 5).map((n) => Object.assign(document.createElement('i'), { className: colorOf(n), textContent: n })));
@@ -123,7 +123,7 @@ globalThis.BJ = globalThis.BJ || {};
         b.style.gridArea = scene.L.wide ? flat : tall;
         b.lastChild.hidden = !amount;
         b.lastChild.textContent = amount;
-        b.setAttribute('aria-label', `${FIELDS[field].name}${amount ? `, ${amount} ${money} gesetzt` : ''}`);
+        b.setAttribute('aria-label', T(FIELDS[field].name) + (amount ? T`, ${amount} ${money} gesetzt` : ''));
       }
       for (const b of $('chips').children) {
         b.setAttribute('aria-pressed', b.dataset.chip === String(chip));
@@ -137,15 +137,15 @@ globalThis.BJ = globalThis.BJ || {};
       // Beim Spielleiter: Was ein Gast in dieser Setzrunde gemeldet hat. Wer weg ist, hält niemanden auf.
       const said = (seat) => { const info = net.info(seat); return info && info.turn === pot.turn ? info : {}; };
       const missing = guest() ? [] : others.filter((s) => net.human(s) && !said(s).ready);
-      const status = (seat) => (!net.human(seat) ? '' : !said(seat).ready ? ' (setzt noch)' : said(seat).staked ? ` (setzt ${said(seat).staked})` : ' (passt)');
+      const status = (seat) => (!net.human(seat) ? '' : !said(seat).ready ? T(' (setzt noch)') : said(seat).staked ? T` (setzt ${said(seat).staked})` : T(' (passt)'));
       $('rReady').hidden = !guest();
       $('rReady').disabled = closing;
       $('rReady').classList.toggle('gold', !ready);
-      $('rReady').textContent = ready ? 'Doch ändern' : round.staked ? 'Fertig' : 'Passen';
+      $('rReady').textContent = ready ? T('Doch ändern') : round.staked ? T('Fertig') : T('Passen');
       $('rSpin').hidden = guest();
       $('rSpin').disabled = closing || missing.length > 0 || (!round.staked && !others.some((s) => net.human(s)));
       $('rOthers').hidden = !net;
-      if (net) $('rOthers').textContent = closing ? 'Nichts geht mehr' : [...others.map((s) => `${game.called(s)} ${pot.golds[s]}${guest() ? '' : status(s)}`), ...(guest() ? [ready ? `Warte auf ${net.hostName}` : `${net.hostName} dreht, wenn alle fertig sind`] : [])].join(' · ') || 'Noch ist niemand dazugekommen';
+      if (net) $('rOthers').textContent = closing ? T('Nichts geht mehr') : [...others.map((s) => `${game.called(s)} ${pot.golds[s]}${guest() ? '' : status(s)}`), ...(guest() ? [ready ? T`Warte auf ${net.hostName}` : T`${net.hostName} dreht, wenn alle fertig sind`] : [])].join(' · ') || T('Noch ist niemand dazugekommen');
     }
 
     // --- Kessel ---
@@ -239,10 +239,10 @@ globalThis.BJ = globalThis.BJ || {};
       const nets = net && pot.spin.nets; // jetzt merken: Beim Stilwechsel wird der Text neu geschrieben, auch wenn der Wurf längst vorbei ist
       live('rMessage', () => {
         const { money } = game.style().text;
-        const what = result.number ? `${result.number}, ${COLOR_NAMES[result.color]}.` : 'Null!';
-        const sum = result.net > 0 ? `Du gewinnst ${result.net} ${money}.` : result.net < 0 ? `Du verlierst ${-result.net} ${money}.` : 'Du bekommst deinen Einsatz zurück.';
-        if (net && nets) return `${what} ${result.staked ? sum : 'Du hattest nichts gesetzt.'}${toss.end ? '' : ` Du bist pleite und fängst mit ${PURSE} neu an.`}${othersText(nets)}${guest() ? ` ${net.hostName} macht weiter.` : ''}`;
-        return `${what} ${sum}${record ? ' Neuer Rekord!' : ''}`;
+        const what = result.number ? `${result.number}, ${T(COLOR_NAMES[result.color])}.` : T('Null!');
+        const sum = result.net > 0 ? T`Du gewinnst ${result.net} ${money}.` : result.net < 0 ? T`Du verlierst ${-result.net} ${money}.` : T('Du bekommst deinen Einsatz zurück.');
+        if (net && nets) return `${what} ${result.staked ? sum : T('Du hattest nichts gesetzt.')}${toss.end ? '' : T` Du bist pleite und fängst mit ${PURSE} neu an.`}${othersText(nets)}${guest() ? T` ${net.hostName} macht weiter.` : ''}`;
+        return `${what} ${sum}${record ? T(' Neuer Rekord!') : ''}`;
       });
       show();
       if (result.net > 0) {
@@ -286,7 +286,7 @@ globalThis.BJ = globalThis.BJ || {};
       store();
       sheet({
         title: () => game.style().text.broke,
-        text: () => `Die Kugel hat ${game.style().text.last} geholt. Damit ist diese Roulette-Partie vorbei.${best > PURSE ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue ${PURSE} ${game.style().text.money}.`,
+        text: () => T`Die Kugel hat ${game.style().text.last} geholt. Damit ist diese Roulette-Partie vorbei.` + (best > PURSE ? T` Dein Rekord bleibt bei ${best}.` : '') + T` Neues Spiel, neue ${PURSE} ${game.style().text.money}.`,
         primary: 'Neues Spiel', onPrimary: () => open(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }

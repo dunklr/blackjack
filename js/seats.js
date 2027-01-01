@@ -3,6 +3,7 @@
 // Regeln, Ablauf und Plätze der Karten oder Würfel bleiben bei den Tischen.
 globalThis.BJ = globalThis.BJ || {};
 {
+  const { T } = BJ;
   const RIVALS = [1, 2, 3, 4]; // Platz 0 bist du
   const $ = (id) => document.getElementById(id);
 
@@ -30,17 +31,18 @@ globalThis.BJ = globalThis.BJ || {};
         const plate = $(plateId + seat);
         plate.hidden = hidden;
         const { name, figure, away } = game.who(seat);
-        plate.firstChild.textContent = name || game.style().rivals[figure].short;
+        plate.firstChild.textContent = name || T(game.style().rivals[figure].short);
         plate.classList.toggle('human', !!name);
-        plate.lastChild.replaceChildren(...parts, ...(away ? [' · weg'] : []));
+        plate.lastChild.replaceChildren(...parts, ...(away ? [T(' · weg')] : []));
         plate.classList.toggle('active', active);
         plate.classList.toggle('folded', folded);
         put(plate, seat, spot ? spot(seat).y : scene.L.horizon);
       },
+      // text: auf Deutsch, auch fertige Ansagen wie „Auf 20“. So stehen sie im Spielstand, übersetzt wird erst hier.
       showNote(seat, text, y, hidden = !text) {
         const note = $(noteId + seat);
         note.hidden = hidden;
-        note.textContent = text || '';
+        note.textContent = T(text || '');
         put(note, seat, y);
       },
       // Die Sprechblase hängt über dem, der redet.
@@ -57,7 +59,7 @@ globalThis.BJ = globalThis.BJ || {};
   }
 
   // Kleine Marke am Platz, etwa D, SB, BB oder 1/2
-  const seatMark = (kind, text, title) => Object.assign(document.createElement('i'), { className: `mark ${kind}`, textContent: text, title });
+  const seatMark = (kind, text, title) => Object.assign(document.createElement('i'), { className: `mark ${kind}`, textContent: text, title: T(title) });
 
   Object.assign(BJ, { RIVAL_SEATS: RIVALS, rivalSeats, seatMark });
 }

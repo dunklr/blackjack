@@ -2,7 +2,7 @@
 // Am gemeinsamen Tisch rechnet nur der Spielleiter, ein Gast bekommt nach jedem Zug seine Sicht (sightFor) und spielt sie nach.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Poker, POKER_START, TEMPERS, POKER_EXAMPLES, bestHand, decide, CARD_W, CARD_H, MAX_COINS, stackSpot, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, packCards, readCards, turner } = BJ;
+  const { Poker, POKER_START, TEMPERS, POKER_EXAMPLES, bestHand, decide, CARD_W, CARD_H, MAX_COINS, stackSpot, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, packCards, readCards, turner, T } = BJ;
   const KEY = 'siebzehn-und-vier-poker';
   // Blätter im Satz: "gewinnt mit …"
   const WITH = { 'Höchste Karte': 'der höchsten Karte', Paar: 'einem Paar', 'Zwei Paare': 'zwei Paaren', Drilling: 'einem Drilling', Straße: 'einer Straße', Flush: 'einem Flush', 'Full House': 'einem Full House', Vierling: 'einem Vierling', 'Straight Flush': 'einem Straight Flush', 'Royal Flush': 'einem Royal Flush' };
@@ -77,19 +77,19 @@ globalThis.BJ = globalThis.BJ || {};
       $('pGold').textContent = stackOf(0);
       const bet = inHand && phase !== 'done' ? players[0].bet : 0;
       const allIn = inHand && phase !== 'done' && !players[0].stack && players[0].total;
-      $('pBet').textContent = allIn ? `All-in ${allIn}` : bet ? `Einsatz ${bet}` : net ? (table.players[0].stack || table.players[0].cards.length ? '' : 'Du bist raus') : `Tisch ${save.table}`;
-      $('pBlinds').textContent = `Blinds ${(inHand ? table.bigBlind : table.blind) / 2}/${inHand ? table.bigBlind : table.blind}`;
-      $('pBest').textContent = net ? `Tisch ${net.code}` : `Rekord ${save.best}`;
+      $('pBet').textContent = allIn ? T`All-in ${allIn}` : bet ? T`Einsatz ${bet}` : net ? (table.players[0].stack || table.players[0].cards.length ? '' : T('Du bist raus')) : T`Tisch ${save.table}`;
+      $('pBlinds').textContent = T`Blinds ${(inHand ? table.bigBlind : table.blind) / 2}/${inHand ? table.bigBlind : table.blind}`;
+      $('pBest').textContent = net ? T`Tisch ${net.code}` : T`Rekord ${save.best}`;
       const pot = phase === 'done' ? (paid ? 0 : table.finalPot) : table.pot;
       $('pPot').hidden = !pot;
-      $('pPot').textContent = `Topf ${pot}`;
+      $('pPot').textContent = T`Topf ${pot}`;
       if (L.wide) place($('pPot'), L.cx + 94, L.boardY + 3);
       else place($('pPot'), 4, min(L.playerY + 27, L.H - L.foot - 12));
       for (const seat of RIVALS) {
         const p = players[seat];
         const gone = !p.stack && !p.cards.length;
         showPlate(seat, { hidden: gone, parts: [String(stackOf(seat)), ...marks(seat)], active: phase === 'bet' && table.turn === seat, folded: inHand && p.folded });
-        showNote(seat, notes[seat], min(L.boardY - 15, L.dealerY + CARD_H - 9), gone || !notes[seat]);
+        showNote(seat, T.in('poker', notes[seat] || ''), min(L.boardY - 15, L.dealerY + CARD_H - 9), gone || !notes[seat]);
       }
       $('pMarks').replaceChildren(...marks(0));
       // Dein Blatt in Worten, sobald du deine Karten kennst
@@ -97,7 +97,7 @@ globalThis.BJ = globalThis.BJ || {};
       const own = known.filter((c) => c.seat === 0).length === 2 && !players[0].folded;
       const name = own ? bestHand(known.map((c) => c.data)).name : '';
       $('pHand').hidden = !own || (known.length === 2 && name !== 'Paar');
-      $('pHand').textContent = name;
+      $('pHand').textContent = T(name);
       if (L.wide) place($('pHand'), L.handX - 38, L.playerY + 5);
       else place($('pHand'), L.handX, L.playerY - 16);
       showControls();
@@ -122,8 +122,8 @@ globalThis.BJ = globalThis.BJ || {};
       $('pLess').disabled = aim <= o.min;
       $('pMore').disabled = aim >= o.max;
       $('pFold').hidden = !o.toCall;
-      $('pCall').textContent = !o.toCall ? 'Checken' : o.toCall === table.players[0].stack ? `All-in ${o.toCall}` : `Mitgehen ${o.toCall}`;
-      $('pRaise').textContent = `${aim === o.max ? 'All-in' : table.current ? 'Erhöhen' : 'Setzen'} ${aim}`;
+      $('pCall').textContent = !o.toCall ? T('Checken') : o.toCall === table.players[0].stack ? T`All-in ${o.toCall}` : T`Mitgehen ${o.toCall}`;
+      $('pRaise').textContent = `${T(aim === o.max ? 'All-in' : table.current ? 'Erhöhen' : 'Setzen')} ${aim}`;
     }
 
     // --- Bewegung ---
@@ -416,21 +416,21 @@ globalThis.BJ = globalThis.BJ || {};
       const busted = (net ? [0, ...RIVALS] : RIVALS).filter((s) => !players[s].stack && players[s].cards.length);
       live('pMessage', () => {
         const { text: { money } } = game.style();
-        const name = (i) => (i ? game.called(i) : 'du');
-        const hand = shown ? ` mit ${WITH[best[top].name]}` : '';
+        const name = (i) => (i ? game.called(i) : T('du'));
+        const hand = shown ? T` mit ${T(WITH[best[top].name])}` : '';
         let line;
-        const list = (seats) => seats.map(name).join(' und ');
+        const list = (seats) => seats.map(name).join(T(' und '));
         if (pots.length > 1) {
           // Wer nur einen Teil mitgehen konnte, spielt nur um den Haupttopf. Um den Rest spielen die anderen.
-          line = pots.map((p, i) => `${i ? 'Nebentopf' : 'Haupttopf'} ${p.amount}: ${list(p.winners)} mit ${WITH[best[p.winners[0]].name]}.`).join(' ');
-        } else if (winners.length > 1) line = `Geteilter Topf ${pots[0].amount}: ${list(winners)}${hand}.`;
-        else if (top === 0) line = shown ? `Du gewinnst ${won[0]} ${money}${hand}.` : `Alle passen. Der Topf mit ${won[0]} ${money} gehört dir.`;
-        else line = `${upper(name(top))} gewinnt ${won[top]} ${money}${hand}.`;
-        if (busted.length) line += ` ${upper(busted.map(name).join(' und '))} ${busted.length > 1 ? 'sind' : busted[0] ? 'ist' : 'bist'} pleite.`;
-        if (back.seat === 0 && back.amount) line += ` Nicht gedeckt und zurück an dich: ${back.amount} ${money}.`;
-        if (net && !again()) line += ` ${owner() < 0 ? 'Damit sind alle Spieler raus.' : owner() ? `Damit gehört ${name(owner())} der ganze Tisch.` : 'Damit gehört dir der ganze Tisch!'}`;
-        if (guest()) line += ` ${net.hostName} macht weiter.`;
-        return line + (record ? ' Neuer Rekord!' : '');
+          line = pots.map((p, i) => T`${T(i ? 'Nebentopf' : 'Haupttopf')} ${p.amount}: ${list(p.winners)} mit ${T(WITH[best[p.winners[0]].name])}.`).join(' ');
+        } else if (winners.length > 1) line = T`Geteilter Topf ${pots[0].amount}: ${list(winners)}${hand}.`;
+        else if (top === 0) line = shown ? T`Du gewinnst ${won[0]} ${money}${hand}.` : T`Alle passen. Der Topf mit ${won[0]} ${money} gehört dir.`;
+        else line = T`${upper(name(top))} gewinnt ${won[top]} ${money}${hand}.`;
+        if (busted.length) line += T` ${upper(busted.map(name).join(T(' und ')))} ${T(busted.length > 1 ? 'sind' : busted[0] ? 'ist' : 'bist')} pleite.`;
+        if (back.seat === 0 && back.amount) line += T` Nicht gedeckt und zurück an dich: ${back.amount} ${money}.`;
+        if (net && !again()) line += ` ${owner() < 0 ? T('Damit sind alle Spieler raus.') : owner() ? T`Damit gehört ${name(owner())} der ganze Tisch.` : T('Damit gehört dir der ganze Tisch!')}`;
+        if (guest()) line += T` ${net.hostName} macht weiter.`;
+        return line + (record ? T(' Neuer Rekord!') : '');
       });
       $('pMessage').hidden = false;
     }
@@ -490,13 +490,13 @@ globalThis.BJ = globalThis.BJ || {};
       if (net) {
         game.setBusy(false);
         if (guest()) return;
-        $('pNext').textContent = again() ? 'Nächste Runde' : 'Neue Partie';
+        live('pNext', again() ? 'Nächste Runde' : 'Neue Partie');
         $('pAfter').hidden = false;
         $('pNext').focus({ preventScroll: true });
       } else if (!you) { await wait(1200); broke(oldBest); }
       else if (lastOne) { await wait(1000); cleared(you, at); }
       else {
-        $('pNext').textContent = 'Nächste Runde';
+        live('pNext', 'Nächste Runde');
         $('pAfter').hidden = false;
         $('pNext').focus({ preventScroll: true });
       }
@@ -507,7 +507,7 @@ globalThis.BJ = globalThis.BJ || {};
       hush();
       sheet({
         title: () => game.style().text.broke,
-        text: () => `Der Tisch hat ${game.style().text.last}. Damit ist diese Poker-Partie vorbei.${best > POKER_START ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue ${POKER_START} ${game.style().text.money} für alle.`,
+        text: () => T`Der Tisch hat ${game.style().text.last}. Damit ist diese Poker-Partie vorbei.` + (best > POKER_START ? T` Dein Rekord bleibt bei ${best}.` : '') + T` Neues Spiel, neue ${POKER_START} ${game.style().text.money} für alle.`,
         primary: 'Neues Spiel', onPrimary: () => open(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
@@ -517,7 +517,7 @@ globalThis.BJ = globalThis.BJ || {};
       const bring = save.stacks[1];
       sheet({
         title: 'Tisch leer gespielt!',
-        text: () => `Alle vier sind pleite, und du hast ${you} ${game.style().text.money}. Am ${at + 1}. Tisch bringen sie je ${bring} mit. Dein Gewinn bleibt im Spiel.`,
+        text: () => T`Alle vier sind pleite, und du hast ${you} ${game.style().text.money}. Am ${at + 1}. Tisch bringen sie je ${bring} mit. Dein Gewinn bleibt im Spiel.`,
         primary: 'Weiterspielen', onPrimary: () => open(), secondary: 'Hauptmenü', onSecondary: game.leave,
       });
     }
@@ -653,9 +653,9 @@ globalThis.BJ = globalThis.BJ || {};
       $('rankList').replaceChildren(...POKER_EXAMPLES.map((hand) => {
         const row = document.createElement('li');
         const text = document.createElement('div');
-        const mine = hand.name === now;
+        const mine = T(hand.name) === now;
         row.classList.toggle('mine', mine);
-        text.append(Object.assign(document.createElement('b'), { textContent: hand.name }), Object.assign(document.createElement('span'), { textContent: mine ? 'Das hast du gerade' : hand.text }));
+        text.append(Object.assign(document.createElement('b'), { textContent: T(hand.name) }), Object.assign(document.createElement('span'), { textContent: mine ? T('Das hast du gerade') : T(hand.text) }));
         const pic = fan(hand);
         pic.style.width = `${pic.width * size}px`;
         row.append(text, pic);

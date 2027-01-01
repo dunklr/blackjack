@@ -180,7 +180,8 @@ globalThis.BJ = globalThis.BJ || {};
 
     setStyle(style) {
       this.style = style;
-      const kit = this.kits[style.id] = this.kits[style.id] || { art: style.cards(), coins: style.coins(), wheel: BJ.makeWheel(style.roulette.wheel), dice: BJ.makeDice(style.dice), rivals: [], hands: {}, arm: 0 };
+      const kit = this.kits[style.id] = this.kits[style.id] || { art: null, coins: style.coins(), wheel: BJ.makeWheel(style.roulette.wheel), dice: BJ.makeDice(style.dice), rivals: [], hands: {}, arm: 0 };
+      kit.art ||= style.cards();
       if (kit.arm < this.reach) {
         kit.arm = this.reach;
         kit.hands = {};
@@ -189,6 +190,9 @@ globalThis.BJ = globalThis.BJ || {};
       this.setFigure(this.figure);
       this.setRival(this.rival);
     }
+
+    // Karten neu zeichnen: Ihre Buchstaben hängen an der Sprache.
+    reprint() { for (const id in this.kits) this.kits[id].art = null; }
 
     // Deine Hand, je Figur beim ersten Mal gezeichnet
     setFigure(figure) {

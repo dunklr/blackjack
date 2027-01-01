@@ -293,7 +293,7 @@ globalThis.BJ = globalThis.BJ || {};
     p.rect(1, 1, 1, CH - 2, ramp[2]);
     p.rect(11, 1, 1, CH - 2, INK);
     p.rect(2, 11, 9, 10, '#fdf7e6');
-    p.bitmap(rank === '10' ? 2 : 4, 3, BJ.GLYPHS[rank], { '#': '#fff6dc' });
+    p.bitmap(rank === '10' ? 2 : 4, 3, BJ.glyph(rank), { '#': '#fff6dc' });
     p.bitmap(3, 12, SMALL[suit], { ...SMALL_PAL, h: suit === 'laub' ? '#8cc860' : '#ff9a86' });
     return p;
   }
@@ -396,15 +396,15 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Beim Barte meiner Frau!', 'Du hast ja Glück!'],
       lose: ['Das wandert in meine Truhe.', 'Der Kessel hat immer Durst.'],
     },
-    text: {
+    text: BJ.spoken({
       money: 'Gold',
       double: 'Doppelschlag',
       doubleName: 'Doppelschlag',
       broke: 'Beutel leer!',
       last: 'dein letztes Gold',
-      loot: (prize) => `räumt den Platz und lässt ${prize} Gold Beute da`,
+      loot: (prize) => BJ.T`räumt den Platz und lässt ${prize} Gold Beute da`,
       victory: 'Dem Tod entwischt',
-      home: (money) => `Du gehst mit ${money} Gold nach Hause.`,
-    },
+      home: (money) => BJ.T`Du gehst mit ${money} Gold nach Hause.`,
+    }),
   };
 }

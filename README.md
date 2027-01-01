@@ -11,6 +11,12 @@ Ein Tipp auf **Stil** öffnet auf dem Startbild und jederzeit im Spiel ein klein
 - **Raumstation:** Hand im Raumanzug, die Bar „Zur letzten Boje“ mit Blick auf Planeten, Bordausweise als Karten, Credits. Auch hier ist alles frei erfunden.
 - **Piratenschiff:** Tätowierte Hand, vier Räume unter Deck bei Laternenlicht, Karten mit Anker, Totenkopf, Herz und Dublone. Auch hier ist alles frei erfunden.
 
+## Sprache
+
+Unten links auf dem Startbild schaltet **Sprache** zwischen Deutsch und Englisch um. Die Wahl bleibt gespeichert, am gemeinsamen Tisch hat jedes Gerät seine eigene. Auf Englisch heißen Bube und Dame auf den Karten J und Q, und die Tasten sind H (Hit), S (Stand), D (Double) und P (Split).
+
+Im Code stehen die deutschen Texte, in `T('…')` oder ``T`… ${wert}` ``. Die Übersetzung steht in `js/english.js`, mit `{0}`, `{1}` für die Werte. Feste Texte in `index.html` brauchen nur den Eintrag dort. `tests/sprache.test.js` meldet, was fehlt.
+
 ## Spielen
 
 Repository herunterladen (**Code → Download ZIP**), entpacken und `index.html` doppelklicken. Es gibt nichts zu installieren und nichts zu bauen.

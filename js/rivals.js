@@ -319,7 +319,7 @@ globalThis.BJ = globalThis.BJ || {};
 
   // Wie ein Gegner in Meldungen heißt: „der Ritter“, aber „Anselm“. big: am Satzanfang.
   const upper = (s) => s[0].toUpperCase() + s.slice(1);
-  const called = (rival, big) => (rival.der ? `${big ? 'Der' : 'der'} ${rival.short}` : rival.short);
+  const called = (rival, big) => { const name = BJ.T(rival.der ? `der ${rival.short}` : rival.short); return big ? upper(name) : name; };
 
   Object.assign(BJ, { upper, called, makeRival, halve, PORTRAIT: { ell, sym, lines, dots, two, mirrored, faceSide, bodySide, faceFront, bodyFront, vest, collar, bow } });
 }

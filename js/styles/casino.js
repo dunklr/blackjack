@@ -320,7 +320,7 @@ globalThis.BJ = globalThis.BJ || {};
       });
     } else BJ.symbol(p, FRENCH[suit], 9, 14, 13, 15, red ? ['#a80f26', '#b81229', '#d61c36', '#f0596a'] : ['#0c0c12', INK, '#22222e', '#565a70']);
     twice(p, (q) => {
-      q.bitmap(2, 3, BJ.GLYPHS[rank], { '#': color });
+      q.bitmap(2, 3, BJ.glyph(rank), { '#': color });
       q.bitmap(2, 11, SMALL[suit], { '#': color });
     }, court && PAPER);
     return p;
@@ -431,15 +431,15 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Der Herr hat Fortune.', 'Das sehe ich hier selten.'],
       lose: ['Die Bank dankt.', 'Bedauerlich. Noch ein Spiel?'],
     },
-    text: {
+    text: BJ.spoken({
       money: 'Chips',
       double: 'Verdoppeln',
       doubleName: 'Verdoppeln',
       broke: 'Pleite!',
       last: 'deine letzten Chips',
-      loot: (prize) => `verlässt den Tisch und ${prize} Chips bleiben liegen`,
+      loot: (prize) => BJ.T`verlässt den Tisch und ${prize} Chips bleiben liegen`,
       victory: 'Mission erfüllt',
-      home: (money) => `Du verlässt das Casino mit ${money} Chips.`,
-    },
+      home: (money) => BJ.T`Du verlässt das Casino mit ${money} Chips.`,
+    }),
   };
 }

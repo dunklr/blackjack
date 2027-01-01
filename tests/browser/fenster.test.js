@@ -51,7 +51,13 @@ const everywhere = async (g, ids, label, prepare = () => {}) => {
 
 test('Regeln, Kartenwerte, Stil und Rückfrage passen in die Breite', async () => {
   const g = await start();
-  await everywhere(g, ['rules', 'ranks', 'styles', 'games', 'unsaved'], 'Menü');
+  await everywhere(g, ['rules', 'ranks', 'styles', 'langs', 'games', 'unsaved'], 'Menü');
+  await g.done();
+});
+
+test('Auf Englisch passen alle Fenster in die Breite', async () => {
+  const g = await start({ saves: { blackjack: { lang: 'en' } } });
+  await everywhere(g, ['rules', 'ranks', 'styles', 'langs', 'games', 'friends', 'unsaved'], 'Englisch');
   await g.done();
 });
 

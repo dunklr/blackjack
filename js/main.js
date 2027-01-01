@@ -1,6 +1,6 @@
 // Ablauf: verbindet Regeln, Bühne, Klang und Bedienung.
 {
-  const { Duel, RIVALS, STYLES, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, called, whole, CARD_W, CARD_H } = BJ;
+  const { Duel, RIVALS, STYLES, PLAYER_HEARTS, START_GOLD, handValue, Scene, slot, coinSpot, MAX_COINS, Pix, sound, upper, called, whole, CARD_W, CARD_H, T, LANGUAGES, setLanguage, english } = BJ;
   // Läuft das Skript ein zweites Mal, beendet es zuerst seinen Vorgänger.
   if (BJ.stop) BJ.stop();
   const life = new AbortController();
@@ -48,8 +48,8 @@
   // Spielstand
   const KEY = 'siebzehn-und-vier';
   // hearts nimmst du von Gegner zu Gegner mit. rivalHearts 0 heißt: Der Gegner beginnt mit vollen Herzen.
-  const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, golden: 0, rivalHearts: 0, lastBet: 10, best: 0, round: null, muted: false, style: STYLES[0].id });
-  const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style, pick: save.pick });
+  const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, golden: 0, rivalHearts: 0, lastBet: 10, best: 0, round: null, muted: false, style: STYLES[0].id, lang: 'de' });
+  const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style, lang: save.lang, pick: save.pick });
   let save = fresh();
   save = { ...save, ...load(KEY) };
   if (!RIVALS[save.rival]) save.rival = 0;
@@ -70,7 +70,7 @@
   const texts = {};
   const live = (id, text) => {
     texts[id] = text;
-    $(id).textContent = typeof text === 'function' ? text() : text;
+    $(id).textContent = typeof text === 'function' ? text() : T(text);
   };
   // Während eines Duells zählt der Gegner am Tisch: save.rival springt beim Sieg schon weiter.
   const foe = () => style.rivals[scene.rival];
@@ -290,7 +290,7 @@
     $('gold').textContent = duel.gold;
     const open = duel.playing || scene.coins.length > 0;
     $('bet').hidden = !(open && duel.staked);
-    $('bet').textContent = `Einsatz ${duel.staked}`;
+    $('bet').textContent = T`Einsatz ${duel.staked}`;
     const s = coinSpot(scene.L, 0);
     if (scene.L.wide) place($('bet'), Math.max(6, s.x - 8), s.y + 17);
     else $('bet').removeAttribute('style');
@@ -328,7 +328,7 @@
   function hearts(el, have, max, label, golden = 0) {
     const [redBefore, goldBefore] = (el.dataset.have ?? `${have} ${golden}`).split(' ').map(Number);
     el.dataset.have = `${have} ${golden}`;
-    el.setAttribute('aria-label', `${label}: ${have} von ${max} Herzen${golden ? `, dazu ${golden} ${golden === 1 ? 'goldenes' : 'goldene'}` : ''}`);
+    el.setAttribute('aria-label', T`${label}: ${have} von ${max} Herzen` + (golden === 1 ? T(', dazu 1 goldenes') : golden ? T`, dazu ${golden} goldene` : ''));
     const heart = (name) => Object.assign(document.createElement('i'), { className: name });
     el.replaceChildren(
       ...Array.from({ length: max }, (_, i) => heart(i < have ? 'heart' : i < redBefore ? 'heart empty lost' : 'heart empty')),
@@ -336,9 +336,9 @@
     );
   }
   function showHearts() {
-    hearts($('playerHearts'), duel.playerHearts - duel.goldenHearts, PLAYER_HEARTS, 'Du', duel.goldenHearts);
-    hearts($('rivalHearts'), duel.rivalHearts, duel.rival.hearts, foe().name);
-    $('rivalName').textContent = foe().name;
+    hearts($('playerHearts'), duel.playerHearts - duel.goldenHearts, PLAYER_HEARTS, T('Du'), duel.goldenHearts);
+    hearts($('rivalHearts'), duel.rivalHearts, duel.rival.hearts, T(foe().name));
+    $('rivalName').textContent = T(foe().name);
   }
 
   function place(el, x, y) { el.style.left = `${x * scene.L.u}px`; el.style.top = `${y * scene.L.u}px`; }
@@ -369,7 +369,7 @@
 
   let sayTimer = 0;
   function say(kind, lines = foe().lines) {
-    const text = pick(lines[kind]);
+    const text = T(pick(lines[kind]));
     const el = $('speech');
     el.textContent = text;
     el.hidden = false;
@@ -402,38 +402,38 @@
   }
   function goldText({ net }) {
     if (net) return ` ${net > 0 ? '+' : '−'}${Math.abs(net)} ${style.text.money}.`;
-    return ' Dein Einsatz kommt zurück.';
+    return T(' Dein Einsatz kommt zurück.');
   }
 
   function splitText(r, name, h) {
     const word = (e) => (e.winner === 'player' ? 'gewonnen' : e.winner === 'rival' ? 'verloren' : 'Gleichstand');
     const [a, b] = r.hands.map(word);
-    const what = a !== b ? `Links ${a}, rechts ${b}.` : a === 'Gleichstand' ? 'Zweimal Gleichstand.' : `Beide Hände ${a}.`;
-    if (r.winner) return `${what} ${r.winner === 'player' ? `${name} verliert` : 'Du verlierst'} ${h}.`;
-    return `${what} ${a === b ? 'Niemand verliert ein Herz.' : 'Das gleicht sich aus.'}`;
+    const what = a !== b ? T`Links ${T(a)}, rechts ${T(b)}.` : a === 'Gleichstand' ? T('Zweimal Gleichstand.') : T`Beide Hände ${T(a)}.`;
+    if (r.winner) return `${what} ${r.winner === 'player' ? T`${name} verliert ${h}.` : T`Du verlierst ${h}.`}`;
+    return `${what} ${a === b ? T('Niemand verliert ein Herz.') : T('Das gleicht sich aus.')}`;
   }
 
   function resultText(r, name) {
     const p = handValue(duel.player).total;
     const d = handValue(duel.dealer).total;
-    const h = r.damage === 1 ? '1 Herz' : `${r.damage} Herzen`;
+    const h = r.damage === 1 ? T('1 Herz') : T`${r.damage} Herzen`;
     if (r.reason === 'split') return splitText(r, name, h);
-    if (r.reason === 'both-blackjack') return 'Beide Blackjack. Niemand verliert ein Herz.';
-    if (r.reason === 'push') return `Gleichstand, ${p} zu ${d}. Niemand verliert ein Herz.`;
+    if (r.reason === 'both-blackjack') return T('Beide Blackjack. Niemand verliert ein Herz.');
+    if (r.reason === 'push') return T`Gleichstand, ${p} zu ${d}. Niemand verliert ein Herz.`;
     if (r.winner === 'player') {
-      const why = r.reason === 'blackjack' ? 'Blackjack!' : r.reason === 'bust' ? `${name} hat sich mit ${d} überkauft.` : `${p} schlägt ${d}.`;
-      return `${why} ${name} verliert ${h}.`;
+      const why = r.reason === 'blackjack' ? T('Blackjack!') : r.reason === 'bust' ? T`${name} hat sich mit ${d} überkauft.` : T`${p} schlägt ${d}.`;
+      return `${why} ${T`${name} verliert ${h}.`}`;
     }
-    const why = r.reason === 'blackjack' ? `${name} hat Blackjack.` : r.reason === 'bust' ? `Mit ${p} überkauft.` : `${d} schlägt ${p}.`;
-    return `${why} Du verlierst ${h}.`;
+    const why = r.reason === 'blackjack' ? T`${name} hat Blackjack.` : r.reason === 'bust' ? T`Mit ${p} überkauft.` : T`${d} schlägt ${p}.`;
+    return `${why} ${T`Du verlierst ${h}.`}`;
   }
 
   function sheet({ title, text, primary, onPrimary, secondary, onSecondary }) {
     live('sheetTitle', title);
     live('sheetText', text);
-    $('sheetPrimary').textContent = primary;
+    live('sheetPrimary', primary);
     $('sheetSecondary').hidden = !secondary;
-    $('sheetSecondary').textContent = secondary || '';
+    live('sheetSecondary', secondary || '');
     $('sheetPrimary').onclick = () => { $('sheet').hidden = true; onPrimary(); };
     $('sheetSecondary').onclick = () => { $('sheet').hidden = true; onSecondary && onSecondary(); };
     $('sheet').hidden = false;
@@ -603,15 +603,15 @@
     // Werte festhalten: Der Text kann nach einem Stilwechsel noch einmal gebaut werden.
     const { gold, payout: { prize } } = duel;
     const beaten = scene.rival;
-    const named = (i) => style.rivals[i].name;
+    const named = (i) => T(style.rivals[i].name);
     if (duel.rivalHearts > 0) {
       const { broke } = duel;
       const { rounds, best } = save;
       save = newRun();
       store();
       sheet({
-        title: () => (broke ? style.text.broke : 'Geschlagen!'),
-        text: () => `${named(beaten)} hat ${broke ? style.text.last : 'dir das letzte Herz genommen'}. Damit ist das Spiel nach ${rounds === 1 ? 'einer Runde' : `${rounds} Runden`} vorbei.${best ? ` Dein Rekord bleibt bei ${best}.` : ''} Neues Spiel, neue Herzen und ${START_GOLD} ${style.text.money}.`,
+        title: () => (broke ? style.text.broke : T('Geschlagen!')),
+        text: () => T`${named(beaten)} hat ${broke ? style.text.last : T('dir das letzte Herz genommen')}. Damit ist das Spiel nach ${rounds === 1 ? T('einer Runde') : T`${rounds} Runden`} vorbei.` + (best ? T` Dein Rekord bleibt bei ${best}.` : '') + T` Neues Spiel, neue Herzen und ${START_GOLD} ${style.text.money}.`,
         primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Hauptmenü', onSecondary: showTitle,
       });
       return;
@@ -624,7 +624,7 @@
       store();
       sheet({
         title: 'Sieg!',
-        text: () => `${named(beaten)} ${style.text.loot(prize)}. Du hast jetzt ${gold} ${style.text.money}. Für den Sieg gibt es ein goldenes Herz dazu, damit gehst du mit ${left} Herzen weiter. Als Nächstes kommt ${named(beaten + 1).replace(/^Der /, 'der ')}.`,
+        text: () => T`${named(beaten)} ${style.text.loot(prize)}. Du hast jetzt ${gold} ${style.text.money}. Für den Sieg gibt es ein goldenes Herz dazu, damit gehst du mit ${left} Herzen weiter. Als Nächstes kommt ${named(beaten + 1).replace(/^(Der|The) /, (w) => w.toLowerCase())}.`,
         primary: 'Weiterspielen', onPrimary: startDuel, secondary: 'Hauptmenü', onSecondary: showTitle,
       });
       return;
@@ -635,7 +635,7 @@
     store();
     sheet({
       title: () => style.text.victory,
-      text: () => `${style.text.home(gold)} ${gold > best ? 'Das ist dein neuer Rekord!' : `Dein Rekord bleibt bei ${best}.`} Gebraucht hast du ${rounds} Runden.`,
+      text: () => `${style.text.home(gold)} ${gold > best ? T('Das ist dein neuer Rekord!') : T`Dein Rekord bleibt bei ${best}.`} ${T`Gebraucht hast du ${rounds} Runden.`}`,
       primary: 'Neues Spiel', onPrimary: startDuel, secondary: 'Hauptmenü', onSecondary: showTitle,
     });
   }
@@ -706,8 +706,8 @@
     root.setProperty('--coin', `url(${scene.kit.coins[0].toDataURL()})`);
     root.setProperty('--lid', `url(${scene.kit.dice.lid.toDataURL()})`);
     $('double').textContent = style.text.double;
-    for (const el of document.querySelectorAll('[data-text]')) el.textContent = style.text[el.dataset.text];
-    $('styleName').textContent = style.label;
+    for (const el of document.querySelectorAll('[data-text]')) el.textContent = upper(style.text[el.dataset.text]);
+    $('styleName').textContent = T(style.label);
     for (const b of $('styles').children) b.setAttribute('aria-pressed', b.dataset.id === style.id);
     for (const id in texts) live(id, texts[id]);
     showTitleTexts();
@@ -718,6 +718,13 @@
     schock.refresh();
     arsch.refresh();
     jack.refresh();
+  }
+  function applyLanguage(id) {
+    save.lang = setLanguage(id);
+    for (const b of $('langs').children) b.setAttribute('aria-pressed', b.dataset.id === save.lang);
+    $('langName').textContent = LANGUAGES.find((l) => l.id === save.lang).label;
+    scene.reprint(); // Bube und Dame heißen auf englischen Karten J und Q
+    applyStyle(style); // schreibt alle wechselnden Texte neu
   }
   // Die Spiele im Auswahlmenü des Startbilds. save.pick merkt sich das gewählte.
   const MODES = [
@@ -733,10 +740,10 @@
     const mode = picked();
     const on = mode.running();
     $('best').hidden = !MODES.some((m) => m.best()); // sonst immer da, damit beim Auswählen nichts springt
-    $('best').textContent = mode.best() ? `Rekord: ${mode.best()}` : 'Noch kein Rekord';
-    $('gameName').textContent = mode.label;
-    $('pickGame').setAttribute('aria-label', `Spiel: ${mode.label}`);
-    $('play').textContent = on ? 'Weiterspielen' : 'Spielen';
+    $('best').textContent = mode.best() ? T`Rekord: ${mode.best()}` : T('Noch kein Rekord');
+    $('gameName').textContent = T(mode.label);
+    $('pickGame').setAttribute('aria-label', T`Spiel: ${T(mode.label)}`);
+    $('play').textContent = on ? T('Weiterspielen') : T('Spielen');
     $('restart').hidden = !on;
     for (const b of $('games').children) {
       b.setAttribute('aria-pressed', b.dataset.id === mode.id);
@@ -944,6 +951,9 @@
     $('play').focus({ preventScroll: true });
   }, true);
   $('pickGame').onclick = () => gameMenu.show($('pickGame'));
+  const langs = $('langs');
+  const langMenu = choice(langs, LANGUAGES, (l) => applyLanguage(l.id));
+  $('titleLang').onclick = () => langMenu.show($('titleLang'));
   const rules = $('rules');
   for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => {
     const { view } = document.body.dataset;
@@ -963,8 +973,8 @@
   listen('click', wake); // Fast jeder Tipp ändert die Bühne.
   listen('keydown', (e) => {
     document.body.classList.add('keys');
-    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || styles.open || games.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    const move = { k: 'hit', h: 'stand', d: 'double', t: 'split' }[e.key.toLowerCase()];
+    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || styles.open || games.open || langs.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const move = (english() ? { h: 'hit', s: 'stand', d: 'double', p: 'split' } : { k: 'hit', h: 'stand', d: 'double', t: 'split' })[e.key.toLowerCase()];
     if (move) act(move);
     const chip = $('bets').hidden ? null : document.querySelectorAll('#bets [data-bet]')[Number(e.key) - 1];
     if (chip && !chip.hidden) chip.click();
@@ -1039,7 +1049,7 @@
   measured = measure();
   resize();
   reviveDuel();
-  applyStyle(style);
+  applyLanguage(save.lang);
   showTitle();
   together.invited();
   wake();
