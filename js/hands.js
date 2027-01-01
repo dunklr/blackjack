@@ -2,7 +2,7 @@
 // der Unterarm läuft nach unten (+y) aus dem Bild.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Pix, raster, ell, cap, plate, blob, finger, textured, mail } = BJ;
+  const { Pix, raster, ell, cap, plate, blob, finger, poly, textured, mail } = BJ;
 
   // Pro Pose: Zeige-, Mittel-, Ring- und kleiner Finger als [Länge, Winkel, Knick je Gelenk] in Grad,
   // Daumen als Gelenke von der Wurzel zur Spitze. open: weiter abgespreizt, für Hände aus Fleisch und Blut.
@@ -53,6 +53,139 @@ globalThis.BJ = globalThis.BJ || {};
       .map(([x, y]) => [x * Math.cos(a) - (y - 72) * Math.sin(a), 72 + down + x * Math.sin(a) + (y - 72) * Math.cos(a)]);
     s.push(finger(pts, (t) => 5.6 - t * 4.2, st.main, { detail: () => ({ bias: 0.5 }) }));
     s.push(plate(0, 66, 74, 17, 21, st.trim, { bow: 2, bias: 0.4 }), plate(0, 73, 90, 25, 29, st.sleeve, { bow: 2, bias: 0.3 }));
+  }
+
+  // Greifer einer alten Waschmaschine: drei Backen mit Gummispitzen, als Gelenk eine Waschmaschinentür, dahinter der Schlauch.
+  // Je Haltung: linke, hintere und rechte Backe als Punkte vom Gelenk zur Spitze.
+  const JAWS = {
+    rest: [[[-9, 52], [-24, 40], [-26, 24], [-17, 11]], [[0, 48], [-1, 32], [-3, 16]], [[9, 52], [22, 40], [22, 24], [12, 11]]],
+    flat: [[[-9, 52], [-27, 43], [-33, 28], [-29, 12]], [[0, 48], [0, 28], [0, 8]], [[9, 52], [26, 43], [32, 28], [27, 12]]],
+    drum: [[[-9, 52], [-24, 40], [-25, 25], [-13, 15]], [[0, 48], [-1, 32], [-3, 16]], [[9, 52], [22, 40], [22, 24], [12, 11]]],
+    pinch: [[[-9, 52], [-28, 41], [-31, 25], [-22, 11]], [[0, 48], [-8, 34], [-15, 22]], [[9, 52], [14, 38], [4, 20], [-15, 9]]],
+    fist: [[[-9, 52], [-22, 43], [-20, 30], [-5, 25]], [[0, 48], [0, 36], [0, 28]], [[9, 52], [22, 43], [20, 30], [6, 24]]],
+    split: [[[-9, 52], [-20, 40], [-24, 22], [-30, 4]], [[0, 48], [0, 40], [0, 34]], [[9, 52], [19, 40], [22, 22], [27, 4]]],
+  };
+  function gripperHand(st, poseId, arm, s) {
+    const { main, trim } = st;
+    const ribs = (u, v) => [-1.7, -0.4, 0.9, 0.6, -0.3][Math.floor(v + 200) % 5];
+    s.push(textured(plate(0, 70, 106 + arm, 24, 26, trim, { open: true, bow: 2, lip: false }), ribs));
+    // Blech am Unterarm, mit Schrauben und einem Loch
+    s.push(plate(0, 96, 106 + arm, 38, 46, main, { open: true, bow: 3 }), plate(0, 96, 101, 40, 41, trim, { bow: 3 }));
+    for (const x of [-13, 0, 13]) s.push(ell(x, 106 - 3 * (1 - (x / 20) ** 2), 1.5, 1.5, trim, { bias: 1 }));
+    const jaw = (pts, r) => {
+      const [a, b] = pts.slice(-2);
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const at = (d) => [b[0] - ((b[0] - a[0]) / l) * d, b[1] - ((b[1] - a[1]) / l) * d];
+      s.push(finger(pts, (k) => r * (1.15 - k * 0.3), main, { detail: (d, q, total) => (Math.abs(d - total * 0.62) < 0.6 ? { edge: true } : { bias: Math.abs(q + 0.2) < 0.2 ? 0.7 : Math.sin(d * 2.1 + q * 5) > 0.86 ? -1.1 : 0 }) }));
+      s.push(cap(...at(5), ...b, r * 0.92, r * 0.72, 'black', { bias: 1 }));
+    };
+    const [left, mid, right] = JAWS[poseId];
+    jaw(mid, 4.2);
+    for (const [pts, k] of [[left, -1], [right, 1]]) {
+      const [x, y] = pts[1];
+      s.push(cap(k * 13, 70, (x + k * 13) / 2, (y + 70) / 2, 3, 3, 'black', { bias: 1.4 }), cap((x + k * 13) / 2, (y + 70) / 2, x, y, 1.7, 1.7, trim, { bias: 1 })); // Kolben
+      jaw(pts, 4.8);
+      s.push(ell(x, y, 3.4, 3.4, trim, { bias: 0.4 }), ell(x, y, 1.1, 1.1, 'black', { soft: true }));
+    }
+    // Die Tür: Ring, Glas, Wasser und Schaum
+    s.push(ell(0, 60, 17, 16.5, trim, { bias: 0.2 }), ell(0, 60, 12.4, 12, 'void'));
+    const wave = (u) => 60 + Math.sin(u * 0.75) * 1.3;
+    const inside = (u, v) => Math.hypot(u / 11.2, (v - 60) / 10.8) < 1;
+    s.push({ ramp: 'teal', at: (u, v) => (inside(u, v) && v > wave(u) ? { nx: 0, ny: 0, bias: v < wave(u) + 2 ? 2.4 : Math.sin(u * 2.3 + v * 1.7) > 0.9 ? 1.6 : 0 } : null) });
+    s.push(cap(-7, 55, -3.5, 51.5, 1, 1, 'foam', { soft: true, bias: 1 }), plate(0, 72.5, 76, 9, 9, main));
+  }
+
+  // Die Bord-KI hat keine Hand: Ihr Arm wirft einen Mauszeiger aus Licht. Je Haltung ein anderer, wie am Bildschirm.
+  const ARROW = [[0, 0], [0, 33], [7.6, 26.2], [13, 39], [19, 36.5], [13.6, 24], [23.5, 24]];
+  const arrows = (...turns) => { // Pfeile rundum, gemeinsam ein Vieleck
+    const all = [];
+    for (const deg of turns) { const a = (deg * Math.PI) / 180; for (const [x, y] of [[-4, -4], [-4, -14], [-11, -14], [0, -26], [11, -14], [4, -14], [4, -4]]) all.push([-3 + x * Math.cos(a) - y * Math.sin(a), 30 + x * Math.sin(a) + y * Math.cos(a)]); }
+    return all;
+  };
+  const moved = (x, y) => ARROW.map(([a, b]) => [a * 1.2 + x, b * 1.2 + y]);
+  const LIGHTS = { rest: moved(-19, 9), pinch: moved(-19, 9), drum: moved(-18, 12), fist: moved(-17, 15), flat: arrows(0, 90, 180, 270), split: arrows(90, 270) };
+  function cursorHand(st, poseId, arm, s) {
+    const { main, trim } = st;
+    // Lichtkegel, aus jedem zweiten Bildpunkt
+    s.push({ ramp: trim, at(u, v) {
+      const k = (62 - v) / 36;
+      if (k < 0 || k > 1 || Math.abs(u + k * 4) > 8 + k * 13 || (Math.floor(u + 100) + Math.floor(v + 100)) % 2 || Math.floor(v + 100) % 3 === 0) return null;
+      return { nx: 0, ny: 0, bias: -1.4 - k };
+    } });
+    const shape = LIGHTS[poseId];
+    const rim = poly(shape, trim, { span: 1e6 });
+    // Rand in Türkis, innen fast weiß, mit feinen Zeilen
+    s.push({ ramp: trim, at(u, v, px) {
+      const hit = rim.at(u, v, px);
+      if (!hit) return null;
+      const deep = [[2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]].every(([a, b]) => rim.at(u + a, v + b, px));
+      return { nx: 0, ny: 0, edge: hit.edge, bias: !deep ? 0.2 : Math.floor(v + 100) % 4 === 0 ? 1.5 : 2.6 };
+    } });
+    if (poseId === 'fist' || poseId === 'drum') for (const [x0, y0, x1, y1] of [[-22, 9, -27, 3], [-15, 7, -14, 0], [-25, 17, -32, 18]]) s.push(cap(x0, y0, x1, y1, 1.3, 1.3, 'coral', { soft: true, bias: 1 })); // Klick!
+    // Arm: schmal, mit Kugelgelenk, Häkeldeckchen als Manschette und Projektor an der Spitze
+    s.push(plate(0, 74, 106 + arm, 19, 27, main, { open: true, bow: 2 }), plate(0, 100, 106 + arm, 4, 5, trim, { open: true, bias: -0.3 }));
+    s.push({ ramp: 'foam', at(u, v, px) {
+      const low = 99 + Math.abs(Math.sin(u * 0.45)) * 5 - (u / 18) ** 2 * 2;
+      const top = 87 - (1 - (u / 15) ** 2) * 2;
+      const half = 13 + (v - 87) * 0.32;
+      if (v < top || v > low || Math.abs(u) > half) return null;
+      const hole = v > 91 && Math.abs(Math.sin(u * 0.9)) > 0.86 && Math.floor(v) % 4 < 2;
+      return { nx: (u / half) * 0.9, ny: 0, edge: low - v < px || half - Math.abs(u) < px || v - top < px, bias: hole ? -2 : 0.3 };
+    } });
+    s.push(ell(0, 76, 9.5, 8.5, 'steel', { bias: 0.3 }), plate(0, 62, 71, 27, 19, main, { bow: 2 }), ell(0, 61.5, 13, 4.4, 'steel'), ell(0, 61, 10, 2.9, trim, { soft: true, bias: 1.6 }));
+  }
+
+  // Alienhand: drei lange Finger und ein Daumen mit Saugnäpfen, dazwischen Schwimmhaut, auf dem Handrücken ein Auge.
+  function alienHand(st, pose, poseId, s) {
+    const { main } = st;
+    const scales = (u, v) => ((Math.floor(u + 100) + (Math.floor((v + 99) / 3) & 1) * 2) % 4 === 0 && Math.floor(v + 99) % 3 ? -0.45 : 0.1);
+    const roots = [[-12, 42], [0, 38], [12, 43]];
+    const lines = [0, 1, 3].map((i, k) => {
+      const [len, deg, bend] = pose.f[i];
+      const [x0, y0] = roots[k];
+      const pts = [[x0 * 0.8, y0 + 9], [x0, y0]];
+      let [x, y] = [x0, y0];
+      const size = len * (len > 16 ? [1.16, 1.12, 1.45][k] : 1.3);
+      for (let n = 1; n <= 6; n++) { // leicht geschwungen wie ein Fangarm
+        const a = ((deg * 1.2 + [-5, 0, 7][k] + bend * n * 0.5 + Math.sin(n * 1.15 + k) * 11) * Math.PI) / 180;
+        x += (Math.sin(a) * size) / 6;
+        y -= (Math.cos(a) * size) / 6;
+        pts.push([x, y]);
+      }
+      return pts;
+    });
+    const thumb = [[-8, 65], ...pose.t];
+    // Schwimmhaut, hängt zwischen den Fingern durch
+    const web = (a, b, sag) => {
+      const edge = [];
+      for (let n = 0; n <= 8; n++) { const t = n / 8; edge.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + Math.sin(t * Math.PI) * sag]); }
+      s.push(textured(poly([...edge, [b[0] * 0.5, 62], [a[0] * 0.5, 62]], 'coral', { span: 60, bias: -1.1 }), (u) => (Math.abs(Math.sin(u * 0.55)) > 0.93 ? -0.9 : 0)));
+    };
+    web(lines[0][5], lines[1][5], 7);
+    web(lines[1][5], lines[2][5], 7);
+    web(thumb[2], lines[0][3], 6);
+    const limbs = [...roots.map(([x, y]) => [x * 0.95, y + 5, x * 0.5, 66, 6, 7]), [0, 64, 0, 100, 12, 11], [-5, 67, pose.t[0][0] + 3, pose.t[0][1] + 3, 8, 6], [0, 48, 0, 62, 13, 13]];
+    const palm = blob(limbs, roots.map(([x, y]) => [x, y + 3, 4.6, 1.5]), main, { bevel: 11, detail: (u, v) => ({ bias: scales(u, v) }) });
+    s.push(palm);
+    const digit = (pts, r) => {
+      s.push(finger(pts, (t) => r * (1.12 - t * 0.5) + (t > 0.8 ? Math.sin(((t - 0.8) / 0.2) * Math.PI * 0.6) * 2.3 : 0), main, {
+        root: palm,
+        merge: pts === thumb ? 6 : 0,
+        detail(d, q, total) {
+          const end = total - d;
+          if (end < 4 && end > -6 && Math.hypot(q, (end - 0.6) / 3.6) < 0.72) return { ramp: 'coral', bias: Math.hypot(q, (end - 0.6) / 3.6) < 0.3 ? 1.8 : 0.5 };
+          for (const at of [0.34, 0.56, 0.74]) if (Math.hypot(d - total * at, q * 3.4) < 1.5) return { ramp: 'neon', bias: 1.2 };
+          return { bias: Math.floor(d) % 4 === 0 ? -0.6 : 0.1 };
+        },
+      }));
+    };
+    digit(thumb, st.r + 1);
+    for (const pts of lines.reverse()) digit(pts, st.r + 0.3);
+    for (const [x, y, r] of [[-12, 54, 1.5], [11, 52, 1.7], [13, 60, 1.2], [-8, 72, 1.5], [7, 75, 1.8], [-1, 81, 1.2]]) s.push(ell(x, y, r, r, 'neon', { soft: true, bias: 0.8 }));
+    // Das Auge blinzelt beim Trommeln und kneift sich bei der Faust zu.
+    s.push(ell(0, 58, 9.4, 6.6, main, { bias: -0.9 }));
+    if (poseId === 'fist' || poseId === 'drum') s.push(cap(-7, 58, 0, 60, 0.9, 0.9, 'black', { soft: true }), cap(0, 60, 7, 58, 0.9, 0.9, 'black', { soft: true }));
+    else s.push(ell(0, 58, 7.6, 4.8, 'brass', { bias: 1.3 }), ell(0, 58, 1.5, 4.5, 'black', { soft: true, bias: -2 }), ell(-3, 56, 1.3, 1, 'shirt', { soft: true, bias: 2 }));
   }
 
   // Punkte eines Fingers: drei Glieder, an jedem Gelenk um bend Grad geknickt, die Knicke sind abgerundet.
@@ -202,6 +335,8 @@ globalThis.BJ = globalThis.BJ || {};
     const { f, t, open = t } = POSES[poseId];
     const pose = { f, t: st.armor || st.bone ? t : open };
     const s = [];
+    if (st.gripper) { gripperHand(st, poseId, arm, s); return s; }
+    if (st.cursor) { cursorHand(st, poseId, arm, s); return s; }
     if (st.armor) {
       s.push(textured(plate(0, 106, 106 + arm, 30, 38, st.main, { open: true }), mail));
       s.push(plate(0, 100, 134, 29, 35, st.main, { bow: 5 }));
@@ -210,6 +345,7 @@ globalThis.BJ = globalThis.BJ || {};
       return s;
     }
     if (st.claw) clawHand(st, pose, s);
+    else if (st.alien) alienHand(st, pose, poseId, s);
     else if (st.hook) hookHand(st, poseId, s);
     else if (st.bone) boneHand(st, pose, s);
     else skinHand(st, pose, s);

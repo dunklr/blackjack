@@ -316,7 +316,7 @@ globalThis.BJ = globalThis.BJ || {};
     host: { name: 'Astronaut Milo', short: 'Milo', draw: milo },
     rivals: [
       {
-        name: 'Rostbert', short: 'Rostbert', draw: rostbert, hand: { main: 'rust', trim: 'steel', armor: true, r: 4.8 },
+        name: 'Rostbert', short: 'Rostbert', draw: rostbert, hand: { main: 'rust', trim: 'steel', gripper: true },
         lines: {
           start: ['Kochwäsche oder Karten?', 'Ich war mal eine Waschmaschine. Lach nicht.'],
           win: ['Sauber gewonnen.', 'Dich habe ich durchgeschleudert.', 'Vorwaschgang beendet.'],
@@ -334,7 +334,7 @@ globalThis.BJ = globalThis.BJ || {};
         },
       },
       {
-        name: 'Ulumo Vierhand', short: 'Ulumo', draw: ulumo, hand: { main: 'violet', sleeve: 'teal', r: 4.4 },
+        name: 'Ulumo Vierhand', short: 'Ulumo', draw: ulumo, hand: { main: 'violet', sleeve: 'teal', alien: true, r: 4.4 },
         lines: {
           start: ['Zwei Hände spielen, zwei trinken.', 'Mein drittes Auge schaut weg. Versprochen.'],
           win: ['Dafür klatsche ich doppelt.', 'Meine Kiemen kribbeln vor Freude.', 'Vier Daumen hoch. Für mich.'],
@@ -343,7 +343,7 @@ globalThis.BJ = globalThis.BJ || {};
         },
       },
       {
-        name: 'Bord-KI ILSE', short: 'ILSE', draw: ilse, hand: { main: 'suit', trim: 'neon', armor: true, r: 4.6 },
+        name: 'Bord-KI ILSE', short: 'ILSE', draw: ilse, hand: { main: 'suit', trim: 'neon', cursor: true },
         lines: {
           start: ['Setz dich gerade hin, Kind.', 'Ich steuere hier auch die Luft. Nur so.'],
           win: ['Das habe ich berechnet, Schätzchen.', 'Iss etwas, dann spielst du besser.', 'Ich rechne schon seit gestern mit dir.'],

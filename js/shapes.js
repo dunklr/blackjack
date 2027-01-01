@@ -224,23 +224,27 @@ globalThis.BJ = globalThis.BJ || {};
     };
   };
 
-  const poly = (pts, ramp, o = {}) => ({
-    ramp,
-    at(u, v, px) {
-      let inside = false;
-      let near = 1e9;
-      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const [xi, yi] = pts[i];
-        const [xj, yj] = pts[j];
-        if (yi > v !== yj > v && u < ((xj - xi) * (v - yi)) / (yj - yi) + xi) inside = !inside;
-        const t = Math.max(0, Math.min(1, ((u - xi) * (xj - xi) + (v - yi) * (yj - yi)) / ((xj - xi) ** 2 + (yj - yi) ** 2)));
-        near = Math.min(near, Math.hypot(u - xi - (xj - xi) * t, v - yi - (yj - yi) * t));
-      }
-      if (!inside) return null;
-      const span = o.span || 40;
-      return { nx: Math.max(-0.9, Math.min(0.9, (u - (o.cx || 0)) / span)), ny: o.ny || 0, edge: !o.soft && near < px, bias: o.bias };
-    },
-  });
+  const poly = (pts, ramp, o = {}) => {
+    const box = [0, 1].map((k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))]);
+    return {
+      ramp,
+      at(u, v, px) {
+        if (u < box[0][0] || u > box[0][1] || v < box[1][0] || v > box[1][1]) return null;
+        let inside = false;
+        let near = 1e9;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          const [xi, yi] = pts[i];
+          const [xj, yj] = pts[j];
+          if (yi > v !== yj > v && u < ((xj - xi) * (v - yi)) / (yj - yi) + xi) inside = !inside;
+          const t = Math.max(0, Math.min(1, ((u - xi) * (xj - xi) + (v - yi) * (yj - yi)) / ((xj - xi) ** 2 + (yj - yi) ** 2)));
+          near = Math.min(near, Math.hypot(u - xi - (xj - xi) * t, v - yi - (yj - yi) * t));
+        }
+        if (!inside) return null;
+        const span = o.span || 40;
+        return { nx: Math.max(-0.9, Math.min(0.9, (u - (o.cx || 0)) / span)), ny: o.ny || 0, edge: !o.soft && near < px, bias: o.bias };
+      },
+    };
+  };
 
   // Verändert die Helligkeit einer Form nach Position: Kettengeflecht, Falten, Maserung.
   const textured = (shape, fn) => ({
