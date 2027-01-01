@@ -117,21 +117,22 @@ Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim
 | `js/dice.js` | Zeichnet Würfel, Becher und Deckel |
 | `js/shapes.js` | Pixel-Zeichner und Farbreihen |
 | `js/hands.js` | Spieler- und Gegnerhände als Gelenkmodell |
-| `js/rivals.js` | Setzt die Brustbilder der Gegner zusammen |
+| `js/rivals.js` | Flächenzeichner und Baukasten für die Brustbilder der Gegner |
+| `js/figures/` | Gegner und Bank je Stil, mit Blinzeln und Sprechen |
 | `js/cards.js` | Kartenaufbau, Ziffern und Figuren |
 | `js/scene.js` | Layout und Zeichenschleife |
 | `js/music.js` | Hintergrundmusik je Stil: eigene Noten und Instrumente |
 | `js/sound.js` | Klänge, im Browser erzeugt |
 | `offline.js` | Service Worker: Spiel auf dem Gerät ablegen und aktualisieren |
 | `js/main.js` | Ablauf, Animationen, Bedienung, Stilwechsel |
-| `js/styles/` | Ein Paket je Stil: Hand, Gegner, Räume, Tisch, Karten, Münzen, Texte |
+| `js/styles/` | Ein Paket je Stil: Hand, Namen und Sprüche der Gegner, Räume, Tisch, Karten, Münzen, Texte |
 
 Alle Grafiken im Spiel entstehen im Code. Die einzige Bilddatei ist `icon.png`, das Symbol für den Homescreen, gerendert aus denselben Karten und derselben Hand.
 
 ### Neuer Stil
 
 1. `js/styles/casino.js` kopieren, `id` und `label` ändern und unter der nächsten freien Nummer in `BJ.STYLES` eintragen.
-2. Die Datei in `index.html` nach den anderen Stilen einbinden. Der Eintrag im Stilmenü entsteht von selbst.
+2. Figuren in `js/figures/` anlegen (vier Gegner und `bank`) und beide Dateien in `index.html` einbinden, die Figuren vor dem Stil. Der Eintrag im Stilmenü entsteht von selbst.
 3. In `js/music.js` ein Stück unter derselben `id` eintragen.
 4. Farben der Bedienung bei Bedarf in `css/style.css` unter `[data-style='…']` anpassen.
 

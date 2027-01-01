@@ -218,7 +218,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { style, kit } = this;
       if (!kit.rivals[index]) {
         const { draw, hand } = index === BANK ? style.bank : style.rivals[index];
-        kit.rivals[index] = { bust: BJ.makeRival(draw()), hand: hand && BJ.makeHand(hand, 'pinch', { angle: Math.PI + 0.12, scale: 0.8, arm: 40 }) };
+        kit.rivals[index] = { bust: BJ.makeRival(draw), hand: hand && BJ.makeHand(hand, 'pinch', { angle: Math.PI + 0.12, scale: 0.8, arm: 40 }) };
       }
       return kit.rivals[index];
     }
