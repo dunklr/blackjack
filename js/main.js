@@ -766,7 +766,7 @@
     style: () => style,
     setBusy: (on) => { busy = on; },
     leave: showTitle, who,
-    called: (seat) => who(seat).name || called(style.rivals[who(seat).figure]),
+    called: (seat) => who(seat).name || called(BJ.figureOf(style, who(seat).figure)),
   };
   const roulette = BJ.rouletteTable(kit);
   const poker = BJ.pokerTable(kit);

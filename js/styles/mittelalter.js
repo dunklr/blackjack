@@ -2,7 +2,7 @@
 globalThis.BJ = globalThis.BJ || {};
 {
   const { Pix, RAMPS, raster, ell, cap, plate, blob, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY, propX } = BJ;
-  const { wirt, moench, ritter, tod, bank } = BJ.FIGURES.mittelalter;
+  const { wirt, moench, ritter, tod, bank, falk } = BJ.FIGURES.mittelalter;
 
   // --- Räume und Tisch ---
   const THEMES = [
@@ -326,6 +326,7 @@ globalThis.BJ = globalThis.BJ || {};
     label: 'Mittelalter',
     hand: { main: 'steel', trim: 'brass', armor: true, r: 5.1 },
     bank: { draw: bank },
+    host: { name: 'Ritter Falk', short: 'Falk', draw: falk },
     rivals: [
     {
       name: 'Wirt Kunibert', short: 'Wirt', der: true, draw: wirt, hand: { main: 'skin', sleeve: 'linen', r: 4.8 },
@@ -346,7 +347,7 @@ globalThis.BJ = globalThis.BJ || {};
       },
     },
     {
-      name: 'Der Schwarze Ritter', short: 'Ritter', der: true, draw: ritter, hand: { main: 'black', trim: 'red', armor: true, r: 4.7 },
+      name: 'Der Schwarze Ritter', short: 'Ritter', der: true, draw: ritter, hand: { main: 'nightsteel', trim: 'brass', armor: true, r: 4.7 },
       lines: {
         start: ['Dein Banner fällt heute.', 'Zieh. Die Karten, meine ich.'],
         win: ['Schwach.', 'Dein Harnisch klappert vor Angst.', 'Das war erst der Anfang.'],

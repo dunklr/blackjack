@@ -481,7 +481,7 @@ globalThis.BJ = globalThis.BJ || {};
         scene.hand.pose = 'fist';
       } else if (inPlay && gain[0] < 0) {
         sound.lose();
-        if (top) talk(top, 'win', game.style().rivals[game.who(top).figure].lines);
+        if (top) talk(top, 'win', BJ.figureOf(game.style(), game.who(top).figure).lines);
       }
       await wait(shown ? 700 : 300);
       await handOver(winners);

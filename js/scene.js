@@ -4,6 +4,8 @@ globalThis.BJ = globalThis.BJ || {};
   const { CARD_W, CARD_H } = BJ;
 
   const BANK = 4; // Figur der Bank, nach den vier Gegnern
+  const { HOST } = BJ; // Figur des Gastgebers am gemeinsamen Tisch, ihre Hand ist die des Stils
+  const figureOf = (style, index) => (index === BANK ? style.bank : index === HOST ? style.host : style.rivals[index]);
   const BEAT = 110; // ms je Bild von Flammen, Mündern und Zittern
 
   // clear: Streifen am oberen Rand in CSS-Pixeln, der frei bleiben muss (Statusleiste, siehe --clear-top)
@@ -172,7 +174,7 @@ globalThis.BJ = globalThis.BJ || {};
       this.wheel = null; // Roulette: { rot, ball, win }, ersetzt Stapel und Karten
       this.covered = false; // das Setzfeld verdeckt den Tisch
       this.shape = ''; // Aufteilung des Tisches, siehe layout
-      this.guests = null; // alle Gegner hinter dem Tisch, je { index, x }; BANK ist die Bank
+      this.guests = null; // alle Gegner hinter dem Tisch, je { index, x }; BANK ist die Bank, HOST der Gastgeber
       this.heads = []; // kleine Köpfe am Tischrand, je { index, x, y }
       this.speaker = 0; // Wer von ihnen gerade spricht
       this.drawn = null; // wofür Hintergrund und Tisch zuletzt gezeichnet wurden, siehe setRival
@@ -236,7 +238,7 @@ globalThis.BJ = globalThis.BJ || {};
     rivalArt(index) {
       const { style, kit } = this;
       if (!kit.rivals[index]) {
-        const { draw, hand } = index === BANK ? style.bank : style.rivals[index];
+        const { draw, hand } = figureOf(style, index);
         kit.rivals[index] = { bust: BJ.makeRival(draw), hand: hand && BJ.makeHand(hand, 'pinch', { angle: Math.PI + 0.12, scale: 0.8, arm: 40 }) };
       }
       return kit.rivals[index];
@@ -391,5 +393,5 @@ globalThis.BJ = globalThis.BJ || {};
     }
   }
 
-  Object.assign(BJ, { BEAT, BANK, Scene, slot, stackSpot, coinSpot, MAX_COINS, dithered, wallXs, wallY, lampX, lampY, propX });
+  Object.assign(BJ, { BEAT, BANK, figureOf, Scene, slot, stackSpot, coinSpot, MAX_COINS, dithered, wallXs, wallY, lampX, lampY, propX });
 }

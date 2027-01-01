@@ -2,13 +2,13 @@
 globalThis.BJ = globalThis.BJ || {};
 {
   const { Pix, RAMPS, raster, ell, cap, plate, blob, poly, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY, propX } = BJ;
-  const { smutje, wiebke, blacky, ebbe, bank } = BJ.FIGURES.piraten;
+  const { smutje, wiebke, blacky, ebbe, bank, jasper } = BJ.FIGURES.piraten;
 
   Object.assign(RAMPS, {
     bilge: ['#0d0a0f', '#1e1519', '#372521', '#553a2b', '#785438', '#a67a4e'],
     sail: ['#06101c', '#0c2033', '#12324c', '#1a4564', '#2c6484', '#5c97ad'],
     navy: ['#070a18', '#101732', '#1c2850', '#2c3d72', '#47609a', '#7e9ac8'],
-    cocoa: ['#22100f', '#452019', '#6d3626', '#955037', '#bd7650', '#e0a478'],
+    cocoa: ['#1a0c0e', '#331a14', '#4e2c1e', '#6c4029', '#8c583a', '#b88458'],
     copper: ['#23100c', '#4c2012', '#7c361a', '#aa5424', '#d07c38', '#f0ae64'],
     ropes: ['#24170f', '#59401f', '#8c6a38', '#b8925a', '#dcbd84', '#f6e4b8'],
     macaw: ['#26060c', '#641019', '#9c1c22', '#cf3229', '#ee5c3c', '#ff9c70'],
@@ -392,6 +392,7 @@ globalThis.BJ = globalThis.BJ || {};
     label: 'Piratenschiff',
     hand: { main: 'skin', sleeve: 'linen', stripes: 'red', band: 'leather', tattoo: true, trim: 'brass', r: 5 },
     bank: { draw: bank },
+    host: { name: 'Freibeuter Jasper', short: 'Jasper', draw: jasper },
     rivals: [
       { name: 'Smutje Pökel', short: 'Smutje', der: true, draw: smutje, hand: { main: 'skin', sleeve: 'linen', stripes: 'navy', r: 4.9 },
         lines: {
@@ -414,7 +415,7 @@ globalThis.BJ = globalThis.BJ || {};
           lose: ['Schummler! Schummler!', 'Das petz ich dem Kapitän!', 'Krah! Meine schönen Kekse!'],
           push: ['Langweilig! Krah!'],
         } },
-      { name: 'Kapitän Ebbe', short: 'Ebbe', draw: ebbe, hand: { main: 'steel', sleeve: 'drowned', cuff: 'verdigris', trim: 'verdigris', hook: true, r: 4 },
+      { name: 'Kapitän Ebbe', short: 'Ebbe', draw: ebbe, hand: { main: 'ghost', sleeve: 'drowned', cuff: 'verdigris', trim: 'verdigris', hook: true, r: 4 },
         lines: {
           start: ['Mein Schiff sank. Ich spielte weiter.', 'Setz dich. Hier unten ist noch Platz.'],
           win: ['Die See holt sich alles zurück.', 'Kalt, nicht wahr?', 'Willkommen in der Mannschaft.'],

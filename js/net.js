@@ -5,6 +5,7 @@ globalThis.BJ = globalThis.BJ || {};
 {
   const VERSION = 10; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
   const SEATS = 5;
+  BJ.HOST = 5; // Figur des Spielleiters, nach den vier Gegnern und der Bank
   const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // ohne 0, O, 1, I und L
   const CODE = 5;
   const NAME = 10;
@@ -217,12 +218,12 @@ globalThis.BJ = globalThis.BJ || {};
       return this.isHost ? [{ seat: 0, name: this.name, on: true }, ...this.guests.map((g) => ({ seat: g.seat, name: g.name, on: this.human(g.seat) }))] : this.players;
     }
     get hostName() { return this.roster[0]?.name || (BJ.T || String)('Der Spielleiter'); }
-    // local: Platz aus deiner Sicht, du bist 0. Die Figur des eigenen Platzes ist frei, die bekommt bei einem Gast der Spielleiter.
+    // local: Platz aus deiner Sicht, du bist 0. Jeder Platz hat seine feste Figur, alle sehen dieselbe. Der Spielleiter sitzt auf Platz 0 und ist HOST, nur er selbst hat -1, die Hand des Stils.
     who(local) {
       const me = Math.max(0, this.me);
       const seat = (local + me) % SEATS;
       const p = this.roster.find((x) => x.seat === seat);
-      return { figure: (seat || me) - 1, name: p?.name || '', away: !!p && !p.on };
+      return { figure: seat || !me ? seat - 1 : BJ.HOST, name: p?.name || '', away: !!p && !p.on };
     }
 
     // --- Spielleiter ---

@@ -2,7 +2,7 @@
 // Farbreihen von dunkel nach hell. Wer links sitzt, schaut nach rechts (mirrored), wer rechts sitzt, nach links, die Bank zu dir.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { ell, lines, dots, two, mirrored, faceSide, bodySide, faceFront, bodyFront, vest, collar } = BJ.PORTRAIT;
+  const { ell, sym, lines, dots, two, mirrored, faceSide, bodySide, faceFront, bodyFront, vest, collar } = BJ.PORTRAIT;
   const f = { s: false }; // gerade Kanten
   const SKIN = ['#2a0f16', '#7a3430', '#bd6a4a', '#eaa370', '#ffdca4'];
   const LINEN = ['#2e2430', '#6c5a5a', '#a8937c', '#e2d0a8', '#fff6d8'];
@@ -97,5 +97,25 @@ globalThis.BJ = globalThis.BJ || {};
     a.hull();
   }
 
-  (BJ.FIGURES ||= {}).mittelalter = { wirt, moench, ritter, tod, bank };
+  // Die Figur des Gastgebers am gemeinsamen Tisch, passend zur Panzerhand: offener Helm, damit ihn niemand mit dem Schwarzen Ritter verwechselt
+  const falk = (a) => {
+    a.down = 5;
+    const M = ['#1c2034', '#454d6d', '#7480a0', '#adbacb', '#eef4f0'], BLUE = ['#0c1430', '#1c2f64', '#30549c', '#5c88cc', '#a4c8f0'], BLOND = ['#4a2818', '#8a5828', '#c89040', '#f0c868', '#fff0a8'];
+    a.wear({ skin: [PALE], metal: [M, GOLD], cloth: [BLUE], hair: [BLOND] });
+    bodyFront(a, BLUE, { w: 36, y: 70 });
+    for (let i = 0; i < 8; i++) { const w = i * Math.PI / 4; a.L([[Math.cos(w) * 6, 93 + Math.sin(w) * 6], [Math.cos(w) * 9.5, 93 + Math.sin(w) * 9.5]], 1.6, GOLD[w > 2 && w < 5 ? 3 : 2], f); } a.F(ell(0, 93, 5), GOLD[2]); a.F(ell(-1, 92, 3), GOLD[3]);
+    two((k) => { const c = k < 0 ? [M[3], M[4], M[2], GOLD[3]] : [M[2], M[3], M[1], GOLD[2]]; a.F([[k * 17, 72], [k * 29, 66], [k * 42, 73], [k * 47, 86], [k * 42, 92], [k * 24, 90], [k * 18, 82]], c[0], f); a.F([[k * 17, 72], [k * 29, 66], [k * 42, 73], [k * 45, 80], [k * 30, 73], [k * 19, 77]], c[1], f); a.F([[k * 25, 91], [k * 44, 92], [k * 46, 112], [k * 27, 112]], c[2], f); a.L([[k * 18, 82], [k * 24, 90], [k * 42, 92], [k * 47, 86]], 1.8, c[3], f); });
+    a.F(sym([[0, 2], [12, 5], [20, 15], [22, 32], [21, 54], [15, 66], [0, 70]]), M[1], f); faceFront(a, PALE, { wd: 0.94, nose: 1.1, iris: '#3c70b0', brow: BLOND[1], tilt: 0.6, chin: 1, ears: false });
+    a.F([[-14, 30], [-12, 20], [12, 20], [14, 32], [9, 26], [4, 29], [-1, 25], [-6, 30], [-10, 27]], BLOND[2], f); a.F([[-14, 30], [-12, 20], [-2, 20], [-7, 24], [-10, 27]], BLOND[3], f);
+    // Kettenkragen, Wangenplatten, Helm mit hochgeklapptem Visier
+    const ml = [[-19, 52], [-14, 60], [-5, 65], [5, 65], [14, 60], [19, 52], [25, 73], [0, 83], [-25, 73]]; const mm = a.F(ml, M[1], f); for (let y = 54; y < 83; y += 2) for (let x = -25; x < 25; x += 3) a.R(x + (y % 4 ? 1 : 0), y, 1, 1, x < 2 ? M[4] : M[3], mm);
+    two((k) => { a.F([[k * 13, 22], [k * 21, 22], [k * 22, 44], [k * 18, 58], [k * 10, 61], [k * 14, 46]], k < 0 ? M[3] : M[1], f); a.L([[k * 13, 24], [k * 14.5, 44], [k * 10, 60]], 1.4, GOLD[k < 0 ? 3 : 1], f); });
+    a.F(sym([[0, 1], [12, 4], [20, 13], [22, 24], [14, 22], [0, 20]]), M[2], f); a.F([[-22, 24], [-20, 13], [-12, 4], [-2, 2], [-9, 9], [-13, 22]], M[3], f); a.F([[6, 2], [12, 4], [20, 13], [22, 24], [14, 22], [10, 10]], M[1], f);
+    a.F([[-24, 22], [-23, 11], [-14, 1], [0, -3], [14, 1], [23, 11], [24, 22], [12, 16], [0, 14], [-12, 16]], M[2], f); a.F([[-24, 22], [-23, 11], [-14, 1], [0, -3], [-2, 3], [-12, 7], [-19, 15]], M[4], f); a.F([[2, -2], [14, 1], [23, 11], [24, 22], [14, 16], [8, 8]], M[1], f);
+    a.L([[-24, 22], [-12, 16.5], [0, 14.5], [12, 16.5], [24, 22]], 1.6, GOLD[2], f); two((k) => { a.L([[k * 3, 9], [k * 9, 10], [k * 16, 13]], 1.6, '#0c0e1a', f); a.F(ell(k * 21, 24, 3.2), GOLD[k < 0 ? 3 : 2]); a.R(k * 21 - 1, 23, 2, 2, GOLD[0]); [[4, 4], [8, 5], [12, 7]].forEach(([x, y]) => a.R(k * x - 1, y, 1, 1, M[0])); });
+    lines(a, M[1], [-20, 30, -19, 42], [-38, 80, -30, 77, -21, 80], [-42, 98, -28, 97], [-43, 104, -29, 103]); lines(a, M[0], [38, 80, 30, 77, 21, 80], [42, 98, 28, 97], [43, 104, 29, 103]); lines(a, M[4], [-16, 8, -10, 3], [-43, 84, -40, 77]);
+    lines(a, BLUE[1], [-14, 82, -16, 98], [-20, 88, -21, 98]); lines(a, BLUE[0], [14, 84, 16, 98]); two((k) => a.R(k < 0 ? -33 : 31, 85, 2, 2, GOLD[3])); dots(a, PALE[1], [-5, 57], [-3, 58], [-1, 57], [-7, 56]); a.hull();
+  };
+
+  (BJ.FIGURES ||= {}).mittelalter = { wirt, moench, ritter, tod, bank, falk };
 }

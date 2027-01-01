@@ -758,7 +758,7 @@ test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem
     BJ.Scene.prototype.render = function spied(now) {
       render.call(this, now);
       const own = this.figure < 0 ? this.style.hand : this.style.rivals[this.figure].hand;
-      const last = window.hand = { figure: this.figure, style: this.style.id, fits: this.kit.hand === this.kit.hands[this.figure], main: own.main };
+      const last = window.hand = { figure: this.figure, style: this.style.id, fits: this.kit.hand === this.kit.hands[this.figure], main: own.main, others: [...this.guests || [], ...this.heads].map((g) => g.index).filter((i) => i !== BJ.BANK).sort().join() };
       return last;
     };
   });
@@ -772,6 +772,8 @@ test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem
     if (game !== 'arsch') { await h.press('showTable'); await pickGame(h, game); }
     await until(all, async () => (await Promise.all(all.map(look))).every((s) => s.view === game));
     await until(all, async () => String(await figures()) === '-1,0,1', 30);
+    // Die Gäste sehen den Gastgeber als seine eigene Figur, niemand sitzt doppelt da.
+    if (game !== 'roulette') await until(all, async () => String(await Promise.all(all.map((g) => g.page.evaluate(() => window.hand.others.replaceAll(',', ''))))) === '0123,1235,0235', 30);
   }
   // Stilwechsel mitten im Spiel: dieselbe Figur, andere Hand
   await b.nextStyle();

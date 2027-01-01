@@ -117,7 +117,7 @@ Die Regeln stehen gesammelt in `KNACK_RULES` in `js/knack.js`. Die Gegner bekomm
 
 ### Mit Freunden
 
-Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter **Mit Freunden** einen Tisch, die anderen treten mit dem fünfstelligen Code oder über den Einladungslink bei, auch mitten in der Runde. Wer den Tisch geöffnet hat, startet jede Runde und kann unter **Tisch** ein anderes Spiel auswählen und starten, ohne dass jemand neu beitreten muss. Das gewählte Spiel beginnt dann für alle von vorn. Jeder Gast spielt mit der Hand der Figur, als die ihn die anderen sehen. Freie Plätze spielt der Computer, ebenso für alle, die länger als 15 Sekunden weg sind (beim Roulette spielt er nicht mit). Blackjack läuft gemeinsam nicht als Duell, sondern alle gegen die Bank, nach Kasinoregeln. Wer dabei pleite geht, entscheidet vor der nächsten Runde, ob er mit 100 wieder mitspielt oder zuschaut, bis ein anderes Spiel drankommt. Serien, Rekorde und die Spielstände von allein bleiben unberührt.
+Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter **Mit Freunden** einen Tisch, die anderen treten mit dem fünfstelligen Code oder über den Einladungslink bei, auch mitten in der Runde. Wer den Tisch geöffnet hat, startet jede Runde und kann unter **Tisch** ein anderes Spiel auswählen und starten, ohne dass jemand neu beitreten muss. Das gewählte Spiel beginnt dann für alle von vorn. Jeder Platz hat in jedem Stil seine feste Figur samt passender Hand: Wer den Tisch geöffnet hat, ist Ritter Falk, Agent Nachtigall, Astronaut Milo oder Freibeuter Jasper, die Gäste sind die vier Gegner. Freie Plätze spielt der Computer, ebenso für alle, die länger als 15 Sekunden weg sind (beim Roulette spielt er nicht mit). Blackjack läuft gemeinsam nicht als Duell, sondern alle gegen die Bank, nach Kasinoregeln. Wer dabei pleite geht, entscheidet vor der nächsten Runde, ob er mit 100 wieder mitspielt oder zuschaut, bis ein anderes Spiel drankommt. Serien, Rekorde und die Spielstände von allein bleiben unberührt.
 
 - **Spielleiter** ist, wer den Tisch geöffnet hat. Nur sein Gerät kennt alle Karten, prüft jeden Zug und schickt jedem Gast nur dessen eigene Sicht (`sightFor` in `js/arschtable.js`). Ist er weg, wartet das Spiel. Nach dem Neuladen geht es mit **Zurück an Tisch …** weiter, bis zu zwölf Stunden lang.
 - **Verbindung** (`js/net.js`): MQTT über WebSocket, gleichzeitig über drei öffentliche Vermittler (`RELAYS`: test.mosquitto.org, broker.emqx.io, broker.hivemq.com). Kein Konto, keine Kosten, aber auch keine Zusage der Betreiber, dass sie laufen. Es genügt, wenn einer erreichbar ist. Es gibt keine direkte Verbindung zwischen den Geräten, deshalb klappt es auch im Mobilfunk.
@@ -163,7 +163,7 @@ Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim
 | `js/shapes.js` | Pixel-Zeichner und Farbreihen |
 | `js/hands.js` | Spieler- und Gegnerhände als Gelenkmodell |
 | `js/rivals.js` | Flächenzeichner und Baukasten für die Brustbilder der Gegner |
-| `js/figures/` | Gegner und Bank je Stil, mit Blinzeln und Sprechen |
+| `js/figures/` | Gegner, Bank und Figur des Gastgebers je Stil, mit Blinzeln und Sprechen |
 | `js/cards.js` | Kartenaufbau, Ziffern und Figuren |
 | `js/scene.js` | Layout und Zeichenschleife |
 | `js/music.js` | Hintergrundmusik je Stil: eigene Noten und Instrumente |
@@ -177,7 +177,7 @@ Alle Grafiken im Spiel entstehen im Code. Die einzige Bilddatei ist `icon.png`, 
 ### Neuer Stil
 
 1. `js/styles/casino.js` kopieren, `id` und `label` ändern und unter der nächsten freien Nummer in `BJ.STYLES` eintragen.
-2. Figuren in `js/figures/` anlegen (vier Gegner und `bank`) und beide Dateien in `index.html` einbinden, die Figuren vor dem Stil. Der Eintrag im Stilmenü entsteht von selbst.
+2. Figuren in `js/figures/` anlegen (vier Gegner, `bank` und `host`, die Figur des Gastgebers, deren Hand die des Stils ist) und beide Dateien in `index.html` einbinden, die Figuren vor dem Stil. Der Eintrag im Stilmenü entsteht von selbst.
 3. In `js/music.js` ein Stück unter derselben `id` eintragen.
 4. Farben der Bedienung bei Bedarf in `css/style.css` unter `[data-style='…']` anpassen.
 

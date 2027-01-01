@@ -37,6 +37,16 @@ test('Gäste bekommen der Reihe nach Plätze, der fünfte Gast passt nicht mehr 
   assert.equal(late.why, 'voll');
 });
 
+test('Jeder Platz hat eine feste Figur, alle sehen für dieselbe Person dieselbe', async () => {
+  const all = await table(['Eva', 'Tom', 'Ida']);
+  await until(() => all.every((r) => r.roster.length === 4));
+  const wanted = { Max: BJ.HOST, Eva: 0, Tom: 1, Ida: 2, '': 3 };
+  for (const r of all) {
+    for (const local of [1, 2, 3, 4]) { const { name, figure } = r.who(local); assert.equal(figure, wanted[name], `${r.name} sieht ${name}`); }
+    assert.equal(r.who(0).figure, r.isHost ? -1 : wanted[r.name], 'eigene Hand');
+  }
+});
+
 test('Jeder Gast bekommt nur seine Sicht, die Vermittler sehen keinen Klartext', async () => {
   const [host, a, b] = await table(['Eva', 'Tom']);
   host.snapshot = (seat) => ({ view: `geheim${seat}` });

@@ -52,7 +52,7 @@ globalThis.BJ = globalThis.BJ || {};
     const pts = [[0, 74], [0, 52], [7, 38], [9, 24], [1, 11], [-10, 9], [-19, 15], [-21, 25]]
       .map(([x, y]) => [x * Math.cos(a) - (y - 72) * Math.sin(a), 72 + down + x * Math.sin(a) + (y - 72) * Math.cos(a)]);
     s.push(finger(pts, (t) => 5.6 - t * 4.2, st.main, { detail: () => ({ bias: 0.5 }) }));
-    s.push(plate(0, 66, 74, 17, 21, 'brass', { bow: 2, bias: 0.4 }), plate(0, 73, 90, 25, 29, 'leather', { bow: 2, bias: 0.3 }));
+    s.push(plate(0, 66, 74, 17, 21, st.trim, { bow: 2, bias: 0.4 }), plate(0, 73, 90, 25, 29, st.sleeve, { bow: 2, bias: 0.3 }));
   }
 
   // Punkte eines Fingers: drei Glieder, an jedem Gelenk um bend Grad geknickt, die Knicke sind abgerundet.

@@ -2,7 +2,7 @@
 globalThis.BJ = globalThis.BJ || {};
 {
   const { Pix, RAMPS, raster, ell, cap, poly, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY, propX } = BJ;
-  const { marcel, valentina, krall, zero, bank } = BJ.FIGURES.casino;
+  const { marcel, valentina, krall, zero, bank, nachtigall } = BJ.FIGURES.casino;
 
   Object.assign(RAMPS, {
     tux: ['#040509', '#0c0e16', '#161925', '#242938', '#383f52', '#596179'],
@@ -15,7 +15,8 @@ globalThis.BJ = globalThis.BJ || {};
     glass: ['#1b2f36', '#365660', '#5d8b92', '#92bfc2', '#c9e7e4', '#f6fffb'],
     olive: ['#12180b', '#2b371a', '#46572a', '#66793b', '#8d9f57', '#bccb88'],
     silver: ['#25272f', '#4f5462', '#7f8696', '#aeb4c0', '#d6dae0', '#ffffff'],
-    uniform: ['#0c120f', '#1a2620', '#2a3b31', '#3e5546', '#587360', '#829c86'],
+    uniform: ['#0c1a14', '#1c3226', '#284434', '#3c5c44', '#64845c', '#a4bc84'],
+    tan: ['#351521', '#74303a', '#a8564e', '#d07e68', '#ea9c7c', '#ffd8b4'],
     rose: ['#3a1622', '#7c3a40', '#b8685c', '#e09a80', '#f5c7a6', '#ffe6cd'],
   });
 
@@ -360,9 +361,10 @@ globalThis.BJ = globalThis.BJ || {};
     label: 'Agenten-Casino',
     hand: { ...skinHand, watch: true, r: 4.9 },
     bank: { draw: bank },
+    host: { name: 'Agent Nachtigall', short: 'Nachtigall', draw: nachtigall },
     rivals: [
       {
-        name: 'Croupier Marcel', short: 'Marcel', draw: marcel, hand: { ...skinHand, sleeve: 'shirt', r: 4.3 },
+        name: 'Croupier Marcel', short: 'Marcel', draw: marcel, hand: { main: 'tan', sleeve: 'shirt', r: 4.3 },
         lines: {
           start: ['Faites vos jeux, der Herr.', 'Ihr Wagen steht im Halteverbot.'],
           win: ['Die Bank dankt.', 'Bedauerlich. Noch ein Spiel?', 'Rien ne va plus.'],
@@ -371,7 +373,7 @@ globalThis.BJ = globalThis.BJ || {};
         },
       },
       {
-        name: 'Contessa Valentina', short: 'Valentina', draw: valentina, hand: { main: 'red', sleeve: 'rose', glove: true, r: 4.3 },
+        name: 'Contessa Valentina', short: 'Valentina', draw: valentina, hand: { main: 'red', sleeve: 'tan', cuff: 'red', trim: 'shirt', glove: true, r: 4.3 },
         lines: {
           start: ['Sie bluffen schlecht, Darling.', 'Ihr Drink ist übrigens nicht vergiftet.'],
           win: ['Wie charmant Sie verlieren.', 'Ich nehme die Jetons. Und Ihren Zimmerschlüssel.', 'Zu leicht, Darling.'],
@@ -380,7 +382,7 @@ globalThis.BJ = globalThis.BJ || {};
         },
       },
       {
-        name: 'Oberst Krall', short: 'Krall', draw: krall, hand: { ...skinHand, sleeve: 'uniform', cuff: 'brass', r: 5 },
+        name: 'Oberst Krall', short: 'Krall', draw: krall, hand: { main: 'tan', sleeve: 'uniform', cuff: 'brass', trim: 'brass', r: 5 },
         lines: {
           start: ['Ich habe Ihre Akte gelesen.', 'Agenten wie Sie frühstücke ich.'],
           win: ['Abführen!', 'Schwache Ausbildung.', 'Ihre Tarnung ist dünn.'],

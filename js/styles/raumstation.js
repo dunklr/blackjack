@@ -2,14 +2,14 @@
 globalThis.BJ = globalThis.BJ || {};
 {
   const { Pix, RAMPS, raster, ell, cap, seeded, CARD_W: CW, CARD_H: CH, dithered, wallXs, wallY, lampX, lampY, propX } = BJ;
-  const { rostbert, jette, ulumo, ilse, bank } = BJ.FIGURES.raumstation;
+  const { rostbert, jette, ulumo, ilse, bank, milo } = BJ.FIGURES.raumstation;
   Object.assign(RAMPS, {
     hull: ['#080b16', '#141a2c', '#222b44', '#364463', '#56688a', '#8fa4bf'],
     suit: ['#1a2032', '#4a546e', '#828da5', '#b6bfcd', '#dfe5e8', '#ffffff'],
     orange: ['#2a0f0e', '#692616', '#a8441c', '#de6c2a', '#f79c48', '#ffd48a'],
     rust: ['#1a0c0f', '#42201c', '#743a26', '#a65a32', '#cc8346', '#edba78'],
-    umber: ['#1c0e14', '#4a2625', '#774431', '#a26642', '#cc8f5e', '#efc18e'],
-    violet: ['#150b24', '#33204f', '#553b7e', '#7e5db0', '#ad8dd8', '#decbf8'],
+    umber: ['#1a0a12', '#3f201f', '#673629', '#8f5638', '#b87a50', '#e0a878'],
+    violet: ['#140a28', '#2c1a4c', '#4a2e74', '#6c44a0', '#9468cc', '#c8a0f4'],
     coral: ['#2e0e22', '#6e2342', '#b33f60', '#e8697e', '#ffa09e', '#ffd8ca'],
     neon: ['#04202a', '#0a4a5a', '#14849a', '#2cc4d4', '#86f0ee', '#e8fffc'],
     teal: ['#081a26', '#10364a', '#1a5a70', '#2b8a9b', '#58bcc2', '#a8eade'],
@@ -313,6 +313,7 @@ globalThis.BJ = globalThis.BJ || {};
     label: 'Raumstation',
     hand: { main: 'suit', sleeve: 'suit', trim: 'orange', glove: true, suit: true, r: 6 },
     bank: { draw: bank },
+    host: { name: 'Astronaut Milo', short: 'Milo', draw: milo },
     rivals: [
       {
         name: 'Rostbert', short: 'Rostbert', draw: rostbert, hand: { main: 'rust', trim: 'steel', armor: true, r: 4.8 },
@@ -324,7 +325,7 @@ globalThis.BJ = globalThis.BJ || {};
         },
       },
       {
-        name: 'Schmugglerin Jette', short: 'Jette', draw: jette, hand: { main: 'umber', sleeve: 'orange', r: 4.3 },
+        name: 'Schmugglerin Jette', short: 'Jette', draw: jette, hand: { main: 'umber', sleeve: 'orange', cuff: 'foam', trim: 'foam', r: 4.3 },
         lines: {
           start: ['Die Kisten hast du nie gesehen.', 'Schnell, mein Schiff steht im Halteverbot.'],
           win: ['Das verbuche ich als Fracht.', 'Zollfrei gewonnen.', 'Danke, das zahlt den Treibstoff.'],

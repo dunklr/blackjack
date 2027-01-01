@@ -5,6 +5,7 @@ globalThis.BJ = globalThis.BJ || {};
   const RAMPS = {
     steel: ['#12131f', '#262a40', '#454d6d', '#7480a0', '#adbacb', '#eef4f0'],
     black: ['#07070d', '#14141f', '#232433', '#393b50', '#5d6078', '#a3a6b8'],
+    nightsteel: ['#0a0a14', '#181a2a', '#2c304a', '#474e6a', '#717c9a', '#c0cede'],
     brass: ['#2b1410', '#6b3a1c', '#a8692a', '#dba043', '#f7d777', '#fff6c4'],
     skin: ['#3b1a1c', '#7a3b33', '#b3654a', '#d98f67', '#f0b88a', '#fbdcb0'],
     pale: ['#2c1a22', '#6a4146', '#a4705f', '#cf9d7e', '#e8c3a0', '#f8e2c4'],

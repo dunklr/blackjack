@@ -31,7 +31,7 @@ globalThis.BJ = globalThis.BJ || {};
         const plate = $(plateId + seat);
         plate.hidden = hidden;
         const { name, figure, away } = game.who(seat);
-        plate.firstChild.textContent = name || T(game.style().rivals[figure].short);
+        plate.firstChild.textContent = name || T(BJ.figureOf(game.style(), figure).short);
         plate.classList.toggle('human', !!name);
         plate.lastChild.replaceChildren(...parts, ...(away ? [T(' · weg')] : []));
         plate.classList.toggle('active', active);

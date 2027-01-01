@@ -90,5 +90,26 @@ globalThis.BJ = globalThis.BJ || {};
     a.hull();
   }
 
-  (BJ.FIGURES ||= {}).casino = { marcel, valentina, krall, zero, bank };
+  // Die Figur des Gastgebers am gemeinsamen Tisch, passend zur Agentenhand
+  const nachtigall = (a) => {
+    const ROSE = ['#3a1622', '#8c4a48', '#cc8068', '#f0b894', '#ffe6cd'], TUX = ['#08090f', '#12151f', '#1f2433', '#343b50', '#59617c'], CURL = ['#160c10', '#38201c', '#5e3626', '#8a5434', '#b87c4c'];
+    a.wear({ skin: [ROSE], cloth: [TUX, WHITE, RED], hair: [CURL] });
+    bodyFront(a, TUX, { w: 42, y: 70 }); a.F([[-13, 64], [13, 64], [5, 112], [-5, 112]], WHITE[3], f); a.F([[2, 66], [13, 64], [5, 112], [1, 112]], WHITE[2], f);
+    a.as('curls'); a.F([[-17, 44], [-20, 30], [-18, 16], [-8, 6], [6, 4], [17, 10], [21, 24], [18, 44]], CURL[1], f); a.as();
+    faceFront(a, ROSE, { wd: 1.02, chin: 2, jaw: 1, nose: 1.15, iris: '#5c8a4c', brow: CURL[1], tilt: 0.8 });
+    // Kurzer Vollbart
+    a.as('beard'); a.F([[-16, 42], [-12, 50], [-8, 48.5], [0, 47.5], [0, 50], [-6, 51], [-7, 56], [0, 57], [0, 65], [-7, 63], [-13, 55]], CURL[2], f); a.F([[16, 42], [12, 50], [8, 48.5], [0, 47.5], [0, 50], [6, 51], [7, 56], [0, 57], [0, 65], [7, 63], [13, 55]], CURL[1], f); a.F([[-16, 42], [-12, 51], [-9, 60], [-13, 55]], CURL[3], f); a.as();
+    collar(a, WHITE, 66); bow(a, ['', TUX[0], TUX[2], TUX[3]], 80);
+    a.F([[-14, 66], [-24, 74], [-19, 82], [-22, 86], [-3, 112], [-4, 100], [-12, 80]], TUX[4], f); a.F([[14, 66], [24, 74], [19, 82], [22, 86], [3, 112], [4, 100], [12, 80]], TUX[3], f); // seidene Aufschläge
+    a.F([[-31, 88], [-28, 84], [-25, 87], [-22, 84], [-20, 89], [-20, 92], [-31, 92]], RED[2], f); a.F([[-31, 88], [-28, 84], [-27, 89], [-30, 91]], RED[3], f);
+    // Locken, an den Seiten kurz
+    a.as('curls'); a.F([[-17, 32], [-20, 22], [-17, 10], [-8, 3], [5, 1], [16, 6], [21, 18], [18, 33], [14, 25], [9, 20], [2, 23], [-4, 19], [-11, 24]], CURL[2], f);
+    [[-13, 13, 5], [-5, 7, 5], [4, 6, 5], [-9, 19, 4], [0, 15, 5]].forEach(([x, y, r]) => { a.F(ell(x, y, r), CURL[3]); a.F(ell(x - 1.5, y - 1.5, r * 0.45), CURL[4]); }); [[12, 9, 5], [9, 17, 4], [16, 17, 4]].forEach(([x, y, r]) => { a.F(ell(x, y, r), CURL[1]); a.F(ell(x - 1, y - 1, r * 0.5), CURL[2]); }); a.as();
+    [[-13, 13], [-5, 7], [4, 6], [0, 15], [12, 9]].forEach(([x, y]) => lines(a, CURL[1], [x + 2, y - 3, x + 4, y, x + 2, y + 4, x - 2, y + 4]));
+    // Knopf im Ohr mit Spiralkabel
+    a.R(17, 40, 3, 3, WHITE[4]); for (let y = 43; y < 68; y++) a.R(Math.round(17 - (y - 43) * 0.22) + (y % 4 < 2 ? 1 : 0), y, 1, 1, y % 4 === 1 ? WHITE[4] : WHITE[2]);
+    lines(a, ROSE[2], [-9, 27, -1, 26.5]); lines(a, ROSE[1], [-13, 43, -10, 44]); lines(a, ROSE[4], [-11, 30, -9, 34]); lines(a, TUX[0], [-26, 92, -27, 98], [28, 84, 29, 98], [-34, 84, -31, 98]); lines(a, TUX[4], [-37, 78, -28, 73]); [[-1, 92], [-1, 97]].forEach(([x, y]) => a.R(x, y - 1, 2, 2, TUX[0])); lines(a, WHITE[2], [-5, 88, -5, 98], [-8, 84, -4, 98]); a.hull();
+  };
+
+  (BJ.FIGURES ||= {}).casino = { marcel, valentina, krall, zero, bank, nachtigall };
 }
