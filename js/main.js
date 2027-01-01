@@ -724,7 +724,7 @@
     { id: 'blackjack', label: 'Blackjack', best: () => save.best, running: () => save.rival > 0 || save.rounds > 0, start: () => startDuel(), reset: () => { paused = null; save = newRun(); store(); } },
     { id: 'roulette', label: 'Roulette', best: () => roulette.best, running: () => roulette.running, start: () => startRoulette(), reset: () => roulette.reset() },
     { id: 'poker', label: 'Poker', best: () => poker.best, running: () => poker.running, start: () => startPoker(), reset: () => poker.reset() },
-    { id: 'schock', label: 'Schocken', best: () => schock.best, running: () => schock.running, start: () => startSchock(), reset: () => schock.reset() },
+    { id: 'schock', label: 'Schock', best: () => schock.best, running: () => schock.running, start: () => startSchock(), reset: () => schock.reset() },
     { id: 'arsch', label: 'Arschloch', best: () => arsch.best, running: () => arsch.running, start: () => startArsch(), reset: () => arsch.reset() },
   ];
   const menus = []; // alle Untermenüs, damit sie nach dem Drehen wieder am Knopf sitzen
@@ -767,7 +767,7 @@
       jack: { label: 'Blackjack', open: (link) => startJack(link) },
       roulette: { label: 'Roulette', open: (link) => startRoulette(link) },
       poker: { label: 'Poker', open: (link) => startPoker(link) },
-      schock: { label: 'Schocken', open: (link) => startSchock(link) },
+      schock: { label: 'Schock', open: (link) => startSchock(link) },
       arsch: { label: 'Arschloch', open: (link) => startArsch(link) },
     },
     changed: () => { for (const t of [arsch, schock, poker, jack, roulette]) t.refresh(); wake(); },

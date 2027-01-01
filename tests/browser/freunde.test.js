@@ -192,7 +192,7 @@ test('Spielleiter schließt den Tisch, falscher Code, leere Eingaben', async () 
 
 // --- Die anderen Spiele: Alle Fenster spielen von selbst, bis die Runde aus ist ---
 const PAGES = {
-  schock: { label: 'Schocken', next: 'sNext', message: 'sMessage', play: ['sSix', 'sStay', 'sRoll'] },
+  schock: { label: 'Schock', next: 'sNext', message: 'sMessage', play: ['sSix', 'sStay', 'sRoll'] },
   poker: { label: 'Poker', next: 'pNext', message: 'pMessage', play: ['pRaise', 'pCall', 'pCall', 'pCall', 'pFold'] },
   jack: { label: 'Blackjack', next: 'jNext', message: 'jMessage', play: ['jBack', 'jYes', 'jNo', 'jSplit', 'jDouble', 'jHit', 'jStand'] },
 };
@@ -530,7 +530,7 @@ test('Spielwahl am Tisch: auswählen allein wechselt nichts, erst „starten“'
   assert.ok(!(await h.shown('fGo')));
   await h.page.click('#fPick');
   await h.page.click('#fGames [data-id=schock]');
-  assert.equal(await h.text('fGo'), 'Schocken starten');
+  assert.equal(await h.text('fGo'), 'Schock starten');
   assert.match(await h.text('fState'), /endet das laufende Spiel/);
   for (let i = 0; i < 20; i++) for (const g of all) await g.run(100);
   assert.deepEqual([(await look(h)).view, (await look(a)).view], ['poker', 'poker']);

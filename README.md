@@ -52,7 +52,7 @@ Bei ungleichen All-ins gibt es Haupttopf und Nebentöpfe, ungedeckter Einsatz ko
 
 Die Gegner entscheiden nur nach ihren eigenen und den offenen Karten. Mehr reicht ihnen `view()` in `js/poker.js` nicht heraus, ein Test prüft das. Sie schätzen ihre Gewinnchance durch Auslosen und spielen verschieden: Der erste geht gern mit, der zweite wartet auf gute Karten, der dritte greift an und blufft, der vierte rechnet.
 
-### Schocken
+### Schock
 
 Das Würfelspiel aus der Kneipe gegen alle vier Gegner: drei Würfel, ein Becher, 13 Deckel, zwei Hälften und bei zwei verschiedenen Verlierern ein Finale. Sind das zwei Gegner, zählt die Partie sofort für dich, ohne dass das Finale ausgespielt wird. Gezählt wird statt Gold die Serie von Partien, die du nicht verlierst. Die längste ist der Rekord.
 
@@ -91,7 +91,7 @@ Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter *
 
 Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde wartet dort, bis du das Spiel wieder öffnest. Das gilt auch, wenn du die Seite ganz schließt: Jeder Zug wird sofort gespeichert, danach geht es mit denselben Karten, Würfeln und Einsätzen weiter. Kann der Browser nicht speichern, weist das Spiel einmal darauf hin und läuft im Arbeitsspeicher weiter.
 
-Läuft im gewählten Spiel schon eine Partie, heißt der Knopf auf dem Startbild **Weiterspielen**, und daneben steht **Neu**. Dieser Knopf verwirft nur diese Partie und beginnt sofort eine neue. Die anderen Spiele und alle Rekorde bleiben. Beim Schocken endet damit auch die laufende Serie.
+Läuft im gewählten Spiel schon eine Partie, heißt der Knopf auf dem Startbild **Weiterspielen**, und daneben steht **Neu**. Dieser Knopf verwirft nur diese Partie und beginnt sofort eine neue. Die anderen Spiele und alle Rekorde bleiben. Bei Schock endet damit auch die laufende Serie.
 
 ### Ohne Internet
 
@@ -113,9 +113,9 @@ Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim
 | `js/arsch.js` | Arschloch: Hausregeln, Tausch, Plätze und Gegner, ohne Grafik |
 | `js/arschtable.js` | Arschloch: Ablauf, Bedienung, Serie und Rekord |
 | `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
-| `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner, für Poker und Schocken |
-| `js/schock.js` | Schocken: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
-| `js/schocktable.js` | Schocken: Ablauf, Bedienung, Serie und Rekord |
+| `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner, für Poker und Schock |
+| `js/schock.js` | Schock: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
+| `js/schocktable.js` | Schock: Ablauf, Bedienung, Serie und Rekord |
 | `js/dice.js` | Zeichnet Würfel, Becher und Deckel |
 | `js/shapes.js` | Pixel-Zeichner und Farbreihen |
 | `js/hands.js` | Spieler- und Gegnerhände als Gelenkmodell |
