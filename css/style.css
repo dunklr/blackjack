@@ -255,7 +255,7 @@ body:not(.narrow) #pHand { transform: translateX(-100%); }
 #pRaises .btn { min-width: 40px; padding-inline: calc(3 * var(--u)); }
 #pRaises [aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 .narrow #pTurn { flex-direction: column; align-items: center; }
-/* Im Querformat links die Höhe in zwei Spalten, rechts daneben die Züge */
+/* Im Querformat links die Höhe in zwei Spalten, rechts daneben die Züge. − und + liegen so neben „Erhöhen“, dessen Betrag sie ändern. */
 /* Es liegt tiefer als die anderen Knöpfe, sonst verdeckt es am iPhone den Topf. Der Strich am unteren Rand sitzt nur in der Mitte. */
 body:not(.narrow) #pTurn { flex-direction: row; gap: calc(5 * var(--u)); bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom, 0px) - 11px); }
 body:not(.narrow) #pTurn .row { display: grid; grid-auto-rows: 1fr; gap: calc(3 * var(--u)); }

@@ -51,6 +51,8 @@ for (const [format, { insets, ...options }] of Object.entries(sizes)) {
     await g.press('poker');
     await any('pTurn');
     await check('Poker');
+    const [less, more, raise] = await g.page.evaluate(() => ['pLess', 'pMore', 'pRaise'].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()));
+    assert.ok(less.top === more.top && less.right < more.left && more.right < raise.left && Math.abs(more.top - raise.top) < 2, '− und + nebeneinander, direkt neben „Erhöhen“');
     await g.press('showRanks');
     assert.deepEqual(await covered(g, !!insets), [], 'Pokerblätter');
     await g.page.evaluate(() => document.getElementById('ranks').close());
