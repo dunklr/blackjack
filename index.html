@@ -21,7 +21,7 @@
       <p id="best" hidden></p>
       <div id="modes">
         <div class="mode">
-          <button id="pickGame" class="btn" aria-haspopup="dialog"><span id="gameName"></span><svg viewBox="0 0 9 5" aria-hidden="true"><path d="M0 0h9v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/></svg></button>
+          <button id="pickGame" class="btn picker" aria-haspopup="dialog"><span id="gameName"></span><svg viewBox="0 0 9 5" aria-hidden="true"><path d="M0 0h9v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/></svg></button>
           <button id="play" class="btn gold">Spielen</button>
           <button id="restart" class="btn" hidden>Neu</button>
         </div>
@@ -117,7 +117,7 @@
       </footer>
     </section>
 
-    <section id="schockPage" data-page="schock" aria-label="Schocken">
+    <section id="schockPage" data-page="schock" aria-label="Schock">
       <header>
         <div class="fighter"><b>Du <i class="coin lid"></i><span id="sLids" class="gold" aria-label="Deine Deckel"></span><span id="sMarks"></span></b><span id="sHalf"></span></div>
         <div class="fighter right"><span id="sStreak"></span><span id="sBest"></span></div>
@@ -293,7 +293,7 @@
     </ul>
     </div>
     <div data-for="schock">
-    <h3>Schocken</h3>
+    <h3>Schock</h3>
     <ul>
       <li>Alle würfeln mit drei Würfeln im Becher. Der schlechteste Wurf bekommt Deckel, und zwar so viele, wie der beste Wurf wert ist. Wer Deckel bekommt, beginnt die nächste Runde.</li>
       <li><b>Schock aus (1-1-1):</b> alle 13 Deckel, die Hälfte ist sofort verloren.</li>
@@ -354,7 +354,7 @@
       <li><b>Blackjack:</b> Statt des Duells spielen alle nacheinander gegen die Bank, nur um Gold und ohne Herzen. Es gelten die Kasinoregeln: sechs Kartenspiele, die Bank nimmt erst nur eine Karte, zieht bis 16 und steht ab 17. Ein Blackjack zahlt 3 zu 2. Verdoppeln geht mit den ersten zwei Karten, teilen einmal, geteilte Asse bekommen nur je eine Karte. Hat die Bank am Ende Blackjack, sind auch verdoppelte und geteilte Einsätze weg. Zeigt sie ein Ass, kannst du dich für den halben Einsatz versichern, das zahlt 2 zu 1. Gesetzt wird gleichzeitig. Jeder startet mit 100. Wer pleite ist, entscheidet vor der nächsten Runde: mit 100 wieder mitspielen oder zuschauen, bis der Spielleiter ein anderes Spiel auswählt.</li>
       <li><b>Roulette:</b> Jeder setzt für sich aus eigener Kasse, der Spielleiter dreht für alle. Drehen kann er erst, wenn jeder „Fertig“ oder „Passen“ getippt hat. Wer weg ist, setzt aus. Wer pleite ist, fängt mit 100 neu an.</li>
       <li><b>Poker:</b> Wer pleite ist, schaut zu, bis einem alles gehört. Danach beginnt eine neue Partie mit 100 für jeden.</li>
-      <li><b>Schocken:</b> Jede Partie wird ganz ausgespielt, auch das Finale ohne dich.</li>
+      <li><b>Schock:</b> Jede Partie wird ganz ausgespielt, auch das Finale ohne dich.</li>
       <li>Serien, Rekorde und deine Spielstände von allein bleiben unberührt.</li>
     </ul>
     </div>
@@ -374,7 +374,7 @@
       <p class="code"><span>Tisch</span> <b id="fShow"></b></p>
       <ul id="fSeats"></ul>
       <p id="fState" role="status"></p>
-      <div id="fGames" role="group" aria-label="Spiel"></div>
+      <button id="fPick" class="btn picker" aria-haspopup="dialog"><span id="fGame"></span><svg viewBox="0 0 9 5" aria-hidden="true"><path d="M0 0h9v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/></svg></button>
       <div class="row"><button id="fShare" class="btn">Einladen</button><button id="fGo" class="btn gold"></button></div>
       <button id="fLeave" class="small"></button>
     </div>
@@ -384,6 +384,7 @@
 
   <dialog id="styles" class="panel choice" aria-label="Stil wählen"></dialog>
   <dialog id="games" class="panel choice" aria-label="Spiel wählen"></dialog>
+  <dialog id="fGames" class="panel choice" aria-label="Spiel für alle wählen"></dialog>
 
   <dialog id="ranks" class="panel" aria-labelledby="ranksTitle">
     <h2 id="ranksTitle">Pokerblätter</h2>

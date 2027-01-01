@@ -15,12 +15,14 @@ globalThis.BJ = globalThis.BJ || {};
   const $ = (id) => document.getElementById(id);
 
   // games: je Spiel { label, open(room) }. changed: Mitspieler haben gewechselt. closed(text): Tisch zu, ohne dass du gegangen bist.
+  // choice: baut das Auswahlmenü am Knopf, siehe main.js.
   // swap(open): das laufende Spiel verlassen und dann open aufrufen.
-  function together({ load, keep, signal, games, changed, closed, swap }) {
+  function together({ load, keep, signal, choice, games, changed, closed, swap }) {
     let room = null;
     let playing = false;
     let link = null; // das laufende Spiel am Tisch
     let swapping = false;
+    let next = null; // mitten im Spiel ausgewählt, gewechselt wird erst mit „starten“
     let since = 0; // seit wann ein Gast sucht
     let lock = null;
     const box = $('friends');
@@ -50,6 +52,7 @@ globalThis.BJ = globalThis.BJ || {};
         const was = playing;
         room = null;
         playing = swapping = false;
+        next = null;
         dim();
         show();
         if (why === 'selbst' || why === 'pause') return;
@@ -81,12 +84,21 @@ globalThis.BJ = globalThis.BJ || {};
       update(room);
     }
     function choose(game) {
-      if (!room || !room.isHost || room.game === game || swapping) return;
-      if (!playing) room.game = game;
-      else { room.states = {}; move(game); } // Nach dem Wechsel fängt jedes Spiel frisch an, auch das vorige.
+      if (!room || !room.isHost || swapping) return;
+      if (playing) { next = game === room.game ? null : game; show(); return; }
+      room.game = game;
       room.save();
       room.beat();
       show();
+    }
+    function go() {
+      if (!playing) { play(); return; }
+      if (!next || swapping) return;
+      room.states = {}; // Nach dem Wechsel fängt jedes Spiel frisch an, auch das vorige.
+      move(next);
+      next = null;
+      room.save();
+      room.beat();
     }
     function play() {
       playing = true;
@@ -101,6 +113,7 @@ globalThis.BJ = globalThis.BJ || {};
     // --- Anzeige ---
     function stateText() {
       if (!room.up && navigator.onLine === false) return 'Kein Internet. Gemeinsam spielen geht nur mit Verbindung, allein geht alles auch ohne.';
+      if (next && room.up) return 'Damit endet das laufende Spiel für alle, das neue beginnt von vorn.';
       if (!room.up) return Date.now() - since > 12000 ? 'Keine Verbindung. Prüfe dein Internet, manche WLANs sperren so etwas. Im Mobilfunk klappt es meist.' : 'Verbinde …';
       if (room.isHost) return room.guests.length ? '' : 'Verbunden. Gib den anderen den Code.';
       if (room.me < 0) return Date.now() - since > 12000 ? 'Unter diesem Code meldet sich niemand. Stimmt er, und ist das Spiel beim Spielleiter offen?' : 'Suche den Tisch …';
@@ -113,6 +126,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('fTable').hidden = !room;
       $('fClose').textContent = playing ? 'Weiterspielen' : 'Zurück';
       $('fClose').hidden = !!room && !playing;
+      if (!room || !room.isHost) $('fGames').close();
       if (!room) {
         const saved = stored('host') || stored('guest');
         $('fBack').hidden = !saved;
@@ -133,10 +147,14 @@ globalThis.BJ = globalThis.BJ || {};
       const text = stateText();
       $('fState').textContent = text;
       $('fState').hidden = !text;
-      $('fGo').hidden = !room.isHost || playing;
-      $('fGo').textContent = `${games[room.game]?.label} ${room.states[room.game] ? 'fortsetzen' : 'starten'}`;
-      $('fGames').hidden = !room.isHost;
-      for (const b of $('fGames').children) b.setAttribute('aria-pressed', b.dataset.game === room.game);
+      const game = next || room.game;
+      const label = games[game]?.label;
+      $('fGo').hidden = !room.isHost || (playing && !next);
+      $('fGo').textContent = `${label} ${!playing && room.states[game] ? 'fortsetzen' : 'starten'}`;
+      $('fPick').hidden = !room.isHost;
+      $('fPick').setAttribute('aria-label', `Spiel: ${label}`);
+      $('fGame').textContent = label;
+      for (const b of $('fGames').children) b.setAttribute('aria-pressed', b.dataset.id === game);
       $('fShare').hidden = !room.isHost && room.me < 0;
       $('fLeave').hidden = playing;
       $('fLeave').textContent = room.isHost ? 'Tisch schließen' : 'Abbrechen';
@@ -165,6 +183,7 @@ globalThis.BJ = globalThis.BJ || {};
       enter({ host: false, code, saved: old && old.code === code ? old : null });
     }
     function openBox() {
+      next = null;
       note();
       show();
       if (!$('fName').value) $('fName').value = cleanName((load(NAME_KEY) || {}).name);
@@ -186,12 +205,9 @@ globalThis.BJ = globalThis.BJ || {};
       dim();
     }
 
-    $('fGames').append(...Object.entries(games).map(([id, { label }]) => {
-      const b = Object.assign(document.createElement('button'), { className: 'btn', textContent: label });
-      b.dataset.game = id;
-      b.onclick = () => choose(id);
-      return b;
-    }));
+    const menu = choice($('fGames'), Object.entries(games).map(([id, { label }]) => ({ id, label })), ({ id }) => choose(id), true);
+    $('fPick').onclick = () => menu.show($('fPick'));
+    box.addEventListener('close', () => { next = null; $('fGames').close(); }, { signal });
     $('withFriends').onclick = openBox;
     $('showTable').onclick = openBox;
     $('fClose').onclick = () => box.close();
@@ -205,7 +221,7 @@ globalThis.BJ = globalThis.BJ || {};
       enter({ host: saved.host, code: saved.code, saved });
     };
     $('fShare').onclick = share;
-    $('fGo').onclick = play;
+    $('fGo').onclick = go;
     $('fLeave').onclick = leave;
     box.addEventListener('cancel', (e) => { if (room && !playing) e.preventDefault(); }, { signal }); // Escape soll keinen offenen Tisch verstecken.
     document.addEventListener('visibilitychange', () => { if (room) { room.visible(document.hidden); awake(); } }, { signal });
