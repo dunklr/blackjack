@@ -8,9 +8,11 @@ globalThis.BJ = globalThis.BJ || {};
   const RULES = {
     order: ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'D', 'K', 'A'],
     most: 4, // so viele Karten darf man auf einmal legen
+    fatal: 'A', // Wer alle vier davon auf der Hand hat, verliert sofort. Ansagen darf man diesen Wert nicht.
   };
   const PER_RANK = SUITS.length;
   const ofRank = (cards, rank) => cards.filter((c) => c.rank === rank);
+  const doomed = (hand, rules = RULES) => ofRank(hand, rules.fatal).length === PER_RANK;
 
   // Eine Runde. first: Wer anfängt. Fremde Karten bleiben hier drin: Gegner bekommen nur view().
   class Luegen {
@@ -25,7 +27,7 @@ globalThis.BJ = globalThis.BJ || {};
         rank: null, // angesagter Wert, null: Der Nächste eröffnet
         gone: [], // offen abgelegte Werte
         shown: Array.from({ length: SEATS }, () => []), // Karten, die jemand sicher auf der Hand hat, weil alle sie gesehen haben
-        turn: -1, winner: null,
+        turn: -1, winner: null, loser: null, // Am Ende steht genau eins von beiden fest: Jemand ist leer oder hat vier Asse.
       });
     }
 
@@ -36,13 +38,15 @@ globalThis.BJ = globalThis.BJ || {};
     }
     start() {
       if (this.phase === 'play') throw new Error('Runde läuft');
-      this.reset();
-      const deck = this.deck;
-      for (let i = deck.length - 1; i > 0; i--) {
-        const j = Math.floor(this.rng() * (i + 1));
-        [deck[i], deck[j]] = [deck[j], deck[i]];
-      }
-      for (let s = this.first; deck.length; s = this.after(s)) this.hands[s].push(deck.shift());
+      do { // Vier Asse gleich beim Austeilen zählen nicht, dann wird neu gegeben.
+        this.reset();
+        const deck = this.deck;
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(this.rng() * (i + 1));
+          [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        for (let s = this.first; deck.length; s = this.after(s)) this.hands[s].push(deck.shift());
+      } while (this.hands.some((h) => doomed(h, this.rules)));
       this.hands = this.hands.map((h) => this.sorted(h));
       this.turn = this.first;
       this.phase = 'play';
@@ -52,7 +56,12 @@ globalThis.BJ = globalThis.BJ || {};
     get top() { return this.pile.at(-1) || null; }
     // Hat der Letzte alles gelegt? Dann gibt es nur noch glauben oder zweifeln.
     get last() { return !!this.top && !this.hands[this.top.seat].length; }
-    get free() { return this.rules.order.filter((r) => !this.gone.includes(r)); } // Werte, die man ansagen kann
+    // Werte, die man ansagen kann. Asse nur, wenn sonst nichts mehr im Spiel ist.
+    get free() {
+      const { order, fatal } = this.rules;
+      const left = order.filter((r) => !this.gone.includes(r));
+      return left.length > 1 ? left.filter((r) => r !== fatal) : left;
+    }
     get quads() { return this.phase === 'play' && !this.last ? this.rules.order.filter((r) => ofRank(this.hands[this.turn], r).length === PER_RANK) : []; }
     honest(cards, rank = this.rank) { return cards.every((c) => c.rank === rank); }
     fits(cards, rank = this.rank) {
@@ -94,6 +103,7 @@ globalThis.BJ = globalThis.BJ || {};
       this.shown[taker] = [...this.shown[taker], ...cards];
       Object.assign(this, { pile: [], rank: null, turn: lie ? by : seat });
       if (!this.hands[seat].length) this.win(seat);
+      else if (doomed(this.hands[taker], this.rules)) Object.assign(this, { phase: 'done', loser: taker, turn: -1 });
       return { lie, seat, by, taker, cards: [...cards], count, rank };
     }
     // Dem Letzten seine letzten Karten glauben
@@ -131,13 +141,13 @@ globalThis.BJ = globalThis.BJ || {};
         const hands = saved.hands.map((h) => this.sorted(readCards(h)));
         const pile = saved.pile.map(({ seat, cards, sure }) => { need(this.seats.includes(seat) && whole(sure, 0, PER_RANK) && whole(cards.length, 1, most)); return { seat, cards: readCards(cards), sure }; });
         const all = [...hands.flat(), ...pile.flatMap((p) => p.cards)];
-        need(hands.length === SEATS && allDifferent(all) && all.length === (order.length - gone.length) * PER_RANK && all.every((c) => order.includes(c.rank) && !gone.includes(c.rank)));
+        need(hands.length === SEATS && !hands.some((h) => doomed(h, this.rules)) && allDifferent(all) && all.length === (order.length - gone.length) * PER_RANK && all.every((c) => order.includes(c.rank) && !gone.includes(c.rank)));
         need(pile.length ? order.includes(rank) && this.after(pile.at(-1).seat) === turn : rank === null);
         need(hands.every((h, s) => !this.seats.includes(s) ? !h.length : h.length || (pile.length && s === pile.at(-1).seat)));
         // Bekannte Karten sind dieselben Objekte wie auf der Hand.
         need(saved.shown.length === SEATS);
         const shown = saved.shown.map((list, s) => readCards(list).map((x) => { const c = hands[s].find((y) => y.suit === x.suit && y.rank === x.rank); need(c); return c; }));
-        Object.assign(this, { first, phase: 'play', turn, rank, gone, hands, shown, pile, winner: null });
+        Object.assign(this, { first, phase: 'play', turn, rank, gone, hands, shown, pile, winner: null, loser: null });
         return true;
       } catch { return false; }
     }
@@ -195,30 +205,32 @@ globalThis.BJ = globalThis.BJ || {};
     const { hand, rank, moves, quads, last, free, others, rules } = view;
     if (quads.length) return { kind: 'shed', rank: quads[0] };
     const own = rank ? ofRank(hand, rank) : [];
+    const edge = ofRank(hand, rules.fatal).length;
+    const fear = [0, 0, 0.3, 0.6][edge]; // Ab zwei Assen wird es gefährlich: Er mogelt sie öfter unter.
     if (rank) {
       const lie = suspicion(view, rng() < temper.memory);
       if (lie === 1) return { kind: 'doubt' };
       if (last) return { kind: rng() < temper.naive ? 'accept' : 'doubt' }; // Glauben hieße verlieren.
       const him = others.find((o) => o.seat === moves.at(-1).seat);
       const risk = moves.reduce((n, m) => n + m.count, 0); // so viel kostet ein Irrtum
-      const line = 0.6 - temper.doubt + Math.min(0.14, risk * 0.01) - (own.length ? 0 : 0.14) - (him.count <= 2 ? 0.12 : 0) + (rng() - 0.5) * 2 * temper.noise;
+      const line = 0.6 - temper.doubt + Math.min(0.14, risk * 0.01) - (own.length ? 0 : 0.14) - (him.count <= 2 ? 0.12 : 0) + (edge === PER_RANK - 1 ? 0.1 : 0) + (rng() - 0.5) * 2 * temper.noise;
       if (lie > line) return { kind: 'doubt' };
     }
     const groups = new Map(rules.order.map((r) => [r, ofRank(hand, r)]));
-    // Zum Loswerden zuerst Werte, von denen er wenige hat
-    const junk = (not) => hand.filter((c) => c.rank !== not).map((c) => ({ c, worth: groups.get(c.rank).length + rng() * 0.9 })).sort((a, b) => a.worth - b.worth).map((x) => x.c);
+    // Zum Loswerden zuerst gefährliche Asse, dann Werte, von denen er wenige hat
+    const junk = (not) => hand.filter((c) => c.rank !== not).map((c) => ({ c, worth: c.rank === rules.fatal && edge > 1 ? 0 : groups.get(c.rank).length + rng() * 0.9 })).sort((a, b) => a.worth - b.worth).map((x) => x.c);
     const { most } = rules;
     if (rank) {
       if (!own.length) return { kind: 'play', cards: junk(rank).slice(0, rng() < temper.bluff && hand.length > 3 ? 2 : 1), rank };
-      const extra = own.length < 3 && rng() < temper.bluff * 0.6 ? junk(rank).slice(0, 1) : [];
+      const extra = own.length < 3 && rng() < Math.max(temper.bluff * 0.6, fear) ? junk(rank).slice(0, 1) : [];
       return { kind: 'play', cards: [...own, ...extra].slice(0, most), rank };
     }
     // Eröffnen: am liebsten mit dem Wert, von dem er am meisten hat
     const best = free.map((r) => ({ r, worth: groups.get(r).length + rng() * 0.8 })).sort((a, b) => b.worth - a.worth)[0].r;
     const real = groups.get(best);
     const other = junk(best);
-    if (other.length && rng() < temper.bluff * 0.5) return { kind: 'play', cards: other.slice(0, 1 + Math.floor(rng() * 2)), rank: best };
-    const extra = real.length < 3 && rng() < temper.bluff ? other.slice(0, 1) : [];
+    if (other.length && (!real.length || rng() < temper.bluff * 0.5)) return { kind: 'play', cards: other.slice(0, 1 + Math.floor(rng() * 2)), rank: best };
+    const extra = real.length < 3 && rng() < Math.max(temper.bluff, fear) ? other.slice(0, 1) : [];
     return { kind: 'play', cards: [...real, ...extra].slice(0, most), rank: best };
   }
 

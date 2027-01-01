@@ -84,6 +84,22 @@ test('Auf die Sieben eine Sieben: Der Nächste zieht vier. Selbst ziehen, dann n
   await clean(b);
 });
 
+test('Nach dem Ziehen wartet das Spiel immer auf „Weiter“, auch wenn nichts passt', async () => {
+  for (const [last, fits] of [['eichelD', 0], ['herzD', 1]]) {
+    const g = await begin(save(['laub9', 'laub10', 'laubD'], 'herzK', { last: [last] }));
+    await g.press('mDraw');
+    await ready(g);
+    await g.run(5000);
+    const { round } = await g.saved('mau');
+    assert.deepEqual([round.turn, round.drew, round.hands[0].length], [0, true, 4], last);
+    assert.equal(await g.page.evaluate(() => document.querySelectorAll('#mCards .pick:not(:disabled)').length), fits);
+    assert.equal(await g.text('mDraw'), 'Weiter');
+    await g.press('mDraw');
+    await g.until(async () => (await g.saved('mau')).round.turn === 1);
+    await clean(g);
+  }
+});
+
 test('Bube: Farbzeichen sitzen mittig und wie auf den Karten, in jedem Stil', async () => {
   const g = await begin(save(['herzB', 'herz9', 'schellenK'], 'laubK'));
   await tap(g, 'Herz Bube');

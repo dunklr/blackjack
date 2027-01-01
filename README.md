@@ -87,7 +87,7 @@ Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner be
 
 ### Mau Mau
 
-Mit 52 Karten gegen alle vier Gegner, nach Hausregeln, jeder bekommt fünf. Es passt gleiche Farbe oder gleicher Wert, wer zuerst keine Karten mehr hat, gewinnt die Runde, die anderen spielen weiter, bis nur noch einer Karten hat. Wer nicht legen kann oder will, zieht eine Karte und darf danach noch legen, was passt. Gezählt wird die Serie von Runden, die du nicht verlierst, die längste ist der Rekord.
+Mit 52 Karten gegen alle vier Gegner, nach Hausregeln, jeder bekommt fünf. Es passt gleiche Farbe oder gleicher Wert, wer zuerst keine Karten mehr hat, gewinnt die Runde, die anderen spielen weiter, bis nur noch einer Karten hat. Wer nicht legen kann oder will, zieht eine Karte und darf danach noch legen, was passt. Der Zug endet immer erst mit **Weiter**, auch wenn nichts passt, damit niemand sieht, dass man nicht kann. Gezählt wird die Serie von Runden, die du nicht verlierst, die längste ist der Rekord.
 
 - **7:** Der Nächste zieht zwei. Legt er eine 7 darauf, zieht der Übernächste vier und so weiter. Ein Bube geht auf eine offene 7 nicht.
 - **8:** Der Nächste setzt aus.
@@ -102,7 +102,8 @@ Die Hausregeln stehen gesammelt in `MAU_RULES` in `js/maumau.js`. Auch hier beko
 Das klassische Bluffspiel mit allen 52 Karten gegen alle vier Gegner. Wer eröffnet, legt eine bis vier Karten verdeckt und sagt einen Wert an, egal, ob er stimmt. Der Nächste legt zum selben Wert dazu oder sagt „Lüge!“. Dann wird der letzte Zug aufgedeckt: War er gelogen, nimmt der Lügner den Stapel, sonst der Zweifler. Wer recht hatte, eröffnet neu. Wer zuerst keine Karten mehr hat, gewinnt, der Rekord zählt Siege in Folge.
 
 - **Zweifeln** darf nur der Nächste. Nach der letzten Karte kann er nur noch glauben oder zweifeln.
-- **Vier Gleiche** darf man offen ablegen, wenn man dran ist, auch vier Asse. Danach ist man weiter am Zug.
+- **Vier Gleiche** darf man offen ablegen, wenn man dran ist. Danach ist man weiter am Zug.
+- **Vier Asse** auf der Hand verlieren sofort, die Runde ist vorbei, sonst gewinnt niemand. Liegen sie schon beim Austeilen auf einer Hand, wird neu gegeben (`fatal` in `LUEGEN_RULES`). Ansagen darf man Asse nicht, man wird sie nur durch Lügen los.
 - **Gegner** bekommen nur `view()`: eigene Karten, Ansagen und Aufgedecktes. Sie rechnen aus, wie wahrscheinlich eine Ansage stimmt. Wie gern sie zweifeln und lügen, steht in `LUEGEN_TEMPERS` in `js/luegen.js`.
 - **Mit Freunden** bekommen Gäste von verdeckten Karten nur die Anzahl geschickt, auch das prüft ein Test.
 

@@ -3,7 +3,7 @@
 // Die Vermittler sehen nur Verschlüsseltes. Der Wirt des Tisches (Platz 0) ist der Spielleiter und schickt jedem nur, was er sehen darf.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const VERSION = 11; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
+  const VERSION = 12; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
   const SEATS = 5;
   BJ.HOST = 5; // Figur des Spielleiters, nach den vier Gegnern und der Bank
   const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // ohne 0, O, 1, I und L

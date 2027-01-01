@@ -85,7 +85,7 @@ test('Lügen: jede Besetzung, alle 52 Karten, die Runde endet', () => {
       const m = decideLuegen(view, LUEGEN_TEMPERS[i % 4], rng);
       if (m.kind === 'shed') t.shed(m.rank); else if (m.kind === 'doubt') t.doubt(); else if (m.kind === 'accept') t.accept(); else t.play(m.cards, m.rank);
     }
-    assert.ok(seats.includes(t.winner));
+    assert.ok(seats.includes(t.winner ?? t.loser)); // leer gespielt oder vier Asse auf der Hand
   }
 });
 

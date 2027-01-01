@@ -101,15 +101,14 @@ globalThis.BJ = globalThis.BJ || {};
       this.turn = this.after(seat, skipped < 0 ? 1 : 2);
       return skipped;
     }
-    // Ziehen: eine, oder alle aus den Siebenen. Was danach passt, darf man noch legen, sonst ist der Nächste dran.
+    // Ziehen: eine, oder alle aus den Siebenen. Was danach passt, darf man noch legen.
+    // Der Zug endet erst mit pass(), auch wenn nichts passt: Sonst wüssten die anderen, dass man nicht legen kann.
     draw() {
       if (this.phase !== 'play' || this.owed >= 0 || this.drew) throw new Error('Ziehen nicht möglich');
       const { turn: seat, due } = this;
       const got = this.take(seat, due || 1);
       Object.assign(this, { due: 0, drew: true });
-      const over = !this.options.length;
-      if (over) this.advance();
-      return { ...got, forced: due > 0, over };
+      return { ...got, forced: due > 0 };
     }
     // Gezogen, aber nichts gelegt
     pass() {

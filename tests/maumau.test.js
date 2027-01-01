@@ -41,18 +41,20 @@ test('Sieben: zwei ziehen, darauf noch eine Sieben heißt vier', () => {
   lay(t, 'laub7');
   assert.deepEqual([t.turn, t.due], [2, 4]);
   const got = t.draw();
-  assert.deepEqual([got.n, got.forced, got.over, t.hands[2].length, t.due], [4, true, false, 7, 0]);
+  assert.deepEqual([got.n, got.forced, t.hands[2].length, t.due], [4, true, 7, 0]);
   lay(t, 'laub5'); // nach dem Ziehen darf man legen, was passt
   assert.equal(t.turn, 3);
 });
 
-test('Ziehen: Passt nichts, ist der Nächste dran, sonst darf man legen oder weitergeben', () => {
+test('Ziehen: Danach darf man legen oder weitergeben, und der Zug endet nie von selbst', () => {
   const hands = [['laub9', 'laub10', 'laubD'], ...four];
   const a = setup({ hands, top: 'herzK', last: ['eichel5'] });
-  assert.equal(a.draw().over, true);
+  const got = a.draw();
+  assert.deepEqual([a.options, a.turn, a.drew], [[], 0, true], 'auch ohne passende Karte muss man bestätigen');
+  a.pass();
   assert.equal(a.turn, 1);
   const b = setup({ hands, top: 'herzK', last: ['herz5'] });
-  assert.equal(b.draw().over, false);
+  assert.deepEqual(b.draw(), got, 'ob etwas passt, verrät das Ziehen nicht');
   assert.throws(() => b.draw(), 'nur einmal ziehen');
   b.pass();
   assert.deepEqual([b.turn, b.drew], [1, false]);
@@ -107,7 +109,7 @@ test('Wer fertig ist, ist raus, und gespielt wird, bis nur noch einer Karten hat
   lay(t, 'herz2', {}, true);
   lay(t, 'herz4');
   assert.deepEqual([t.out, t.turn], [[0, 2], 3]);
-  t.draw(); if (t.turn === 3) t.pass();
+  t.draw(); t.pass();
   assert.equal(t.turn, 4);
   const end = setup({ hands: [[], ['herz2'], [], ['laub5', 'laubK'], []], out: [4, 0, 2], turn: 1, top: 'herzK' });
   lay(end, 'herz2');

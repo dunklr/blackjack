@@ -3,7 +3,7 @@
 // Aufgedecktes. Was verdeckt ist, wird ihm gar nicht erst geschickt, bei ihm liegen dafür leere Karten.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Luegen, LUEGEN_RULES: RULES, LUEGEN_NAMES: NAMES, LUEGEN_TEMPERS: TEMPERS, decideLuegen, claimWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, turner, sound, upper, whole, packCards, readCards, T } = BJ;
+  const { SUITS, Luegen, LUEGEN_RULES: RULES, LUEGEN_NAMES: NAMES, LUEGEN_TEMPERS: TEMPERS, decideLuegen, claimWords, CARD_W, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, turner, sound, upper, whole, packCards, readCards, T } = BJ;
   const KEY = 'siebzehn-und-vier-luegen';
   const LIFT = 6; // so weit ragt eine gewählte Karte heraus
   const FAN = 4; // und so weit die hinteren von mehreren gleichen
@@ -127,10 +127,17 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Anzeige ---
     const name = (seat) => (seat ? game.called(seat) : T('du'));
-    const rank = () => table.rank || chosen || (picked[0] && picked[0].rank) || null; // was du gerade ansagen würdest
+    // Was du gerade ansagen würdest. Asse darf man nicht ansagen, dann zählt deine nächste gewählte Karte.
+    function rank() {
+      if (table.rank || chosen) return table.rank || chosen;
+      const { free } = table;
+      const own = picked.find((c) => free.includes(c.rank));
+      return own ? own.rank : free.length === 1 ? free[0] : null;
+    }
     function infoText() {
       if (table.phase !== 'play') return '';
       const count = seen.pile.reduce((n, p) => n + p.cards.length, 0);
+      if (mine && picked.length && !rank()) return T('Asse darfst du nicht ansagen, wähl einen Wert');
       if (mine && picked.length) return table.honest(picked, rank()) ? T('Das stimmt') : T('Das ist gelogen');
       if (mine && table.last) return T`${upper(name(table.top.seat))} hat keine Karten mehr. Glaubst du das?`;
       if (!table.rank || !count) return mine ? T('Du fängst an, tipp Karten an') : '';
@@ -146,12 +153,12 @@ globalThis.BJ = globalThis.BJ || {};
       for (const seat of RIVALS) {
         const n = seen.hands[seat].length;
         showPlate(seat, { hidden: false, parts: [n ? n === 1 ? T('1 Karte') : T`${n} Karten` : T('keine')], active: phase === 'play' && table.turn === seat, folded: false });
-        showNote(seat, phase === 'done' && table.winner === seat ? 'Gewonnen' : notes[seat], min(L.boardY - 13, L.dealerY + CARD_H - 9));
+        showNote(seat, phase === 'done' && table.winner === seat ? 'Gewonnen' : phase === 'done' && table.loser === seat ? 'Vier Asse' : notes[seat], min(L.boardY - 13, L.dealerY + CARD_H - 9));
       }
       const info = infoText();
       $('lInfo').hidden = !info;
       $('lInfo').textContent = info;
-      $('lInfo').classList.toggle('warn', mine && picked.length > 0 && !table.honest(picked, rank()));
+      $('lInfo').classList.toggle('warn', mine && picked.length > 0 && !!rank() && !table.honest(picked, rank()));
       if (L.wide) place($('lInfo'), L.cx + 99, L.infoY);
       else place($('lInfo'), L.cx, rowY() - 3 * FAN - LIFT - 11);
       showControls();
@@ -162,7 +169,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (!mine) { if ($('lRanks').open) $('lRanks').close(); return; }
       const { last, top, quads } = table;
       const say = rank();
-      $('lRank').hidden = !!table.rank;
+      $('lRank').hidden = !!table.rank || table.free.length < 2;
       $('lRankName').textContent = say ? T(NAMES[say][1]) : '…';
       for (const b of $('lRanks').children) {
         b.disabled = !table.free.includes(b.dataset.id);
@@ -398,9 +405,9 @@ globalThis.BJ = globalThis.BJ || {};
     // Was der Mitspieler auf Platz me sehen darf, mit ihm selbst auf Platz 0. Alles Verdeckte ist nur eine Zahl.
     function sightFor(me) {
       const { seat, by } = turner(me);
-      const { phase, turn, rank: value, gone, winner, hands, pile } = table;
+      const { phase, turn, rank: value, gone, winner, loser, hands, pile } = table;
       return {
-        phase, rank: value, gone: [...gone], rounds: shared.rounds, turn: seat(turn), winner: seat(winner),
+        phase, rank: value, gone: [...gone], rounds: shared.rounds, turn: seat(turn), winner: seat(winner), loser: seat(loser),
         hands: by(hands).map((h, s) => (s ? h.length : packCards(h))),
         pile: pile.map((p) => ({ seat: seat(p.seat), cards: p.seat === me ? packCards(p.cards) : p.cards.length })),
       };
@@ -423,7 +430,7 @@ globalThis.BJ = globalThis.BJ || {};
     // Tisch, wie ihn die Sicht beschreibt
     function build(view) {
       const t = new Luegen();
-      Object.assign(t, { phase: view.phase, turn: view.turn, rank: view.rank, gone: view.gone, winner: view.winner, hands: view.hands.map(read), pile: view.pile.map((p) => ({ seat: p.seat, cards: read(p.cards) })) });
+      Object.assign(t, { phase: view.phase, turn: view.turn, rank: view.rank, gone: view.gone, winner: view.winner, loser: view.loser, hands: view.hands.map(read), pile: view.pile.map((p) => ({ seat: p.seat, cards: read(p.cards) })) });
       t.hands[0] = t.sorted(t.hands[0]);
       return t;
     }
@@ -467,8 +474,8 @@ globalThis.BJ = globalThis.BJ || {};
       const same = [...(out.list || []), ...(out.cards || [])].every((c) => c && spriteOf(c)) && mineNow(hands[0]) === mineNow(next.hands[0])
         && hands.every((h, s) => h.length === next.hands[s].length) && table.pile.length === next.pile.length;
       if (!same) return null;
-      const { phase, turn, rank: value, gone, winner } = next;
-      Object.assign(table, { phase, turn, rank: value, gone, winner });
+      const { phase, turn, rank: value, gone, winner, loser } = next;
+      Object.assign(table, { phase, turn, rank: value, gone, winner, loser });
       hands[0] = table.sorted(hands[0]);
       return out;
     }
@@ -516,13 +523,14 @@ globalThis.BJ = globalThis.BJ || {};
         return;
       }
       const won = table.winner === 0;
-      const now = won ? save.streak + 1 : 0;
+      const now = won ? save.streak + 1 : table.winner === null && table.loser !== 0 ? save.streak : 0; // Verliert ein anderer mit vier Assen, bleibt deine Serie stehen.
       record = now > save.best;
       Object.assign(save, { rounds: save.rounds + 1, wins: save.wins + won, round: null, streak: now, best: max(save.best, now) });
       store();
     }
     async function finish() {
       const { winner } = table;
+      if (winner === null) { await lost(); return; }
       const left = table.hands[0].length;
       const { streak } = save;
       const beaten = record && !room;
@@ -534,6 +542,28 @@ globalThis.BJ = globalThis.BJ || {};
         return `${text}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
       });
       if (!winner) { sound.blackjack(); scene.hand.pose = 'fist'; talk(here().at(-1), 'lose', game.style().luegen); } else { sound.lose(); talk(winner, 'win', game.style().luegen); }
+      await rest();
+    }
+    // Vier Asse auf einer Hand: Sie werden gezeigt, ihr Besitzer hat verloren, sonst gewinnt niemand.
+    async function lost() {
+      const { loser } = table;
+      const hand = seen.hands[loser];
+      const known = hand.filter((c) => c.rank === RULES.fatal);
+      const aces = known.length === SUITS.length ? known : hand.slice(-SUITS.length);
+      // Ein Gast kennt die Karten der anderen nicht, aber vier Asse sind immer dieselben.
+      aces.forEach((c, i) => Object.assign(c, { suit: SUITS[i], rank: RULES.fatal }));
+      seen = { ...seen, hands: seen.hands.map((h, s) => (s === loser ? h.filter((c) => !aces.includes(c)) : h)), open: aces };
+      for (const c of cards) c.lift = 0;
+      stack();
+      show();
+      sound.card();
+      await flow(260);
+      await turnUp(aces.map(spriteOf));
+      say(() => `${loser ? T`${upper(name(loser))} hat vier Asse und verliert.` : T('Du hast vier Asse und verlierst.')}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`);
+      if (loser) { sound.win(); talk(loser, 'lose', game.style().luegen); } else { sound.lose(); talk(here().at(-1), 'win', game.style().luegen); }
+      await rest();
+    }
+    async function rest() {
       await wait(600);
       home();
       if (!guest()) {
@@ -589,6 +619,8 @@ globalThis.BJ = globalThis.BJ || {};
         if (guest()) { follow(); return; }
         room.snapshot = (me) => ({ view: sightFor(me) });
       }
+      // Runden von vor dieser Regel, in denen jemand schon vier Asse hält, werden neu gegeben.
+      if (state && state.round && Array.isArray(state.round.hands) && state.round.hands.some((h) => Array.isArray(h) && h.filter((k) => /A$/.test(k)).length === SUITS.length)) state.round = null;
       const again = state && state.round && table.revive(state.round);
       if (!room && (damaged || (save.round && !again))) recover();
       else if (again) resume();
@@ -618,7 +650,7 @@ globalThis.BJ = globalThis.BJ || {};
       return true;
     }
 
-    const menu = game.choice($('lRanks'), RULES.order.map((id) => ({ id, label: NAMES[id][1] })), ({ id }) => {
+    const menu = game.choice($('lRanks'), RULES.order.filter((r) => r !== RULES.fatal).map((id) => ({ id, label: NAMES[id][1] })), ({ id }) => {
       if (!mine || table.rank) return;
       chosen = id;
       show();
