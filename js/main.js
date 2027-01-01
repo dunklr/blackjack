@@ -890,7 +890,7 @@
     b.onclick = () => { if (!busy && duel) playRound(b.dataset.bet === 'all' ? duel.gold : Number(b.dataset.bet)); };
   }
   // Kleine Untermenüs am Knopf: der Stil (im Hauptmenü und am Tisch) und das Spiel. Jeder Eintrag bekommt eine Zeile.
-  // below: klappt unter dem Knopf auf und ist mindestens so breit wie er, sonst darüber.
+  // below: klappt unter dem Knopf auf, mittig und mindestens so breit wie er, sonst darüber.
   function choice(box, items, choose, below = false) {
     let at = null; // der Knopf, an dem das Untermenü hängt
     box.replaceChildren(...items.map((item) => {
@@ -909,7 +909,7 @@
       const gap = 4 * scene.L.u;
       const beside = scene.L.wide && at.id === 'showStyles';
       box.style.minWidth = below ? `${r.width}px` : '';
-      const x = beside ? at.parentElement.getBoundingClientRect().right + 2 * gap : r.left;
+      const x = beside ? at.parentElement.getBoundingClientRect().right + 2 * gap : below ? r.left + (r.width - box.offsetWidth) / 2 : r.left;
       const y = beside ? r.bottom - box.offsetHeight : below ? Math.min(r.bottom + gap, innerHeight - box.offsetHeight - gap) : r.top - gap - box.offsetHeight;
       box.style.left = `${Math.max(gap, Math.min(x, innerWidth - box.offsetWidth - gap))}px`;
       box.style.top = `${Math.max($('clearTop').offsetHeight + gap, y)}px`;

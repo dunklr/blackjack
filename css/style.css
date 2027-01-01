@@ -92,11 +92,13 @@ body:not(.narrow) #best[hidden] + #modes { margin-top: calc(18 * var(--u)); }
 .narrow #modes { width: min(100%, calc(150 * var(--u))); margin-inline: auto; align-items: stretch; }
 .narrow .mode .btn { flex: 1 1 auto; }
 /* Das gewählte Spiel: ein helles Feld mit Pfeil, öffnet das Untermenü */
-#pickGame { --face: var(--parchment); --hi: #a88f68; --lo: #fffbea; color: #2b0f14; display: flex; align-items: center; justify-content: space-between; gap: calc(6 * var(--u)); min-width: calc(86 * var(--u)); }
+#pickGame { --face: var(--parchment); --hi: #a88f68; --lo: #fffbea; color: #2b0f14; position: relative; min-width: calc(5.6 * var(--text) + 42 * var(--u)); }
 .narrow #pickGame { flex-basis: 100%; }
-#pickGame svg { flex: none; width: calc(9 * var(--u)); fill: currentColor; shape-rendering: crispEdges; }
-#games .btn { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--u)); }
-#games .running::after { content: 'läuft'; opacity: 0.75; }
+#pickGame svg { position: absolute; right: calc(8 * var(--u)); top: calc(50% - 2.5 * var(--u)); width: calc(9 * var(--u)); fill: currentColor; shape-rendering: crispEdges; }
+/* Spielnamen größer als die übrigen Knöpfe und mittig, Pfeil und „läuft“ stehen rechts daneben. */
+#pickGame, #games .btn { font-size: calc(1.4 * var(--text)); padding-block: calc(1 * var(--u)) calc(2 * var(--u)); }
+#games .btn { position: relative; padding-inline: calc(2.1 * var(--text) + 8 * var(--u)); }
+#games .running::after { content: 'läuft'; position: absolute; right: calc(6 * var(--u)); top: 50%; transform: translateY(-50%); font-size: var(--text); opacity: 0.75; }
 
 /* Kopfzeile */
 header { display: flex; justify-content: space-between; gap: calc(6 * var(--u)); padding: max(calc(5 * var(--u)), var(--clear-top)) calc(6 * var(--u)) 0; }
