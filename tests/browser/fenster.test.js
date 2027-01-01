@@ -51,7 +51,7 @@ const everywhere = async (g, ids, label, prepare = () => {}) => {
 
 test('Regeln, Kartenwerte, Stil und Rückfrage passen in die Breite', async () => {
   const g = await start();
-  await everywhere(g, ['rules', 'ranks', 'styles', 'unsaved'], 'Menü');
+  await everywhere(g, ['rules', 'ranks', 'styles', 'games', 'unsaved'], 'Menü');
   await g.done();
 });
 
