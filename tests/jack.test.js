@@ -71,6 +71,29 @@ test('Pleite: Die nächste Runde beginnt wieder mit 100. Falsche Einsätze gehen
   assert.throws(() => t.deal());
 });
 
+test('Pleite: Wer gefragt wird, steigt mit 100 ein oder schaut zu. Die Runde läuft ohne ihn', () => {
+  const t = new Jack([0, 0, 50, 0, 50]);
+  t.start(undefined, [true, true, true]);
+  assert.deepEqual(t.golds, [0, 0, 50, 100, 50]);
+  assert.deepEqual([0, 1, 2, 3].map((s) => t.broke(s)), [true, true, false, false]);
+  assert.throws(() => t.bet(0, 10));
+  assert.throws(() => t.back(2));
+  t.back(0);
+  t.watch(1);
+  assert.throws(() => t.back(1));
+  for (const s of [0, 2, 3, 4]) t.bet(s, 10);
+  t.deal();
+  assert.deepEqual(t.hands.map((l) => l.length), [1, 0, 1, 1, 1]);
+  while (t.phase !== 'done') {
+    assert.notEqual(t.turn, 1);
+    assert.deepEqual(Jack.revive(JSON.parse(JSON.stringify(t.pack()))).pack(), t.pack());
+    if (t.phase === 'insure') t.begin(); else if (t.phase === 'bank') t.bankStep(); else t.act('stand');
+  }
+  assert.equal(t.result.nets[1], 0);
+  t.start();
+  assert.deepEqual([t.golds[1], t.out[1], t.broke(1)], [0, true, false]);
+});
+
 test('3000 Runden mit Computern: Karten stimmen, Gold geht auf, jeder Stand lässt sich laden', () => {
   let t = new Jack();
   for (let i = 0; i < 3000; i++) {

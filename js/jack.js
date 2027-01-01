@@ -8,19 +8,24 @@ globalThis.BJ = globalThis.BJ || {};
 
   class Jack {
     constructor(golds = Array(SEATS).fill(START_GOLD), rounds = 0, rng = Math.random) {
-      Object.assign(this, { golds: [...golds], rounds, rng, phase: 'idle' }); // idle, bet, insure, play, bank, done
+      Object.assign(this, { golds: [...golds], rounds, rng, phase: 'idle', out: Array(SEATS).fill(false) }); // out: wer nur noch zuschaut. phase: idle, bet, insure, play, bank, done
       this.clear();
     }
     clear() { Object.assign(this, { bets: Array(SEATS).fill(0), insured: Array(SEATS).fill(0), hands: Array.from({ length: SEATS }, () => []), bank: [], turn: -1, active: 0, result: null, deck: [] }); }
 
-    // Neue Runde. Wer pleite ist, fängt mit frischem Gold an.
-    start() {
+    // Neue Runde. Wer pleite ist, fängt mit frischem Gold an. Wer in asks steht, entscheidet das vor dem Setzen selbst: back oder watch.
+    start(out = this.out, asks = []) {
       if (this.phase !== 'idle' && this.phase !== 'done') throw new Error('Runde läuft');
       this.clear();
-      this.golds = this.golds.map((n) => n || START_GOLD);
+      this.out = [...out];
+      this.golds = this.golds.map((n, s) => (out[s] ? 0 : n || (asks[s] ? 0 : START_GOLD)));
       this.rounds++;
       this.phase = 'bet';
     }
+    // Pleite und noch nicht entschieden, ob es weitergeht?
+    broke(seat) { return this.phase === 'bet' && !this.golds[seat] && !this.bets[seat] && !this.out[seat]; }
+    back(seat) { if (!this.broke(seat)) throw new Error('Nicht pleite'); this.golds[seat] = START_GOLD; }
+    watch(seat) { if (!this.broke(seat)) throw new Error('Nicht pleite'); this.out[seat] = true; }
     bet(seat, amount) {
       if (this.phase !== 'bet' || this.bets[seat] || !whole(amount, 1, this.golds[seat])) throw new Error('Einsatz nicht möglich');
       this.golds[seat] -= amount;
@@ -28,11 +33,11 @@ globalThis.BJ = globalThis.BJ || {};
     }
     // Jede Runde sechs frisch gemischte Spiele. Die Bank nimmt nur eine Karte, die zweite zieht sie erst nach allen anderen.
     deal() {
-      if (this.phase !== 'bet' || !this.bets.every(Boolean)) throw new Error('Es fehlen Einsätze');
+      if (this.phase !== 'bet' || !this.bets.every((n, s) => n || this.out[s])) throw new Error('Es fehlen Einsätze');
       this.deck = Array.from({ length: DECKS }, () => newDeck(this.rng)).flat();
       for (let i = this.deck.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]]; }
-      this.hands = this.bets.map((bet) => [{ cards: [], bet, doubled: false }]);
-      for (let i = 0; i < 2; i++) { for (const [h] of this.hands) h.cards.push(this.deck.pop()); if (!i) this.bank.push(this.deck.pop()); }
+      this.hands = this.bets.map((bet) => (bet ? [{ cards: [], bet, doubled: false }] : []));
+      for (let i = 0; i < 2; i++) { for (const [h] of this.hands.filter((l) => l.length)) h.cards.push(this.deck.pop()); if (!i) this.bank.push(this.deck.pop()); }
       // Zeigt die Bank ein Ass, darf sich jeder dagegen versichern, dass sie Blackjack bekommt. null: noch nicht entschieden
       if (this.bank[0].rank === 'A') {
         this.insured = this.bets.map((_, s) => (this.premium(s) ? null : 0));
@@ -60,7 +65,7 @@ globalThis.BJ = globalThis.BJ || {};
     get hand() { return this.hands[this.turn][this.active]; }
     // Weiter zur nächsten Hand oder zum nächsten Platz, der noch etwas entscheiden kann
     nextSeat() {
-      while (++this.turn < SEATS) { this.active = 0; if (total(this.hand.cards) < 21) return; }
+      while (++this.turn < SEATS) { this.active = 0; if (this.hand && total(this.hand.cards) < 21) return; }
       this.turn = -1;
       this.active = 0;
       // Die Bank zieht nur, wenn es noch auf sie ankommt.
@@ -125,18 +130,19 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     pack() {
-      const { golds, rounds, phase, bets, insured, hands, bank, turn, active, deck } = this;
-      return { golds: [...golds], rounds, phase, bets: [...bets], insured: [...insured], hands: hands.map((l) => l.map((h) => ({ ...h, cards: packCards(h.cards) }))), bank: packCards(bank), turn, active, deck: packCards(deck) };
+      const { golds, rounds, phase, bets, insured, hands, bank, turn, active, deck, out } = this;
+      return { out: [...out], golds: [...golds], rounds, phase, bets: [...bets], insured: [...insured], hands: hands.map((l) => l.map((h) => ({ ...h, cards: packCards(h.cards) }))), bank: packCards(bank), turn, active, deck: packCards(deck) };
     }
     static revive(saved) {
       try {
-        const { golds, rounds, phase, bets, insured, turn, active } = saved;
+        const { golds, rounds, phase, bets, insured, turn, active, out = Array(SEATS).fill(false) } = saved;
         need(['bet', 'insure', 'play', 'bank'].includes(phase) && whole(rounds, 1) && golds.length === SEATS && bets.length === SEATS && [...golds, ...bets].every((n) => whole(n)));
         need(insured.length === SEATS && insured.every((n) => whole(n) || (n === null && phase === 'insure')));
+        need(out.length === SEATS && out.every((o) => typeof o === 'boolean'));
         const hands = saved.hands.map((l) => l.map((h) => ({ cards: readCards(h.cards), bet: h.bet, doubled: !!h.doubled })));
         const [bank, deck] = [saved.bank, saved.deck].map(readCards);
-        need(hands.length === SEATS && (phase !== 'play' || hands[turn][active]) && (phase === 'bet' || (bank.length && deck.length && hands.every((l) => l.length))));
-        return Object.assign(new Jack(golds, rounds), { phase, bets, insured, hands, bank, turn, active, deck });
+        need(hands.length === SEATS && (phase !== 'play' || hands[turn][active]) && (phase === 'bet' || (bank.length && deck.length && hands.every((l, s) => l.length || out[s]))));
+        return Object.assign(new Jack(golds, rounds), { out: [...out], phase, bets, insured, hands, bank, turn, active, deck });
       } catch { return null; }
     }
   }

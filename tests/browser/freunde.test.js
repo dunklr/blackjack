@@ -194,7 +194,7 @@ test('Spielleiter schließt den Tisch, falscher Code, leere Eingaben', async () 
 const PAGES = {
   schock: { label: 'Schocken', next: 'sNext', message: 'sMessage', play: ['sSix', 'sStay', 'sRoll'] },
   poker: { label: 'Poker', next: 'pNext', message: 'pMessage', play: ['pRaise', 'pCall', 'pCall', 'pCall', 'pFold'] },
-  jack: { label: 'Blackjack', next: 'jNext', message: 'jMessage', play: ['jYes', 'jNo', 'jSplit', 'jDouble', 'jHit', 'jStand'] },
+  jack: { label: 'Blackjack', next: 'jNext', message: 'jMessage', play: ['jBack', 'jYes', 'jNo', 'jSplit', 'jDouble', 'jHit', 'jStand'] },
 };
 const tap = (g, ids) => g.page.evaluate((list) => {
   const on = (e) => e && e.getBoundingClientRect().width && !e.disabled;
@@ -641,4 +641,104 @@ test('Blackjack: Die Bank sitzt oben in der Mitte, die Spieler im Halbkreis daru
   });
   assert.ok(text >= cards, 'Meldung rechts neben den Karten');
   await clean(all);
+});
+
+// Setzt 10 und hält, damit außer den Vorgaben niemand pleite geht.
+const careful = (g) => g.page.evaluate(() => {
+  for (const q of ['#jBets [data-bet="10"]', '#jNo', '#jStand']) { const e = document.querySelector(q); if (e.getBoundingClientRect().width) { e.click(); return; } }
+});
+
+test('Blackjack: Wer pleite ist, wird vor der nächsten Runde gefragt: mitspielen mit 100 oder zuschauen', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'Eva', [h]);
+  const b = await guest(wires, code, 'Tom', [h, a], { size: { width: 812, height: 375 } });
+  const all = [h, a, b];
+  await pickGame(h, 'jack');
+  // Wer in __broke steht, hat nach der Runde nichts mehr.
+  const rig = () => h.page.evaluate(() => {
+    const { settle } = BJ.Jack.prototype;
+    window.__broke = [];
+    BJ.Jack.prototype.settle = function rigged() { settle.call(this); for (const s of window.__broke) this.golds[s] = 0; };
+  });
+  const broke = (seats) => h.page.evaluate((l) => { window.__broke = l; }, seats);
+  const finish = () => until(all, async () => { for (const g of all) await careful(g); return (await Promise.all(all.map((g) => ended(g, PAGES.jack)))).every(Boolean); }, 1500);
+  await rig();
+  await broke([0, 1, 2, 3]); // die drei und ein Computer
+  await h.press('fGo');
+  await finish();
+  assert.match(await say(a, PAGES.jack), /(du|Du).* pleite\./);
+  for (const g of all) assert.equal(await g.shown('jBroke'), false); // Gefragt wird erst, wenn es weitergeht.
+  await h.press('jNext');
+  await until(all, async () => (await Promise.all(all.map((g) => g.shown('jBroke')))).every(Boolean));
+  for (const g of all) { assert.equal(await g.shown('jBets'), false); assert.match(await g.text('jInfo'), /mitspielen oder zuschauen/); }
+  assert.equal((await state(h, 'jack')).golds[3], 100); // Der Computer steigt von selbst wieder ein.
+  // Max und Tom spielen weiter, Eva schaut zu.
+  await a.press('jWatch');
+  await until(all, async () => /Du schaust zu/.test(await a.text('jBet')) && (await state(h, 'jack')).round.out[1]);
+  await b.press('jBack');
+  assert.equal(await b.text('jGold'), '100');
+  assert.equal(await b.shown('jBets'), true);
+  // Der Gastgeber lädt neu, bevor er sich entschieden hat: Er wird wieder gefragt, Evas Wahl bleibt.
+  await h.reload();
+  await rig();
+  await h.press('withFriends');
+  await h.press('fBack');
+  await until(all, async () => /fortsetzen/.test(await h.text('fGo')));
+  await h.press('fGo');
+  await until(all, async () => h.shown('jBroke'));
+  await h.press('jBack');
+  await until(all, async () => b.shown('jBroke')); // Sein Einsatz lag noch nicht, also fragt es auch Tom noch einmal.
+  await b.press('jBack');
+  await broke([2]); // Tom geht ein zweites Mal pleite.
+  await finish();
+  assert.doesNotMatch(await say(a, PAGES.jack), /Du (gewinnst|verlierst|bist)|dein Einsatz/i);
+  assert.match(await h.page.evaluate(() => document.getElementById('jSeat1').textContent), /schaut zu/);
+  await h.press('jNext');
+  await until(all, async () => await b.shown('jBroke') && h.shown('jBets')); // Er wird wieder gefragt, Eva nicht.
+  assert.equal(await a.shown('jBroke'), false);
+  assert.equal(await a.shown('jBets'), false);
+  await b.press('jWatch');
+  await broke([0]);
+  await h.page.evaluate(() => document.querySelector('#jBets [data-bet="25"]').click());
+  await finish();
+  await h.press('jNext');
+  await until(all, async () => h.shown('jBroke'));
+  await h.press('jWatch');
+  await finish();
+  // Alle drei schauen zu: Der Gastgeber kann von vorn anfangen, dann sind alle wieder dabei.
+  assert.equal(await h.text('jNext'), 'Neu anfangen');
+  await broke([]);
+  await h.press('jNext');
+  await until(all, async () => (await Promise.all(all.map((g) => g.shown('jBets')))).every(Boolean));
+  for (const g of all) assert.equal(await g.text('jGold'), '100');
+  // Ein anderes Spiel holt Zuschauer ebenfalls zurück.
+  await broke([1]);
+  await finish();
+  await h.press('jNext');
+  await until(all, async () => a.shown('jBroke'));
+  await a.press('jWatch');
+  await until(all, async () => /schaust zu/.test(await a.text('jBet')));
+  await h.press('showTable');
+  await pickGame(h, 'poker');
+  await until(all, async () => (await look(a)).view === 'poker');
+  assert.match(await a.text('pGold'), /^(9[89]|100)$/);
+  await clean(all);
+});
+
+test('Blackjack: Wer pleite ist und weggeht, für den steigt der Computer wieder ein', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'Eva', [h]);
+  await pickGame(h, 'jack');
+  await h.page.evaluate(() => { const { settle } = BJ.Jack.prototype; BJ.Jack.prototype.settle = function rigged() { settle.call(this); this.golds[1] = 0; }; });
+  await h.press('fGo');
+  await until([h, a], async () => { for (const g of [h, a]) await careful(g); return (await Promise.all([h, a].map((g) => ended(g, PAGES.jack)))).every(Boolean); }, 1500);
+  await h.press('jNext');
+  await until([h, a], async () => await a.shown('jBroke') && h.shown('jBets'));
+  await h.page.evaluate(() => document.querySelector('#jBets [data-bet="25"]').click());
+  await a.done();
+  await until([h], async () => (await state(h, 'jack')).round?.hands[1].length > 0);
+  assert.equal((await state(h, 'jack')).round.out[1], false);
+  await clean([h]);
 });

@@ -3,7 +3,7 @@
 // Die Vermittler sehen nur Verschlüsseltes. Der Wirt des Tisches (Platz 0) ist der Spielleiter und schickt jedem nur, was er sehen darf.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const VERSION = 4; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
+  const VERSION = 5; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
   const SEATS = 5;
   const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // ohne 0, O, 1, I und L
   const CODE = 5;
@@ -433,6 +433,8 @@ globalThis.BJ = globalThis.BJ || {};
     set snapshot(make) { this.room.snapshot = make; }
     human(seat) { return !this.over && this.room.human(seat); }
     seated(seat) { return !this.over && this.room.guests.some((g) => g.seat === seat); }
+    // Wer dort sitzt, auch wenn er gerade weg ist. Nur beim Spielleiter, leer heißt: der Computer.
+    id(seat) { return seat ? this.room.guests.find((g) => g.seat === seat)?.id || '' : 'host'; }
     info(seat) { return this.room.guests.find((g) => g.seat === seat)?.info; }
     tellHost(info) { this.room.info = info; this.room.beat(); }
     wait(seat, ms) { return this.over ? Promise.resolve(null) : this.room.wait(seat, ms); }

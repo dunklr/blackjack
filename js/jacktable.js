@@ -13,6 +13,7 @@ globalThis.BJ = globalThis.BJ || {};
     let mine = false; // Du bist am Zug
     let sprites = new Map(); // Karte -> Bild
     let answer = null; // nimmt deinen Einsatz oder deine Antwort zur Versicherung an
+    let gone = []; // Beim Spielleiter: wer nach einer Pleite nur noch zuschaut, bis ein anderes Spiel kommt
     let lastBet = 10;
     let askAll = null; // fragt beim Spielleiter alle, die noch antworten müssen
     let waitingFor = []; // Plätze, deren Antwort noch fehlt, nur beim Spielleiter
@@ -57,7 +58,7 @@ globalThis.BJ = globalThis.BJ || {};
       const map = spots();
       const jobs = [];
       let late = 0;
-      const order = table.phase !== 'bet' && gap ? [0, 1].flatMap((i) => [...SEATS.map((s) => table.hands[(s + 1) % 5][0].cards[i]), table.bank[i]]) : [...map.keys()];
+      const order = table.phase !== 'bet' && gap ? [0, 1].flatMap((i) => [...SEATS.map((s) => table.hands[(s + 1) % 5][0]?.cards[i]), table.bank[i]]) : [...map.keys()];
       for (const c of new Set([...order, ...map.keys()])) {
         const to = map.get(c);
         if (!to) continue;
@@ -100,13 +101,13 @@ globalThis.BJ = globalThis.BJ || {};
       $('jackPage').classList.toggle('side', L.side > 0);
       $('jackPage').style.setProperty('--side', L.side);
       $('jGold').textContent = table.golds[0];
-      $('jBet').textContent = staked(0) ? `Einsatz ${staked(0)}` : phase === 'bet' ? 'Setz etwas' : '';
+      $('jBet').textContent = table.out[0] ? 'Du schaust zu' : table.broke(0) ? 'Pleite' : staked(0) ? `Einsatz ${staked(0)}` : phase === 'bet' ? 'Setz etwas' : '';
       $('jCode').textContent = `Tisch ${net.code}`;
       $('jRound').textContent = `Runde ${table.rounds || 1}`;
       const sum = (seat) => table.hands[seat].filter((h) => visible(h.cards)).map((h) => (phase === 'done' || table.hands[seat].length > 1 ? shortText : valueText)(h.cards)).join(' | ');
       for (const seat of RIVALS) {
-        showPlate(seat, { hidden: false, parts: [String(table.golds[seat]), ...(staked(seat) ? [seatMark('', String(staked(seat)), 'Einsatz')] : [])], active: turn === seat, folded: false });
-        const gain = phase === 'done' && result ? result.nets[seat] : null;
+        showPlate(seat, { hidden: false, parts: table.out[seat] ? ['schaut zu'] : [String(table.golds[seat]), ...(staked(seat) ? [seatMark('', String(staked(seat)), 'Einsatz')] : [])], active: turn === seat, folded: table.out[seat] });
+        const gain = phase === 'done' && result && table.hands[seat].length ? result.nets[seat] : null;
         showNote(seat, gain === null ? sum(seat) : `${sum(seat)} ${gain > 0 ? '+' : gain < 0 ? '−' : '±'}${Math.abs(gain)}`, L.seats[seat].y + CARD_H - 10);
       }
       // Deine Hände: der Wert steht dabei
@@ -129,16 +130,18 @@ globalThis.BJ = globalThis.BJ || {};
       showControls();
     }
     // Fehlt von diesem Platz noch der Einsatz oder die Antwort zur Versicherung?
-    const open = (seat) => (table.phase === 'bet' ? !table.bets[seat] : table.phase === 'insure' && table.insured[seat] === null);
+    const open = (seat) => (table.phase === 'bet' ? !table.bets[seat] && !table.out[seat] : table.phase === 'insure' && table.insured[seat] === null);
     function showInfo() {
       const { phase, turn } = table;
       const missing = waitingFor.filter(open);
-      const text = phase === 'insure' && open(0) ? 'Versichern? Zahlt 2 zu 1, wenn die Bank Blackjack bekommt.' : (phase === 'bet' || phase === 'insure') && !open(0) ? (guest() || !missing.length ? 'Warte auf die anderen' : `Warte auf ${listed(missing)}`) : phase === 'play' && turn > 0 && game.who(turn).name ? `${upper(name(turn))} ist dran` : '';
+      const text = mine && table.broke(0) ? 'Du bist pleite. Möchtest du wieder mitspielen oder zuschauen?' : phase === 'insure' && open(0) ? 'Versichern? Zahlt 2 zu 1, wenn die Bank Blackjack bekommt.' : (phase === 'bet' || phase === 'insure') && !open(0) ? (guest() || !missing.length ? 'Warte auf die anderen' : `Warte auf ${listed(missing)}`) : phase === 'play' && turn > 0 && game.who(turn).name ? `${upper(name(turn))} ist dran` : '';
       $('jInfo').hidden = !text;
       $('jInfo').textContent = text;
     }
     function showControls() {
-      const betting = mine && table.phase === 'bet';
+      const broke = mine && table.broke(0);
+      const betting = mine && table.phase === 'bet' && !broke;
+      $('jBroke').hidden = !broke;
       const playing = mine && table.phase === 'play';
       $('jBets').hidden = !betting;
       $('jInsure').hidden = !(mine && table.phase === 'insure');
@@ -152,7 +155,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     // --- Ablauf beim Spielleiter ---
-    const keep = () => net.keep(table.phase === 'done' ? { golds: table.golds, rounds: table.rounds, round: null } : { golds: table.golds, rounds: table.rounds, round: table.pack() });
+    const keep = () => net.keep(table.phase === 'done' ? { golds: table.golds, rounds: table.rounds, gone, round: null } : { golds: table.golds, rounds: table.rounds, gone, round: table.pack() });
     async function clear() {
       hush();
       $('jMessage').hidden = $('jAfter').hidden = true;
@@ -165,12 +168,19 @@ globalThis.BJ = globalThis.BJ || {};
     async function startRound() {
       game.setBusy(true);
       mine = false;
-      table.start();
+      if (allGone()) { // Alle waren raus: von vorn
+        gone = [];
+        table = new Jack();
+      }
+      const ids = SEATS.map((s) => net.id(s));
+      table.start(ids.map((id) => gone.includes(id)), ids.map(Boolean)); // Für freie Plätze steigt der Computer von selbst wieder ein.
       keep();
       tell('start');
       await showStart();
       await takeBets();
     }
+    // Schauen alle Menschen zu, fängt der Spielleiter neu an oder sucht ein anderes Spiel aus.
+    const allGone = () => SEATS.every((s) => !net.id(s) || gone.includes(net.id(s)));
     async function showStart() { await clear(); show(); home(); }
     // Fragt alle zugleich, dich und die Mitspieler. take(platz, antwort) führt sie aus und sagt, ob sie gültig war.
     // Gibt zurück, ob es am Tisch weitergeht.
@@ -215,14 +225,23 @@ globalThis.BJ = globalThis.BJ || {};
     }
     // Alle setzen gleichzeitig. Für freie Plätze und wer weg ist, setzt der Computer.
     async function takeBets() {
-      const fine = await everyone((seat, { bet: n }) => {
+      const fine = await everyone((seat, { bet: n, watch }) => {
+        if (watch === true && table.broke(seat)) {
+          table.watch(seat);
+          gone.push(net.id(seat));
+          return true;
+        }
+        if (table.broke(seat) && whole(n, 1, START_GOLD)) table.back(seat);
         if (!whole(n, 1, table.golds[seat])) return false;
         table.bet(seat, n);
         if (!seat) sound.coin();
         return true;
       });
       if (!fine) return;
-      for (const s of RIVALS) if (!table.bets[s]) table.bet(s, betJack(table.golds[s], s));
+      for (const s of RIVALS.filter(open)) {
+        if (table.broke(s)) table.back(s);
+        table.bet(s, betJack(table.golds[s], s));
+      }
       table.deal();
       keep();
       tell('deal');
@@ -256,7 +275,8 @@ globalThis.BJ = globalThis.BJ || {};
       mine = true;
       show();
       game.setBusy(false);
-      if (table.phase === 'bet') {
+      if (table.broke(0)) $('jBack').focus({ preventScroll: true });
+      else if (table.phase === 'bet') {
         const list = [...$('jBets').children].filter((b) => !b.disabled);
         (list.filter((b) => b.dataset.bet !== 'all' && Number(b.dataset.bet) <= lastBet).at(-1) || list[0]).focus({ preventScroll: true });
       } else if (table.phase === 'insure') $('jNo').focus({ preventScroll: true });
@@ -322,22 +342,24 @@ globalThis.BJ = globalThis.BJ || {};
       showEnd();
       show();
       const gain = table.result.nets[0];
-      if (gain > 0) { sound[gain >= table.bets[0] * 1.5 ? 'blackjack' : 'win'](); scene.hand.pose = 'fist'; } else sound[gain ? 'lose' : 'push']();
+      if (!table.hands[0].length) { /* Du schaust zu. */ } else if (gain > 0) { sound[gain >= table.bets[0] * 1.5 ? 'blackjack' : 'win'](); scene.hand.pose = 'fist'; } else sound[gain ? 'lose' : 'push']();
       await wait(700);
       home();
-      if (!guest()) { $('jAfter').hidden = false; $('jNext').focus({ preventScroll: true }); }
+      if (!guest()) { $('jNext').textContent = allGone() ? 'Neu anfangen' : 'Nächste Runde'; $('jAfter').hidden = false; $('jNext').focus({ preventScroll: true }); }
       game.setBusy(false);
     }
     function showEnd() {
       const { nets, bank, natural } = table.result;
       const alone = table.bank.length < 2; // jetzt merken: Der Text wird beim Stilwechsel neu geschrieben, auch wenn der Tisch schon zu ist
-      const broke = SEATS.filter((s) => !table.golds[s]);
+      const broke = SEATS.filter((s) => !table.golds[s] && !table.out[s]);
+      const played = table.hands[0].length > 0;
+      const empty = !guest() && allGone();
       live('jMessage', () => {
         const { money } = game.style().text;
         const what = natural ? 'Die Bank hat Blackjack.' : alone ? 'Die Bank braucht nicht mehr zu ziehen.' : bank > 21 ? `Die Bank hat sich mit ${bank} überkauft.` : `Die Bank hat ${bank}.`;
-        const you = nets[0] > 0 ? `Du gewinnst ${nets[0]} ${money}.` : nets[0] < 0 ? `Du verlierst ${-nets[0]} ${money}.` : 'Dein Einsatz kommt zurück.';
-        const out = broke.length ? ` ${upper(listed(broke))} ${broke.length > 1 ? 'sind' : broke[0] ? 'ist' : 'bist'} pleite, neu geht es mit ${START_GOLD} weiter.` : '';
-        return `${what} ${you}${out}${guest() ? ` ${net.hostName} startet die nächste Runde.` : ''}`;
+        const you = !played ? '' : nets[0] > 0 ? `Du gewinnst ${nets[0]} ${money}.` : nets[0] < 0 ? `Du verlierst ${-nets[0]} ${money}.` : 'Dein Einsatz kommt zurück.';
+        const out = broke.length ? ` ${upper(listed(broke))} ${broke.length > 1 ? 'sind' : broke[0] ? 'ist' : 'bist'} pleite.` : '';
+        return `${what}${you && ` ${you}`}${out}${empty ? ' Fang neu an oder wähl unter „Tisch“ ein anderes Spiel.' : guest() ? ` ${net.hostName} startet die nächste Runde.` : ''}`;
       });
       $('jMessage').hidden = false;
     }
@@ -345,8 +367,9 @@ globalThis.BJ = globalThis.BJ || {};
     // --- Was die anderen sehen: alles außer dem Stapel, und beim Setzen nicht die Einsätze der anderen ---
     function sightFor(me) {
       const at = turner(me);
-      const { golds, rounds, phase, bets, insured, hands, bank, turn, active, result } = table;
+      const { golds, rounds, phase, bets, insured, hands, bank, turn, active, result, out } = table;
       return {
+        out: at.by(out),
         rounds, phase, active, turn: at.seat(turn), golds: at.by(golds), bets: at.by(bets.map((n, s) => (phase === 'bet' && s !== me ? 0 : n))), bank: packCards(bank), insured: at.by(insured),
         hands: at.by(hands.map((l) => l.map((h) => ({ ...h, cards: packCards(h.cards) })))), result: result && { ...result, nets: at.by(result.nets) },
       };
@@ -387,6 +410,21 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     // --- Bedienung ---
+    // Wieder mitspielen: Das neue Gold zählt beim Spielleiter, sobald der Einsatz dort ankommt.
+    $('jBack').onclick = () => {
+      if (!mine || !table.broke(0)) return;
+      table.back(0);
+      sound.coin();
+      yourTurn();
+    };
+    $('jWatch').onclick = () => {
+      if (!mine || !table.broke(0)) return;
+      if (!guest()) { if (answer) answer({ watch: true }); return; }
+      mine = false;
+      table.watch(0);
+      net.act({ watch: true });
+      show();
+    };
     function bet(what) {
       if (!mine || table.phase !== 'bet') return;
       const amount = what === 'all' ? table.golds[0] : Number(what);
@@ -440,6 +478,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { state } = net;
       const fine = state && Array.isArray(state.golds) && state.golds.length === 5 && state.golds.every((n) => whole(n));
       table = new Jack(fine ? state.golds : undefined, fine ? state.rounds : 0);
+      gone = fine && Array.isArray(state.gone) ? [...state.gone] : [];
       mine = false;
       waitingFor = [];
       sprites = new Map();
