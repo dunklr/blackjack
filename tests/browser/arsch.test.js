@@ -36,7 +36,7 @@ async function endsWell(g) {
 for (const [role, places, line] of [['König', [0, 1, 2, 3, 4], /^Du gibst dem Tod .+ und bekommst .+\.$/], ['Vizekönig', [1, 0, 2, 3, 4], /^Du gibst dem Ritter eine/], ['Vize-Arschloch', [1, 2, 3, 0, 4], /^Du gibst Anselm eine?/], ['Arschloch', [1, 2, 3, 4, 0], /^Du gibst dem Wirt /]]) {
   test(`Tausch als ${role}, dann die ganze Runde`, async () => {
     const g = await start({ saves: save(places) });
-    await g.press('arsch');
+    await g.open('arsch');
     await ready(g);
     assert.equal(await g.text('aRole'), role);
     const { round } = await g.saved('arsch');
@@ -53,7 +53,7 @@ for (const [role, places, line] of [['König', [0, 1, 2, 3, 4], /^Du gibst dem T
 for (const way of ['aTake', 'aLeave']) {
   test(`Mittelmann: ${way === 'aTake' ? 'nimmt zwei auf und legt zwei ab, auch nach dem Neuladen' : 'lässt die zwei liegen'}`, async () => {
     const g = await start({ saves: save([1, 2, 0, 3, 4]), size: { width: 402, height: 812 } });
-    await g.press('arsch');
+    await g.open('arsch');
     await ready(g);
     assert.deepEqual([await count(g), await g.shown('aTake'), await g.shown('aPlay')], [6, true, false]);
     const { round: { rest } } = await g.saved('arsch');
@@ -62,7 +62,7 @@ for (const way of ['aTake', 'aLeave']) {
       await ready(g);
       assert.equal(await count(g), 8);
       await g.reload();
-      await g.press('arsch');
+      await g.open('arsch');
       await ready(g);
       assert.equal(await count(g), 8);
       assert.ok(await g.off('aPlay'));
@@ -88,7 +88,7 @@ test('Ass als letzte Karte: Warnung, danach automatisch Arschloch', async () => 
   const rest = ['schellenK', 'herzK'];
   const round = { phase: 'play', turn: 0, took: false, top: -1, passed: [], out: [], aced: [], hands, rest, gone: all.filter((c) => !hands.flat().includes(c) && !rest.includes(c)), pile: [] };
   const g = await start({ saves: save([1, 2, 3, 4, 0], { round }) });
-  await g.press('arsch');
+  await g.open('arsch');
   await ready(g);
   await tap(g, 1);
   assert.equal(await g.text('aInfo'), 'Du spielst aus');
@@ -112,7 +112,7 @@ test('Serie: Mittelmann zählt weiter, Vize-Arschloch beendet sie', async () => 
     const rest = ['schellenD', 'herzD'];
     const round = { phase: 'play', turn: 0, took: false, top: -1, passed: [], out, aced: [], hands, rest, gone: all.filter((c) => !hands.flat().includes(c) && !rest.includes(c)), pile: [] };
     const g = await start({ saves: save([1, 2, 3, 4, 0], { round }) });
-    await g.press('arsch');
+    await g.open('arsch');
     await playOut(g);
     const s = await g.saved('arsch');
     assert.deepEqual([await g.text('aRole'), s.streak, s.best], [role, streak, 3]);
@@ -123,15 +123,15 @@ test('Serie: Mittelmann zählt weiter, Vize-Arschloch beendet sie', async () => 
 
 test('Menü, Neuladen und Drehen mitten in der Runde ändern keine Karte', async () => {
   const g = await start({ size: { width: 402, height: 812 } });
-  await g.press('arsch');
+  await g.open('arsch');
   await ready(g);
   let checks = 0;
   await playOut(g, async (i) => {
     const before = await g.saved('arsch');
     assert.equal(total(before.round), 32);
     const cards = await count(g);
-    if (i % 3 === 0) { await g.press('menu'); await g.until(() => g.shown('title')); await g.press('arsch'); }
-    if (i % 3 === 1) { await g.reload(); await g.press('arsch'); }
+    if (i % 3 === 0) { await g.press('menu'); await g.until(() => g.shown('title')); await g.open('arsch'); }
+    if (i % 3 === 1) { await g.reload(); await g.open('arsch'); }
     if (i % 3 === 2) { await g.page.setViewportSize({ width: 812, height: 402 }); await g.run(1500); await g.page.setViewportSize({ width: 402, height: 812 }); await g.run(1500); }
     await ready(g);
     assert.equal(await count(g), cards);
@@ -144,8 +144,8 @@ test('Menü, Neuladen und Drehen mitten in der Runde ändern keine Karte', async
   await g.run(300);
   await g.press('menu');
   await g.until(() => g.shown('title'));
-  assert.equal(await g.text('arsch'), 'Arschloch weiter');
-  await g.press('arschNew');
+  assert.equal(await g.text('play'), 'Weiterspielen');
+  await g.open('arsch', true);
   await ready(g);
   assert.equal((await g.saved('arsch')).places, null);
   assert.equal(await g.text('aRole'), '1. Runde');
@@ -156,7 +156,7 @@ test('Menü, Neuladen und Drehen mitten in der Runde ändern keine Karte', async
 test('Beschädigter Spielstand: Hinweis, Serie und Rekord bleiben', async () => {
   for (const bad of [{ places: [0, 0, 1, 2, 3] }, { round: { phase: 'play' } }]) {
     const g = await start({ saves: save([0, 1, 2, 3, 4], bad) });
-    await g.press('arsch');
+    await g.open('arsch');
     await g.until(() => g.shown('sheet'));
     assert.equal(await g.text('sheetTitle'), 'Spielstand beschädigt');
     await g.press('sheetPrimary');
@@ -170,7 +170,7 @@ test('Beschädigter Spielstand: Hinweis, Serie und Rekord bleiben', async () => 
 
 test('Regeln zeigen die Farben als Karten: Karo, Herz, Pik, Kreuz, passend zum Stil', async () => {
   const g = await start({ size: { width: 360, height: 640 } });
-  await g.press('arsch');
+  await g.open('arsch');
   const look = () => g.page.evaluate(() => {
     document.querySelector('nav [data-rules]').click();
     const box = document.getElementById('rules').getBoundingClientRect();

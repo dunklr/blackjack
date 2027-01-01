@@ -20,12 +20,12 @@
       <h1>Siebzehn <span>&amp;</span> Vier</h1>
       <p id="best" hidden></p>
       <div id="modes">
-        <div class="mode"><button id="play" class="btn gold">Blackjack</button><button id="restart" class="btn" hidden>Blackjack neu</button></div>
-        <div class="mode"><button id="roulette" class="btn gold">Roulette</button><button id="rouletteNew" class="btn" hidden>Roulette neu</button></div>
-        <div class="mode"><button id="poker" class="btn gold">Poker</button><button id="pokerNew" class="btn" hidden>Poker neu</button></div>
-        <div class="mode"><button id="schock" class="btn gold">Schocken</button><button id="schockNew" class="btn" hidden>Schocken neu</button></div>
-        <div class="mode"><button id="arsch" class="btn gold">Arschloch</button><button id="arschNew" class="btn" hidden>Arschloch neu</button></div>
-        <div class="mode extra"><button id="withFriends" class="btn" aria-haspopup="dialog">Mit Freunden</button><button class="btn" data-rules>Regeln</button></div>
+        <div class="mode">
+          <button id="pickGame" class="btn" aria-haspopup="dialog"><span id="gameName"></span><svg viewBox="0 0 9 5" aria-hidden="true"><path d="M0 0h9v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/></svg></button>
+          <button id="play" class="btn gold">Spielen</button>
+          <button id="restart" class="btn" hidden>Neu</button>
+        </div>
+        <div class="mode"><button id="withFriends" class="btn" aria-haspopup="dialog">Mit Freunden</button><button class="btn" data-rules>Regeln</button></div>
       </div>
       <button class="small" id="titleStyle" aria-haspopup="dialog">Stil: <span id="styleName"></span></button>
       <button class="small mute" aria-label="Ton" aria-pressed="true">Ton<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M6 0h1v1h-1zM5 1h2v1h-2zM0 2h7v1h-7zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h7v1h-7zM5 6h2v1h-2zM6 7h1v1h-1z"/><path class="waves" d="M9 0h1v1h-1zM10 1h1v1h-1zM8 2h1v1h-1zM11 2h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM8 5h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1zM9 7h1v1h-1z"/><path class="slash" d="M0 1h2v1h-2zM1 2h2v1h-2zM2 3h2v1h-2zM3 4h2v1h-2zM4 5h2v1h-2zM5 6h2v1h-2z"/></svg></button>
@@ -277,13 +277,13 @@
       <li><b>Mit ist Shit:</b> Hast du den gleichen Wurf wie jemand vor dir, zählt der frühere mehr. Sind beide die schlechtesten, bekommst du die Deckel.</li>
       <li><b>Würfe:</b> Der Erste würfelt bis zu dreimal und gibt damit vor, wie oft die anderen höchstens dürfen.</li>
       <li><b>Offen oder verdeckt:</b> Verdeckt ist immer nur der letzte erlaubte Wurf. Alle Würfe davor liegen offen, bei jedem. Wer früher aufhört, zeigt also, was er hat. Beispiel: Gibt der Erste zwei Würfe vor und du würfelst nur einmal, sehen alle deinen Wurf.</li>
-      <li><b>Nochmal würfeln:</b> Du musst nicht alle neu werfen. Tippe auf einen Würfel, um zwischen „bleibt“ und „neu“ zu wechseln. Einsen und schon gehaltene Würfel stehen von selbst auf „bleibt“.</li>
+      <li><b>Nochmal würfeln:</b> Du musst nicht alle neu werfen. Tippe auf einen Würfel, um zwischen „bleibt“ und „Neu“ zu wechseln. Einsen und schon gehaltene Würfel stehen von selbst auf „bleibt“.</li>
       <li><b>Letzter Wurf:</b> Wer keinen Wurf mehr übrig hat, lässt den Becher stehen, bis alle fertig sind. Das ist der dritte Wurf, oder schon der zweite oder erste, wenn der Anwürfler nicht mehr vorgibt. Auch wer ihn geworfen hat, sieht ihn erst beim Aufdecken. Nur was vorher liegen bleibt, ist zu sehen.</li>
       <li><b>Zwei Sechsen aus einem Wurf:</b> Eine davon darfst du mit „6 zur 1“ zur Eins drehen, wenn du danach noch einmal würfelst. Eine liegen gelassene und eine nachgewürfelte Sechs zählen nicht.</li>
       <li><b>Dunkel im Ersten:</b> Das darf ansagen, wer beginnt. Jeder hat genau einen Wurf, niemand schaut nach, dann wird nacheinander aufgedeckt. Die Deckel zählen doppelt.</li>
       <li><b>Deckel:</b> Sie kommen zuerst vom Stapel. Ist er leer, gibt der Beste seine eigenen an den Schlechtesten ab. Wer dann keine Deckel hat, ist raus. Wer alle 13 hat, verliert die Hälfte.</li>
       <li><b>Partie:</b> Es gibt zwei Hälften. Verlieren zwei Verschiedene, spielen sie ein Finale. Sind das zwei Gegner, kannst du nicht mehr verlieren: Die Partie zählt sofort für dich, ohne dass das Finale ausgespielt wird. 1/2 am Platz heißt: hat schon eine Hälfte verloren.</li>
-      <li><b>Serie:</b> Gezählt wird, wie viele Partien hintereinander du nicht verlierst. Die längste ist dein Rekord. Brichst du eine Partie mit „neu“ ab, endet die Serie.</li>
+      <li><b>Serie:</b> Gezählt wird, wie viele Partien hintereinander du nicht verlierst. Die längste ist dein Rekord. Brichst du eine Partie mit „Neu“ ab, endet die Serie.</li>
       <li>Die Gegner richten sich nach dem, was offen liegt. Deinen verdeckten Wurf kennen sie nicht.</li>
     </ul>
     </div>
@@ -299,7 +299,7 @@
       <li><b>Plätze:</b> König (K), Vizekönig (VK), Mittelmann (M), Vize-Arschloch (VA) und Arschloch (A).</li>
       <li><b>Tauschen:</b> Ab der zweiten Runde gibt das Arschloch dem König seine zwei besten Karten, das Vize-Arschloch dem Vizekönig seine beste. Der König gibt ihm dafür seine zwei schlechtesten, der Vizekönig dem Vize-Arschloch seine schlechteste. Der Mittelmann darf die zwei übrigen Karten aufnehmen und legt dann zwei beliebige wieder ab.</li>
       <li><b>Bedienung:</b> Ein Tipp wählt so viele gleiche Karten, wie du brauchst. Beim Ausspielen sind es alle gleichen, tippe eine davon noch einmal an, um sie zurückzunehmen.</li>
-      <li><b>Serie:</b> Gezählt wird, wie viele Runden hintereinander du Mittelmann, Vizekönig oder König wirst. Vize-Arschloch und Arschloch beenden sie. Die längste ist dein Rekord. Mit „neu“ endet die Serie.</li>
+      <li><b>Serie:</b> Gezählt wird, wie viele Runden hintereinander du Mittelmann, Vizekönig oder König wirst. Vize-Arschloch und Arschloch beenden sie. Die längste ist dein Rekord. Mit „Neu“ endet die Serie.</li>
       <li>Die Gegner kennen nur ihre eigenen Karten und das, was offen lag.</li>
     </ul>
     </div>
@@ -340,7 +340,8 @@
     <button id="fClose" class="small">Zurück</button>
   </dialog>
 
-  <dialog id="styles" class="panel" aria-label="Stil wählen"></dialog>
+  <dialog id="styles" class="panel choice" aria-label="Stil wählen"></dialog>
+  <dialog id="games" class="panel choice" aria-label="Spiel wählen"></dialog>
 
   <dialog id="ranks" class="panel" aria-labelledby="ranksTitle">
     <h2 id="ranksTitle">Pokerblätter</h2>
