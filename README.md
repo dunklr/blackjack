@@ -78,6 +78,16 @@ Das Kartenspiel mit 32 Karten gegen alle vier Gegner, nach Hausregeln. Jeder bek
 
 Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner bekommen auch hier nur `view()`, ein Test prüft das.
 
+### Knack
+
+Auch Schwimmen oder 31, mit 32 Karten gegen alle vier Gegner. Jeder hat drei Karten, drei liegen offen in der Mitte. Gezählt wird die beste Farbe (Ass 11, Bilder 10), drei Gleiche zählen 30,5. Gezählt wird die Serie von Runden ohne verlorenes Leben, die längste ist der Rekord.
+
+- **Geber:** wechselt reihum, bekommt zwei Stapel, schaut einen an und behält ihn oder nimmt den anderen. Der übrige kommt in die Mitte.
+- **Am Zug:** eine Karte oder alle drei tauschen, schieben oder zumachen. Schieben alle nacheinander, kommen drei neue Karten. Nach dem Zumachen ist jeder andere noch einmal dran.
+- **Leben:** drei, danach schwimmt man einmal. Der Schlechteste verliert eins, bei Gleichstand jeder der Schlechtesten. Knack (31) deckt sofort auf, Feuer (drei Asse) auch, und dort verlieren alle anderen.
+
+Die Regeln stehen gesammelt in `KNACK_RULES` in `js/knack.js`. Die Gegner bekommen nur `view()`: eigene Karten, die Mitte und was andere offen genommen haben. Wann sie zumachen, schätzen sie mit Stichproben aus den unbekannten Karten.
+
 ### Mit Freunden
 
 Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter **Mit Freunden** einen Tisch, die anderen treten mit dem fünfstelligen Code oder über den Einladungslink bei, auch mitten in der Runde. Wer den Tisch geöffnet hat, startet jede Runde und kann unter **Tisch** das Spiel wechseln, ohne dass jemand neu beitreten muss. Das gewählte Spiel beginnt dann für alle von vorn. Jeder Gast spielt mit der Hand der Figur, als die ihn die anderen sehen. Freie Plätze spielt der Computer, ebenso für alle, die länger als 15 Sekunden weg sind (beim Roulette spielt er nicht mit). Blackjack läuft gemeinsam nicht als Duell, sondern alle gegen die Bank, nach Kasinoregeln. Wer dabei pleite geht, entscheidet vor der nächsten Runde, ob er mit 100 wieder mitspielt oder zuschaut, bis ein anderes Spiel drankommt. Serien, Rekorde und die Spielstände von allein bleiben unberührt.
@@ -111,6 +121,8 @@ Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim
 | `js/table.js` | Roulette: Setzfeld, Wurf, Kasse und Rekord |
 | `js/poker.js` | Poker: Blattwert, Setzrunden, Nebentöpfe und Gegner, ohne Grafik |
 | `js/arsch.js` | Arschloch: Hausregeln, Tausch, Plätze und Gegner, ohne Grafik |
+| `js/knack.js` | Knack: Regeln, Leben und Gegner, ohne Grafik |
+| `js/knacktable.js` | Knack: Ablauf, Bedienung, Serie und Rekord |
 | `js/arschtable.js` | Arschloch: Ablauf, Bedienung, Serie und Rekord |
 | `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
 | `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner, für Poker und Schocken |

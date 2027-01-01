@@ -79,7 +79,7 @@ test('Nach einem Besuch starten ohne Internet alle fünf Spiele in allen Stilen'
   await first();
   s.down = true;
   const page = await open();
-  for (const id of ['blackjack', 'roulette', 'poker', 'schock', 'arsch']) {
+  for (const id of ['blackjack', 'roulette', 'poker', 'schock', 'arsch', 'knack']) {
     await page.click('#pickGame');
     await page.click(`#games [data-id=${id}]`);
     await page.click('#play');

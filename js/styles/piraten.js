@@ -431,6 +431,10 @@ globalThis.BJ = globalThis.BJ || {};
       cup: { body: 'leather', rim: 'ropes' },
       lid: { face: '#f0dfb6', ring: '#1d3f78', line: '#1a1420', side: '#8b7568' },
     },
+    knack: {
+      win: ['Ein Leben über Bord!', 'Gleich schwimmst du, Landratte!', 'Die Haie warten schon.'],
+      lose: ['Nur ein Loch im Rumpf!', 'Ich kann schwimmen, du auch?', 'Verflucht sei dieses Blatt!'],
+    },
     arsch: {
       suits: { schellen: 'Dublone (Karo)', herz: 'Herz', laub: 'Anker (Pik)', eichel: 'Totenkopf (Kreuz)' },
       win: ['Schrubb das Deck, Arschloch!', 'Deine besten Karten in meine Kiste.', 'Ab in die Bilge mit dir, Arschloch!'],

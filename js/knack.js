@@ -1,0 +1,234 @@
+// Knack (Schwimmen, 31) ohne Grafik: verteilen, tauschen, zumachen, Leben. Dazu das Urteil der Gegner.
+globalThis.BJ = globalThis.BJ || {};
+{
+  const SEATS = 5;
+  const HAND = 3;
+  const { SUITS, need, whole, allDifferent, packCards, readCards } = BJ;
+
+  // Max' Regeln. Was sich ändern könnte, steht nur hier.
+  const RULES = {
+    values: { 7: 7, 8: 8, 9: 9, 10: 10, B: 10, D: 10, K: 10, A: 11 },
+    lives: 3, // danach schwimmt man: Mit 0 Leben spielt man weiter, bis man noch einmal verliert
+    same: 30.5, // drei Gleiche
+    knack: 31,
+    fire: 'A', // drei davon schlagen alles
+    fireHitsAll: true, // Bei Feuer verlieren alle anderen, sonst nur der Schlechteste
+  };
+  const FIRE = 32; // Wert von Feuer beim Vergleichen, angezeigt wird das Wort
+
+  // Was eine Hand zählt: die beste Farbe, oder drei Gleiche
+  function score(rules, cards) {
+    if (cards.every((c) => c.rank === cards[0].rank)) return cards[0].rank === rules.fire ? FIRE : rules.same;
+    const sums = {};
+    for (const c of cards) sums[c.suit] = (sums[c.suit] || 0) + rules.values[c.rank];
+    return Math.max(...Object.values(sums));
+  }
+  const exchanged = (hand, own, card) => hand.map((c, i) => (i === own ? card : c));
+  const after = (from, ok) => Array.from({ length: SEATS }, (_, n) => (from + 1 + n) % SEATS).find(ok);
+
+  // Eine Runde. lives: Leben je Platz, -1 heißt ausgeschieden. dealer: wer zuletzt gegeben hat, -1 vor der ersten Runde.
+  // Fremde Karten bleiben hier drin: Gegner bekommen nur view().
+  class Knack {
+    constructor({ lives = null, dealer = -1 } = {}, rng = Math.random, rules = RULES) {
+      Object.assign(this, { rng, rules, lives: lives ? [...lives] : Array(SEATS).fill(rules.lives), dealer, phase: 'idle' }); // idle, choose, play, done
+      this.reset();
+    }
+    reset() {
+      Object.assign(this, {
+        hands: Array.from({ length: SEATS }, () => []), middle: [], other: [], deck: [], gone: [], // other: der zweite Stapel des Gebers
+        known: Array.from({ length: SEATS }, () => []), // was jeder offen aus der Mitte genommen hat und noch hält
+        turn: -1, pushes: 0, turns: 0, closer: -1, result: null,
+      });
+    }
+    get active() { return this.lives.flatMap((n, s) => (n >= 0 ? [s] : [])); }
+    get winner() { return this.active.length === 1 ? this.active[0] : -1; }
+    next(seat) { return after(seat, (s) => this.lives[s] >= 0); }
+    shuffle(cards) {
+      const deck = [...cards];
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    start() {
+      if (this.phase !== 'idle' && this.phase !== 'done') throw new Error('Runde läuft');
+      if (this.active.length < 2) throw new Error('Die Partie ist vorbei');
+      this.reset();
+      this.dealer = this.next(this.dealer < 0 ? Math.floor(this.rng() * SEATS) : this.dealer);
+      this.deck = this.shuffle(Object.keys(this.rules.values).flatMap((rank) => SUITS.map((suit) => ({ suit, rank }))));
+      for (const s of this.active) this.hands[s] = this.deck.splice(-HAND);
+      this.other = this.deck.splice(-HAND);
+      Object.assign(this, { phase: 'choose', turn: this.dealer });
+    }
+
+    // Was geht gerade? act: { kind, own, mid }, own und mid sind Plätze von 0 bis 2.
+    can(act) {
+      const { phase, closer } = this;
+      if (!act) return false;
+      const { kind, own, mid } = act;
+      if (phase === 'choose') return kind === 'keep' || kind === 'other';
+      if (phase !== 'play') return false;
+      if (kind === 'swap') return whole(own, 0, HAND - 1) && whole(mid, 0, HAND - 1);
+      return kind === 'all' || kind === 'push' || (kind === 'close' && closer < 0);
+    }
+    // Führt den Zug aus. Gibt zurück, ob danach drei neue Karten in der Mitte liegen.
+    act(act) {
+      if (!this.can(act)) throw new Error('Zug nicht erlaubt');
+      const { turn: seat, hands } = this;
+      const { kind, own, mid } = act;
+      if (kind === 'keep' || kind === 'other') {
+        if (kind === 'keep') this.middle = this.other;
+        else { this.middle = hands[seat]; hands[seat] = this.other; }
+        Object.assign(this, { other: [], phase: 'play' });
+        // Wer schon beim Verteilen Knack oder Feuer hat, deckt sofort auf.
+        const best = this.active.reduce((a, b) => (this.score(b) > this.score(a) ? b : a));
+        if (this.score(best) >= this.rules.knack) this.finish(best);
+        else this.turn = this.next(seat);
+        return false;
+      }
+      if (kind === 'swap') {
+        const [given, taken] = [hands[seat][own], this.middle[mid]];
+        hands[seat] = exchanged(hands[seat], own, taken);
+        this.middle = exchanged(this.middle, mid, given);
+        this.known[seat] = hands[seat].filter((c) => c === taken || this.known[seat].includes(c));
+      } else if (kind === 'all') {
+        [hands[seat], this.middle] = [this.middle, hands[seat]];
+        this.known[seat] = [...hands[seat]];
+      } else if (kind === 'close') this.closer = seat;
+      this.pushes = kind === 'push' ? this.pushes + 1 : 0;
+      this.turns++;
+      if (this.score(seat) >= this.rules.knack) { this.finish(seat); return false; }
+      const next = this.next(seat);
+      if (next === this.closer) { this.finish(-1); return false; }
+      this.turn = next;
+      // Nach dem Zumachen hat jeder nur noch einen Zug, da kommt nichts Neues mehr.
+      if (this.closer >= 0 || this.pushes < this.active.length) return false;
+      this.pushes = 0;
+      this.gone.push(...this.middle);
+      if (this.deck.length < HAND) { this.deck = this.shuffle([...this.deck, ...this.gone]); this.gone = []; }
+      this.middle = this.deck.splice(-HAND);
+      return true;
+    }
+    score(seat) { return score(this.rules, this.hands[seat]); }
+
+    // seat: wer Knack oder Feuer hat, -1 nach dem Zumachen
+    finish(seat) {
+      const { active, rules } = this;
+      const scores = this.hands.map((h) => (h.length ? score(rules, h) : 0));
+      const kind = seat < 0 ? 'shown' : scores[seat] === FIRE ? 'fire' : 'knack';
+      const low = Math.min(...active.map((s) => scores[s]));
+      let losers = kind === 'fire' && rules.fireHitsAll ? active.filter((s) => s !== seat) : active.filter((s) => scores[s] === low);
+      // Wären damit alle raus, zählt die Runde nicht.
+      const draw = losers.length === active.length && losers.every((s) => this.lives[s] === 0);
+      if (draw) losers = [];
+      for (const s of losers) this.lives[s]--;
+      this.result = { kind, seat, scores, losers, out: losers.filter((s) => this.lives[s] < 0), swims: losers.filter((s) => this.lives[s] === 0), draw };
+      Object.assign(this, { phase: 'done', turn: -1 });
+    }
+
+    // Was ein Platz sehen kann: eigene Karten, die Mitte und was andere offen genommen haben.
+    view(seat) {
+      const { rules, phase, hands, middle, gone, known, closer, turns, active, lives } = this;
+      return {
+        rules, phase, hand: [...hands[seat]], middle: [...middle], gone: [...gone], closed: closer >= 0, turns,
+        others: active.filter((s) => s !== seat).map((s) => ({ seat: s, known: [...known[s]], lives: lives[s], done: s === closer })),
+      };
+    }
+
+    // --- Speichern ---
+    pack() {
+      const { phase, turn, pushes, turns, closer } = this;
+      return { phase, turn, pushes, turns, closer, hands: this.hands.map(packCards), known: this.known.map(packCards), ...Object.fromEntries(['middle', 'other', 'deck', 'gone'].map((k) => [k, packCards(this[k])])) };
+    }
+    // Setzt eine gespeicherte Runde fort. Gibt zurück, ob das ging.
+    revive(saved) {
+      try {
+        const { phase, turn, pushes, turns, closer } = saved;
+        const hands = saved.hands.map(readCards);
+        const [middle, other, deck, gone] = ['middle', 'other', 'deck', 'gone'].map((k) => readCards(saved[k]));
+        const all = [...hands.flat(), ...middle, ...other, ...deck, ...gone];
+        const { active, rules } = this;
+        need(['choose', 'play'].includes(phase) && active.length > 1 && active.includes(turn) && active.includes(this.dealer));
+        need(all.length === SUITS.length * Object.keys(rules.values).length && allDifferent(all) && all.every((c) => c.rank in rules.values));
+        need(hands.length === SEATS && hands.every((h, s) => h.length === (active.includes(s) ? HAND : 0)));
+        need(phase === 'choose' ? turn === this.dealer && other.length === HAND && !middle.length : middle.length === HAND && !other.length);
+        need(whole(pushes, 0, active.length - 1) && whole(turns) && (closer === -1 || (phase === 'play' && active.includes(closer) && closer !== turn)));
+        need(saved.known.length === SEATS);
+        const known = saved.known.map((list, s) => hands[s].filter((c) => list.includes(c.suit + c.rank)));
+        Object.assign(this, { phase, turn, pushes, turns, closer, hands, known, middle, other, deck, gone, result: null });
+        return true;
+      } catch { return false; }
+    }
+  }
+
+  // --- Urteil der Gegner ---
+  // risk: So wahrscheinlich darf er der Schlechteste sein und macht trotzdem zu. hope: wie viel ihm eine gute Aussicht zählt. slip: wie oft er den zweitbesten Tausch nimmt.
+  const KNACK_TEMPERS = [{ risk: 0.14, hope: 0.45, slip: 0.1 }, { risk: 0.05, hope: 0.6, slip: 0.04 }, { risk: 0.18, hope: 0.4, slip: 0.05 }, { risk: 0.09, hope: 0.55, slip: 0 }];
+  const SAMPLES = 60;
+
+  const swaps = (hand, middle) => [
+    ...hand.flatMap((_, own) => middle.map((card, mid) => ({ kind: 'swap', own, mid, hand: exchanged(hand, own, card) }))),
+    { kind: 'all', hand: middle },
+  ];
+  // Karten, die er nirgends gesehen hat
+  function unseen({ rules, hand, middle, gone, others }) {
+    const seen = new Set(packCards([...hand, ...middle, ...gone, ...others.flatMap((o) => o.known)]));
+    return Object.keys(rules.values).flatMap((rank) => SUITS.map((suit) => ({ suit, rank }))).filter((c) => !seen.has(c.suit + c.rank));
+  }
+  // Im Schnitt erreichbarer Wert, wenn noch eine unbekannte Karte zur Wahl kommt
+  function outlook(rules, hand, pool) {
+    const now = score(rules, hand);
+    const sum = pool.reduce((all, card) => all + Math.max(now, ...hand.map((_, own) => score(rules, exchanged(hand, own, card)))), 0);
+    return pool.length ? sum / pool.length : now;
+  }
+  // Wie wahrscheinlich ist er am Ende der Schlechteste, wenn alle anderen noch einmal tauschen dürfen?
+  function danger(view, pool, rng) {
+    const { rules, hand, middle, others, turns } = view;
+    const mine = score(rules, hand);
+    const spare = Math.min(2, Math.floor(turns / (others.length + 1))); // Wer schon oft dran war, hat sich verbessert.
+    let bad = 0;
+    for (let n = 0; n < SAMPLES; n++) {
+      const deck = [...pool];
+      const draw = () => deck.splice(Math.floor(rng() * deck.length), 1)[0];
+      const lowest = others.every(({ known }) => {
+        let cards = [...known];
+        while (cards.length < HAND && deck.length) cards.push(draw());
+        for (let i = 0; i < spare && deck.length; i++) {
+          const card = draw();
+          cards = [cards, ...cards.map((_, own) => exchanged(cards, own, card))].reduce((a, b) => (score(rules, b) > score(rules, a) ? b : a));
+        }
+        return Math.max(score(rules, cards), ...swaps(cards, middle).map((s) => score(rules, s.hand))) >= mine;
+      });
+      if (lowest) bad++;
+    }
+    return bad / SAMPLES;
+  }
+
+  // Zug eines Gegners. In der Phase choose kennt er nur den Stapel, den er angeschaut hat.
+  function decideKnack(view, temper, rng = Math.random) {
+    const { rules, phase, hand, middle, closed, turns, others } = view;
+    const pool = unseen(view);
+    if (phase === 'choose') return { kind: score(rules, hand) + (rng() - 0.5) * 20 * temper.slip >= 18 ? 'keep' : 'other' }; // Ein fremder Stapel zählt im Schnitt gut 17.
+    const rate = (cards) => {
+      const now = score(rules, cards);
+      return closed || now >= rules.knack ? now : now * (1 - temper.hope) + outlook(rules, cards, pool) * temper.hope;
+    };
+    const stay = rate(hand);
+    const rated = swaps(hand, middle).map((s) => ({ ...s, worth: rate(s.hand) })).sort((a, b) => b.worth - a.worth);
+    const out = ({ kind, own, mid }) => (kind === 'swap' ? { kind, own, mid } : { kind });
+    if (rated[0].worth >= rules.knack) return out(rated[0]);
+    // Je länger die Runde dauert, desto eher macht jemand zu.
+    const risk = temper.risk * (1 + turns / (others.length + 1) / 4);
+    const gain = rated[0].worth - stay;
+    if (!closed && gain < 3 && score(rules, hand) >= 20 && danger(view, pool, rng) <= risk) return { kind: 'close' };
+    const pick = rated[1].worth > stay && rng() < temper.slip ? rated[1] : rated[0];
+    return pick.worth > stay + 0.01 ? out(pick) : { kind: 'push' };
+  }
+
+  // „Feuer“, „30,5“ oder die Zahl
+  const scoreText = (n) => (n === FIRE ? 'Feuer' : String(n).replace('.', ','));
+
+  Object.assign(BJ, { Knack, KNACK_RULES: RULES, KNACK_TEMPERS, knackScore: (cards) => score(RULES, cards), decideKnack, scoreText });
+}

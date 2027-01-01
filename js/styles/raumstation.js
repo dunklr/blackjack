@@ -367,6 +367,10 @@ globalThis.BJ = globalThis.BJ || {};
       cup: { body: 'hull', rim: 'neon' },
       lid: { face: '#dfe5e8', ring: '#ff9a34', line: '#141a2c', side: '#828da5' },
     },
+    knack: {
+      win: ['Ein Leben weniger an Bord.', 'Gleich schwebst du im Freien.', 'Dein Schild ist durch.'],
+      lose: ['Treffer, aber kein Hüllenbruch.', 'Die Reserve läuft.', 'Nur ein Sensorfehler.'],
+    },
     arsch: {
       suits: { schellen: 'Karo', herz: 'Herz', laub: 'Pik', eichel: 'Kreuz' },
       win: ['Ab in den Frachtraum, Arschloch!', 'Deine besten Karten schweben zu mir.', 'Putz die Luftschleuse, Arschloch.'],
