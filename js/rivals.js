@@ -23,10 +23,57 @@ globalThis.BJ = globalThis.BJ || {};
     return out;
   };
 
+  // --- Stoffe: soft ist die Weichheit der Übergänge, at(x, y) hellt auf oder dunkelt ab ---
+  const wave = (v) => Math.sin(v);
+  const noise = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5; return n - Math.floor(n) - 0.5; };
+  const fold = (x, y) => wave(x * 0.34 + wave(y * 0.13) * 1.6) * 0.3;
+  const GRAIN = {
+    skin: { soft: 0.75, at: (x, y) => noise(x >> 1, y >> 1) * 0.22 },
+    hair: { soft: 0.6, at: (x, y) => wave(x / (y + 40) * 80 + wave(y * 0.16) * 0.9) * 0.5 }, // Strähnen fallen vom Scheitel nach unten
+    beard: { soft: 0.6, at: (x, y) => wave(x * 1.35 + wave(y * 0.28) * 1.3) * 0.45 },
+    cloth: { soft: 0.7, at: (x, y) => fold(x, y) + (y % 2 && x % 2 ? -0.1 : 0) },
+    wool: { soft: 0.7, at: (x, y) => fold(x, y) * 1.2 + noise(x, y) * 0.5 },
+    fur: { soft: 0.6, at: (x, y) => wave(x * 1.1 + y * 0.7) * wave(y * 0.8 - x * 0.2) * 0.6 },
+    leather: { soft: 0.7, at: (x, y) => noise(x, y >> 1) * 0.55 },
+    metal: { soft: 0.85, at: (x, y, t) => (t > 2.7 ? 0.35 : 0) + (noise(3, y) > 0.34 ? 0.25 : 0) + noise(x, y) * 0.15 },
+    wood: { soft: 0.6, at: (x, y) => wave(x * 1.7 + wave(y * 0.15) * 2) * 0.4 },
+    bone: { soft: 0.8, at: (x, y) => noise(x >> 1, y) * 0.3 },
+    rust: { soft: 0.75, at: (x, y) => noise(x >> 1, y >> 1) * 0.6 + noise(x, y) * 0.3 },
+    scales: { soft: 0.75, at: (x, y) => ((x + (Math.floor(y / 3) & 1) * 2) % 4 === 0 && y % 3 !== 0 ? -0.35 : y % 3 === 0 ? -0.2 : 0.15) },
+    feather: { soft: 0.6, at: (x, y) => { const row = Math.floor(y / 4); const u = ((x + (row & 1) * 3) % 6 + 6) % 6 - 2.5; return y % 4 === Math.round(3 - Math.abs(u) * 0.9) ? -0.5 + noise(x >> 2, y >> 2) * 0.7 : 0.1 + noise(x, y) * 0.3; } },
+    enamel: { soft: 0.85, at: (x, y) => noise(x, y) * 0.18 + (noise(x >> 2, y >> 2) > 0.44 ? -0.3 : 0) },
+    curls: { soft: 0.8, at: (x, y) => wave(x * 1.2) * wave(y * 1.2) * 0.35 },
+    gills: { soft: 0.6, at: (x, y) => wave(x * 1.5 + y) * 0.25 },
+    petal: { soft: 0.8, at: () => 0 },
+    down: { soft: 0.7, at: (x, y) => wave(x * 0.9 - y * 1.4) * 0.35 },
+    beak: { soft: 0.85, at: (x, y) => wave(y * 1.1 + x * 0.3) * 0.18 },
+    clay: { soft: 0.8, at: (x, y) => noise(x, y) * 0.3 },
+    cactus: { soft: 0.7, at: (x) => (x % 3 === 0 ? -0.5 : 0.1) },
+    glass: { soft: 0.9, at: () => 0 },
+  };
+  // Umkreis, über den finish() mittelt: Abstand im Puffer, Gewicht für den nahen und den weiten Verlauf
+  const [REACH, NEAR, FAR] = [[], [], []];
+  for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const d = x * x + y * y; if (d <= 38) { REACH.push(y * GW + x); NEAR.push(Math.exp(-d / 3.5)); FAR.push(Math.exp(-d / 30)); } }
+  const mixed = new Map();
+  function between(a, b) {
+    const id = a + b;
+    if (!mixed.has(id)) mixed.set(id, '#' + [1, 3, 5].map((i) => Math.round((parseInt(a.slice(i, i + 2), 16) + parseInt(b.slice(i, i + 2), 16)) / 2).toString(16).padStart(2, '0')).join(''));
+    return mixed.get(id);
+  }
+
   // Eine Form ist eine Liste von Punkten oder eine Funktion (x, y) => innen?
   class Art {
     // state: { blink, talk }
-    constructor(state = {}) { this.st = state; this.b = new Array(GW * GH).fill(null); }
+    constructor(state = {}) { this.st = state;
+      this.b = new Array(GW * GH).fill(null); // Farbe je Bildpunkt
+      this.k = new Array(GW * GH).fill(null); // Stoff je Bildpunkt, siehe GRAIN
+      this.kind = null;
+      this.tones = new Map(); // Farbe => [Farbreihe, Stufe, Stoff]
+    }
+    // Welche Farbreihe aus welchem Stoff ist: { cloth: [LINEN], skin: [SKIN] }. Nur diese Farben schattiert finish().
+    wear(stuff) { for (const kind in stuff) for (const row of stuff[kind]) row.forEach((c, i) => { if (c && !this.tones.has(c)) this.tones.set(c, [row, i, kind]); }); }
+    // Ab hier ein anderer Stoff in denselben Farben, ohne Angabe wieder der übliche
+    as(kind = null) { this.kind = kind; }
     mask(shape, smooth = true) {
       const m = new Uint8Array(GW * GH);
       let inside = shape;
@@ -52,7 +99,7 @@ globalThis.BJ = globalThis.BJ || {};
     F(shape, color, o = {}) {
       const m = this.mask(shape, o.s !== false);
       if (o.l) this.outline(m, o.l);
-      for (let i = 0; i < m.length; i++) if (m[i] && (!o.m || o.m[i])) this.b[i] = color;
+      for (let i = 0; i < m.length; i++) if (m[i] && (!o.m || o.m[i])) { this.b[i] = color; this.k[i] = this.kind || this.tones.get(color)?.[2] || null; }
       return m;
     }
     // Linie mit Breite w
@@ -72,18 +119,64 @@ globalThis.BJ = globalThis.BJ || {};
       return this.F(line, color, o);
     }
     // Rechteck aus ganzen Bildpunkten
-    R(x, y, w, h, color, m) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const q = (j + P) * GW + i + P + W / 2; if (!m || m[q]) this.b[q] = color; } }
+    R(x, y, w, h, color, m) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const q = (j + P) * GW + i + P + W / 2; if (!m || m[q]) { this.b[q] = color; this.k[q] = null; } } }
     get shape() { return Uint8Array.from(this.b, (c) => (c ? 1 : 0)); }
-    outline(m, color) { for (let i = GW + 1; i < m.length - GW - 1; i++) if (!m[i] && (m[i - 1] || m[i + 1] || m[i - GW] || m[i + GW])) this.b[i] = color; }
+    outline(m, color) { for (let i = GW + 1; i < m.length - GW - 1; i++) if (!m[i] && (m[i - 1] || m[i + 1] || m[i - GW] || m[i + GW])) { this.b[i] = color; this.k[i] = null; } }
     // Dunkler Umriss um die ganze Figur
     hull() { this.outline(this.shape, '#08060c'); }
     // Farbiges Gegenlicht an der Schattenkante, ab Höhe top
     rim(color, top) {
       const m = this.shape;
-      for (let i = 0; i < m.length; i++) if (m[i] && !m[i + 1] && Math.floor(i / GW) - P >= top && i % GW - P - W / 2 > -2) this.b[i] = color;
+      for (let i = 0; i < m.length; i++) if (m[i] && !m[i + 1] && Math.floor(i / GW) - P >= top && i % GW - P - W / 2 > -2) { this.b[i] = color; this.k[i] = null; }
     }
     // Nach unten hin in Nebel auflösen
     fog(top) { for (let y = top; y < 100; y++) for (let x = -48; x < 48; x++) if (((x * 7 + y * 13) % 11 + 11) % 11 < (y - top + 1) * 0.5) this.b[(y + P) * GW + x + P + W / 2] = null; }
+    // Feinarbeit: weiche Übergänge zwischen den Flächen, Schatten unter Kanten und die Struktur des Stoffs, gerastert wie bei den Händen.
+    // Linien, Augen und alles aus R() bleiben, wie sie sind.
+    finish() {
+      const { b, k } = this;
+      const look = b.map((c) => (c && this.tones.get(c)) || null);
+      const same = (i, j) => b[i] === b[j] && k[i] === k[j];
+      const stuffs = []; // Farbreihe und Stoff zusammen, ihr Platz hier ist die Nummer in area
+      const area = new Int16Array(b.length).fill(-1); // -1: keine Fläche, bleibt unberührt
+      const tone = new Float32Array(b.length);
+      for (let i = 0; i < b.length; i++) {
+        if (!look[i] || !k[i] || ![1, -1].some((h) => [GW, -GW].some((v) => same(i, i + h) && same(i, i + v) && same(i, i + h + v)))) continue;
+        const [row, step] = look[i];
+        let n = stuffs.findIndex((s) => s[0] === row && s[1] === k[i]);
+        if (n < 0) n = stuffs.push([row, k[i]]) - 1;
+        area[i] = n;
+        tone[i] = step;
+      }
+      const out = b.slice();
+      for (let i = 0; i < b.length; i++) {
+        const mine = area[i];
+        if (mine < 0) continue;
+        const row = stuffs[mine][0];
+        const step = tone[i];
+        const x = i % GW - P - W / 2;
+        const y = Math.floor(i / GW) - P;
+        if (y > H) break;
+        let [near, nearW, far, farW] = [0, 0, 0, 0];
+        for (let n = 0; n < REACH.length; n++) {
+          const j = i + REACH[n];
+          if (area[j] !== mine) continue;
+          near += tone[j] * NEAR[n]; nearW += NEAR[n];
+          far += tone[j] * FAR[n]; farW += FAR[n];
+        }
+        const grain = GRAIN[k[i]];
+        let t = step * (1 - grain.soft) + (near / nearW * 0.55 + far / farW * 0.45) * grain.soft;
+        // Licht von links oben: Oberkanten fangen es ein, unter fremden Kanten liegt Schatten
+        const other = (j) => area[j] >= 0 && area[j] !== mine;
+        if (other(i - GW) || other(i - 1)) t -= 0.7;
+        else if (other(i - 2 * GW) || other(i - GW - 1)) t -= 0.35;
+        else if (other(i + GW) || other(i + 1) || !b[i - GW]) t += 0.4;
+        t += grain.at(x, y, t);
+        const q = Math.max(0, Math.min(row.length - 1, Math.round((t + ((x + y) & 1 ? 0.14 : -0.14)) * 2) / 2));
+        out[i] = q % 1 ? between(row[q - 0.5], row[q + 0.5]) : row[q];
+      }
+      this.b = out;
+    }
     // down: so viel tiefer sitzt die Figur, flip: gespiegelt
     canvas() {
       const p = new Pix(W, H);
@@ -96,6 +189,9 @@ globalThis.BJ = globalThis.BJ || {};
   const f = { s: false }; // gerade Kanten
   const ell = (cx, cy, rx, ry = rx) => Object.assign((x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1, { box: [cx - rx, cx + rx, cy - ry, cy + ry] });
   const sym = (half) => [...half, ...half.slice().reverse().filter(([x]) => x !== 0).map(([x, y]) => [-x, y])]; // rechte Hälfte ergänzen
+  // Feine Striche als flache Listen [x, y, x, y, …] und einzelne Punkte, beides nur auf schon Gemaltem
+  const lines = (a, color, ...strokes) => strokes.forEach((s) => a.L(s.flatMap((v, i) => (i % 2 ? [] : [[v, s[i + 1]]])), 1, color, { m: a.b.slice() }));
+  const dots = (a, color, ...spots) => spots.forEach(([x, y]) => a.R(x, y, 1, 1, color, a.b.slice()));
   const two = (fn) => { fn(-1); fn(1); };
   const mirrored = (draw) => (a) => { a.flip = true; draw(a); };
 
@@ -202,7 +298,7 @@ globalThis.BJ = globalThis.BJ || {};
 
   // Liefert Bilder für offen, geblinzelt und sprechend. (ox, oy) ist die Mitte der Tischkante.
   function makeRival(draw) {
-    const make = (state) => { const a = new Art(state); draw(a); return a.canvas(); };
+    const make = (state) => { const a = new Art(state); draw(a); a.finish(); return a.canvas(); };
     return { open: make({}), blink: make({ blink: true }), talk: make({ talk: true }), ox: W / 2, oy: H };
   }
 
@@ -225,5 +321,5 @@ globalThis.BJ = globalThis.BJ || {};
   const upper = (s) => s[0].toUpperCase() + s.slice(1);
   const called = (rival, big) => (rival.der ? `${big ? 'Der' : 'der'} ${rival.short}` : rival.short);
 
-  Object.assign(BJ, { upper, called, makeRival, halve, PORTRAIT: { ell, sym, two, mirrored, faceSide, bodySide, faceFront, bodyFront, vest, collar, bow } });
+  Object.assign(BJ, { upper, called, makeRival, halve, PORTRAIT: { ell, sym, lines, dots, two, mirrored, faceSide, bodySide, faceFront, bodyFront, vest, collar, bow } });
 }
