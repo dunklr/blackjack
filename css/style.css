@@ -387,11 +387,22 @@ dialog ul { padding-left: 1.2em; margin: calc(3 * var(--u)) 0 calc(6 * var(--u))
 dialog b { font-weight: 400; color: #84202c; }
 dialog li { margin-bottom: 0.3em; }
 dialog form { text-align: center; }
-/* Das X bleibt beim Schieben oben rechts stehen. Die Fläche für den Finger ist größer als der Knopf. */
-.close { position: sticky; top: 0; z-index: 1; float: right; margin: 0 calc(-5 * var(--u)) 0 calc(4 * var(--u)); }
+/* Regeln: Oben stehen X und Reiter fest, nur der Text darunter lässt sich schieben. Die Höhe bleibt beim Umschalten gleich. */
+#rules { height: calc(230 * var(--u)); min-height: min(560px, 100dvh - 24px - var(--clear-top) - env(safe-area-inset-bottom, 0px)); overflow: hidden; }
+#rules[open] { display: flex; flex-direction: column; }
+#rulesTabs { clear: both; display: flex; flex-wrap: wrap; gap: calc(3 * var(--u)); padding: calc(4 * var(--u)) var(--u) calc(5 * var(--u)); }
+#rulesTabs .btn { flex: 1 0 auto; min-height: 36px; padding: calc(2 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u)); }
+#rulesText { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 calc(3 * var(--u)) calc(3 * var(--u)) 0; }
+#rulesText h3 { margin-top: 0; }
+@media (max-height: 500px) { /* Handy quer: breiter, und die Reiter stehen anstelle der Überschrift */
+  #rules { width: min(calc(100vw - 24px), 900px); }
+  #rules h2 { position: absolute; clip-path: inset(50%); }
+  #rulesTabs { clear: none; padding-top: var(--u); }
+}
+/* Die Fläche für den Finger ist größer als der Knopf. */
+.close { float: right; margin: 0 calc(-5 * var(--u)) 0 calc(4 * var(--u)); }
 .close .btn { display: grid; place-items: center; position: relative; width: 34px; min-height: 34px; padding: 0 0 var(--u); }
 .close .btn::after { content: ''; position: absolute; inset: -8px; }
-#rules { overflow-x: hidden; } /* Die Fingerfläche am X ragt sonst über den Rand, und das Fenster lässt sich seitlich schieben. */
 .close svg { width: 14px; fill: currentColor; shape-rendering: crispEdges; }
 @media (prefers-reduced-motion: reduce) { .heart:is(.lost, .won, .gone) { animation: none; } }
 
@@ -406,7 +417,7 @@ dialog.choice { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 
 .choice.two[open] { display: grid; grid-template-columns: 1fr 1fr; } /* quer, wenn eine Spalte nicht unter den Knopf passt */
 .choice::backdrop { background: none; }
 .choice .btn { flex: none; }
-.choice .btn[aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
+:is(.choice, #rulesTabs) .btn[aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 
 /* Agenten-Casino */
 @font-face { font-family: 'Jersey Titel'; src: url(../fonts/jersey-25-latin-400-normal.woff2) format('woff2'); }
