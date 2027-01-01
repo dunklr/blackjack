@@ -360,6 +360,11 @@ dialog ul { padding-left: 1.2em; margin: calc(3 * var(--u)) 0 calc(6 * var(--u))
 dialog b { font-weight: 400; color: #84202c; }
 dialog li { margin-bottom: 0.3em; }
 dialog form { text-align: center; }
+/* Das X bleibt beim Schieben oben rechts stehen. Die Fläche für den Finger ist größer als der Knopf. */
+.close { position: sticky; top: 0; z-index: 1; float: right; margin: 0 calc(-5 * var(--u)) 0 calc(4 * var(--u)); }
+.close .btn { display: grid; place-items: center; position: relative; width: 34px; min-height: 34px; padding: 0 0 var(--u); }
+.close .btn::after { content: ''; position: absolute; inset: -8px; }
+.close svg { width: 14px; fill: currentColor; shape-rendering: crispEdges; }
 @media (prefers-reduced-motion: reduce) { .heart:is(.lost, .won, .gone) { animation: none; } }
 
 /* Stilwahl */
