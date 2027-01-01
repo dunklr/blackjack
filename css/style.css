@@ -325,7 +325,7 @@ body:not(.narrow) :is(#aInfo, #mInfo) { max-width: calc(72 * var(--u)); }
 #mSign { position: absolute; display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--u)); }
 #mSign svg { width: calc(15 * var(--u)); height: calc(9 * var(--u)); fill: #f7d777; shape-rendering: crispEdges; filter: drop-shadow(0 var(--u) 0 var(--ink)) drop-shadow(var(--u) 0 0 var(--ink)) drop-shadow(calc(-1 * var(--u)) 0 0 var(--ink)) drop-shadow(0 calc(-1 * var(--u)) 0 var(--ink)); }
 #mSign svg.left { transform: scaleX(-1); }
-.pip { position: static; display: block; box-shadow: 0 0 0 var(--u) var(--ink); }
+.pip { position: static; display: block; width: calc(23 * var(--u)); height: calc(23 * var(--u)); box-shadow: 0 0 0 var(--u) var(--ink); }
 #mSign .pip { box-shadow: 0 0 0 var(--u) var(--ink), 0 0 0 calc(2 * var(--u)) var(--gold); }
 #mTurn { display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--u)); }
 #mSuits { display: flex; gap: calc(5 * var(--u)); }

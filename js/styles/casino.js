@@ -283,6 +283,7 @@ globalThis.BJ = globalThis.BJ || {};
     laub: ['...#...', '..###..', '.#####.', '#######', '#######', '##.#.##', '..###..'],
     eichel: ['..###..', '..###..', '##.#.##', '#######', '#######', '...#...', '..###..'],
   };
+  const emblem = (p, suit) => BJ.symbol(p, FRENCH[suit], 9, 14, 13, 15, suit === 'herz' || suit === 'schellen' ? ['#a80f26', '#b81229', '#d61c36', '#f0596a'] : ['#0c0c12', INK, '#22222e', '#565a70']);
   const paper = () => BJ.blankCard(INK, PAPER, '#ffffff', '#c9c7cc');
 
   // Legt eine Zeichnung zweimal auf: einmal gerade, einmal um 180 Grad gedreht. halo räumt den Platz rundherum frei.
@@ -318,7 +319,7 @@ globalThis.BJ = globalThis.BJ || {};
         BJ.figure(q, rank, 5, 2, { k: INK, y: GOLD, h: '#ffe9a0', R: red ? RED : '#25408a', H: '#b87430' }, 19);
         for (let x = 5; x < 26; x++) q.set(x, 21, x % 4 < 2 ? GOLD : INK);
       });
-    } else BJ.symbol(p, FRENCH[suit], 9, 14, 13, 15, red ? ['#a80f26', '#b81229', '#d61c36', '#f0596a'] : ['#0c0c12', INK, '#22222e', '#565a70']);
+    } else emblem(p, suit);
     twice(p, (q) => {
       q.bitmap(2, 3, BJ.GLYPHS[rank], { '#': color });
       q.bitmap(2, 11, SMALL[suit], { '#': color });
@@ -421,7 +422,7 @@ globalThis.BJ = globalThis.BJ || {};
       lose: ['Lange sitzen Sie da oben nicht.', 'Eure Majestät. Vorläufig.', 'Das merke ich mir.'],
     },
     mau: {
-      pip: [1, 11, 8, 8], // Ausschnitt der Karte mit dem kleinen Farbzeichen: x, y, Breite, Höhe
+      emblem, ground: () => PAPER, // Farbzeichen wie auf der Karte und der Grund dahinter, für die Farbwahl
       win: ['Mau Mau. Ganz ohne doppelten Boden.', 'Sie hätten passen sollen. Ach nein, geht ja nicht.', 'Mau Mau. Der Abend gehört mir.'],
       lose: ['Elegant abgelegt.', 'Diesmal hatten Sie die besseren Karten.', 'Ich verlange eine Revanche.'],
     },

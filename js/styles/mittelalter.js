@@ -272,6 +272,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
     }
   }
+  const emblem = (p, suit) => BJ.symbol(p, suit, 14, 13, SYMBOL_W, SYMBOL_H, SUIT[suit].ramp, DETAIL[suit]);
   const parchment = () => BJ.blankCard(INK, '#efe3cb', '#fdf7e6', '#bfa987');
 
   function face(suit, rank) {
@@ -285,7 +286,7 @@ globalThis.BJ = globalThis.BJ || {};
     } else {
       for (let y = 2; y < CH - 2; y += 4) for (let x = y % 8 === 2 ? 13 : 15; x < CW - 2; x += 4) p.set(x, y, '#dcc9a2');
       shield(p, 12, 9, 17, 25, field);
-      BJ.symbol(p, suit, 14, 13, SYMBOL_W, SYMBOL_H, ramp, DETAIL[suit]);
+      emblem(p, suit);
     }
     // Streifen über die linke Schulter der Figur
     p.rect(1, 1, 10, CH - 2, ink);
@@ -386,7 +387,7 @@ globalThis.BJ = globalThis.BJ || {};
       lose: ['Genieß die Krone. Nicht lange.', 'Das zahle ich dir heim, Majestät.', 'Ein König aus Blech.'],
     },
     mau: {
-      pip: [1, 10, 10, 10], // Ausschnitt der Karte mit dem kleinen Farbzeichen: x, y, Breite, Höhe
+      emblem, ground: (suit) => SUIT[suit].shield[0], // Farbzeichen wie auf der Karte und der Grund dahinter, für die Farbwahl
       win: ['Mau Mau! Noch eine Runde, Blechmann?', 'Mit der Panzerhand legt es sich schlecht, was?', 'Mau Mau! Das war die letzte.'],
       lose: ['Flinke Finger für eine Panzerhand.', 'Das Glück ist mit den Blechernen.', 'Noch mal! Ich war abgelenkt.'],
     },

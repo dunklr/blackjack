@@ -84,6 +84,33 @@ test('Auf die Sieben eine Sieben: Der Nächste zieht vier. Selbst ziehen, dann n
   await clean(b);
 });
 
+test('Bube: Farbzeichen sitzen mittig und wie auf den Karten, in jedem Stil', async () => {
+  const g = await begin(save(['herzB', 'herz9', 'schellenK'], 'laubK'));
+  await tap(g, 'Herz Bube');
+  const seen = new Set();
+  for (let i = 0; i < 4; i++) {
+    const signs = await g.page.evaluate(() => [...document.querySelectorAll('#mSuits .btn')].map((b) => {
+      const c = b.querySelector('.pip');
+      const { width: w, height: h } = c;
+      const d = new Uint32Array(c.getContext('2d').getImageData(0, 0, w, h).data.buffer);
+      let [l, t, r, u] = [w, h, 0, 0];
+      d.forEach((v, k) => { if (v !== d[0]) { l = Math.min(l, k % w); r = Math.max(r, k % w); t = Math.min(t, Math.floor(k / w)); u = Math.max(u, Math.floor(k / w)); } });
+      const [o, p] = [b.getBoundingClientRect(), c.getBoundingClientRect()];
+      return { inside: [l - (w - 1 - r), t - (h - 1 - u)], across: Math.abs(p.left + p.right - o.left - o.right) / 2, look: c.toDataURL() };
+    }));
+    assert.equal(signs.length, 4);
+    for (const s of signs) {
+      assert.deepEqual(s.inside, [0, 0], `Stil ${i}`);
+      assert.ok(s.across < 1, `Stil ${i}: ${s.across}`);
+      seen.add(s.look);
+    }
+    await g.nextStyle();
+    await g.run(100);
+  }
+  assert.equal(seen.size, 16);
+  await clean(g);
+});
+
 test('Bube: Farbe wünschen oder Richtung wechseln', async () => {
   const g = await begin(save(['herzB', 'herz9', 'schellenK'], 'laubK'));
   await tap(g, 'Herz Bube');

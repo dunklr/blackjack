@@ -125,12 +125,21 @@ globalThis.BJ = globalThis.BJ || {};
     const cardOf = (key) => readCards([key])[0];
     const usable = (key) => mauFits(RULES, cardOf(key), rules());
     const asks = (key) => !!key && cardOf(key).rank === RULES.wild && sight.hand.length > 1;
-    // Kleines Farbzeichen, aus der Karte im jetzigen Stil ausgeschnitten
-    function pip(suit, size) {
-      const [x, y, w, h] = game.style().mau.pip;
-      const c = Object.assign(document.createElement('canvas'), { className: 'pip', width: w, height: h });
-      c.getContext('2d').drawImage(scene.kit.art.faces[`${suit}2`], x, y, w, h, 0, 0, w, h);
-      Object.assign(c.style, { width: `${w * size}px`, height: `${h * size}px` });
+    // Farbzeichen wie auf den Karten im jetzigen Stil. Die Zeichen sind verschieden groß,
+    // darum zählt beim Mitten nur, was wirklich gezeichnet ist. Doppelt so fein, damit auch halbe Punkte aufgehen.
+    const FIELD = 23;
+    function pip(suit) {
+      const { emblem, ground } = game.style().mau;
+      const p = new BJ.Pix(BJ.CARD_W, BJ.CARD_H);
+      emblem(p, suit);
+      let [l, t, r, b] = [p.w, p.h, 0, 0];
+      for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.d[(y * p.w + x) * 4 + 3]) { l = Math.min(l, x); t = Math.min(t, y); r = Math.max(r, x + 1); b = Math.max(b, y + 1); }
+      const c = Object.assign(document.createElement('canvas'), { className: 'pip', width: FIELD * 2, height: FIELD * 2 });
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.fillStyle = ground(suit);
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(p.canvas(), l, t, r - l, b - t, FIELD - (r - l), FIELD - (b - t), (r - l) * 2, (b - t) * 2);
       return c;
     }
     function infoText() {
@@ -166,9 +175,10 @@ globalThis.BJ = globalThis.BJ || {};
         // Platz 1 sitzt links, 4 rechts. Vorwärts geht es also nach rechts.
         sign.innerHTML = ARROW;
         sign.firstChild.classList.toggle('left', sight.dir < 0);
-        if (topCard().rank === RULES.wild) sign.append(pip(sight.wish || topCard().suit, L.u));
+        const wild = topCard().rank === RULES.wild;
+        if (wild) sign.append(pip(sight.wish || topCard().suit));
         sign.setAttribute('aria-label', `Es geht nach ${sight.dir < 0 ? 'links' : 'rechts'} herum`);
-        place(sign, L.cx + 42, L.boardY + (L.wide ? 15 : 6));
+        place(sign, L.cx + 42, L.boardY + (L.wide ? (wild ? 9 : 15) : 6)); // mit Farbzeichen höher, sonst läge es auf den eigenen Karten
       }
       showControls();
     }
@@ -190,7 +200,7 @@ globalThis.BJ = globalThis.BJ || {};
           const b = Object.assign(document.createElement('button'), { className: 'btn' });
           b.dataset.suit = suit;
           b.setAttribute('aria-label', `${suitName(suit)} wünschen`);
-          b.append(pip(suit, scene.L.u * 2));
+          b.append(pip(suit));
           b.onclick = () => act('play', { wish: suit });
           return b;
         }));
