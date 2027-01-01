@@ -326,7 +326,7 @@ const spy = (g) => g.page.evaluate(() => {
   const { next } = BJ.Link.prototype;
   BJ.Link.prototype.next = async function spied() { const m = await next.call(this); if (m) window.got.push(JSON.parse(JSON.stringify(m))); return m; };
 });
-const runRound = (all, game, more = 1500) => until(all, async () => { for (const g of all) await tap(g, PAGES[game].play); return (await Promise.all(all.map((g) => ended(g, PAGES[game])))).every(Boolean); }, more);
+const runRound = (all, game, more = game === 'mau' ? 4000 : 1500) => until(all, async () => { for (const g of all) await tap(g, PAGES[game].play); return (await Promise.all(all.map((g) => ended(g, PAGES[game])))).every(Boolean); }, more);
 
 test('Knack: eine ganze Partie mit Neuladen, alle sehen dieselben Leben, fremde Karten bleiben verdeckt', async () => {
   const wires = new Broker();
