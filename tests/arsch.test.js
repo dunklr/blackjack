@@ -259,6 +259,61 @@ test('Gegner spielen besser als blindes Ablegen', () => {
   }
 });
 
+// Alle Züge, die ein Gegner in dieser Lage macht, wenn er immer patzt ('passt' fürs Passen)
+function blunders(hand, pile, { others = [5, 5, 5, 5], blunder = 1 } = {}) {
+  const t = set([hand, ...others.map((n) => Array(n).fill('7').join(' '))]);
+  const view = { ...t.view(0), pile, seen: [] };
+  const found = new Set();
+  const rng = seeded(5);
+  for (let i = 0; i < 200; i++) {
+    const cards = decideArsch(view, { ...ARSCH_TEMPERS[1], slip: 0, blunder }, rng);
+    found.add(cards ? ranks(cards) : 'passt');
+  }
+  return [...found].sort();
+}
+
+test('Patzer: zu früh eine hohe Karte, unnötig passen', () => {
+  assert.deepEqual(blunders('7 9 10 B D K', { rank: '8', count: 1 }, { blunder: 0 }), ['9']);
+  assert.deepEqual(blunders('7 9 10 B D K', { rank: '8', count: 1 }), ['K', 'passt']);
+});
+
+test('Patzer: ein Paar zerreißen', () => {
+  assert.deepEqual(blunders('7 8 9 9 9', { rank: '8', count: 1 }, { blunder: 0 }), ['passt']);
+  assert.deepEqual(blunders('7 8 9 9 9', { rank: '8', count: 1 }), ['9']);
+});
+
+test('Patzer: am Ende mit dem Ass verzocken', () => {
+  assert.deepEqual(blunders('7 A', null, { blunder: 0 }), ['A']);
+  assert.deepEqual(blunders('7 A', null), ['7']);
+});
+
+test('Kein Patzer, wenn der Zug die Runde beendet oder es nichts zu entscheiden gibt', () => {
+  assert.deepEqual(blunders('K', { rank: '8', count: 1 }), ['K']);
+  assert.deepEqual(blunders('7 8', { rank: 'K', count: 1 }), ['passt']);
+});
+
+test('Patzer bleiben selten: Wirt am häufigsten, Tod am seltensten', () => {
+  const rng = seeded(21);
+  const share = ARSCH_TEMPERS.map((temper) => {
+    let [turns, wrong] = [0, 0];
+    const move = (view) => {
+      const sure = decideArsch(view, { ...temper, slip: 0, blunder: 0 }, rng);
+      const real = decideArsch(view, { ...temper, slip: 0 }, rng);
+      if (arschPlays(view.rules, view.hand, view.pile).length) { turns++; wrong += JSON.stringify(sure) !== JSON.stringify(real); }
+      return real;
+    };
+    for (let n = 0; n < 2500; n++) {
+      const t = new Arsch([0, 1, 2, 3, 4], rng);
+      t.start();
+      while (t.phase !== 'done') step(t, move, temper, rng);
+    }
+    return 100 * wrong / turns;
+  });
+  console.log(`# Patzer in Prozent der Züge mit Wahl: ${share.map((x) => x.toFixed(2)).join(', ')}`);
+  const aim = [[2.4, 3.6], [0.9, 2.1], [0.9, 2.1], [0.25, 0.75]];
+  share.forEach((x, i) => assert.ok(x >= aim[i][0] && x <= aim[i][1], `Gegner ${i + 1}: ${x}`));
+});
+
 test('Runden aus der ersten Fassung (mit step und gave) gehen weiter', () => {
   const t = new Arsch([0, 1, 2, 3, 4], seeded(3));
   t.start();

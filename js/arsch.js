@@ -228,8 +228,9 @@ globalThis.BJ = globalThis.BJ || {};
     return chances.get(key);
   }
 
-  // bold: wie gern er hohe Karten für das Ausspielen hergibt. split: Unlust, Paare und Drillinge zu zerreißen. slip: wie oft er danebengreift.
-  const ARSCH_TEMPERS = [{ bold: 0.55, split: 0.1, slip: 0.12 }, { bold: 0.3, split: 0.35, slip: 0.05 }, { bold: 0.9, split: 0.15, slip: 0.07 }, { bold: 0.6, split: 0.3, slip: 0 }];
+  // bold: wie gern er hohe Karten für das Ausspielen hergibt. split: Unlust, Paare und Drillinge zu zerreißen. slip: wie oft er den zweitbesten Zug nimmt.
+  // blunder: wie oft er richtig patzt, wenn die Lage dazu einlädt.
+  const ARSCH_TEMPERS = [{ bold: 0.55, split: 0.1, slip: 0.12, blunder: 0.05 }, { bold: 0.3, split: 0.35, slip: 0.05, blunder: 0.025 }, { bold: 0.9, split: 0.15, slip: 0.07, blunder: 0.02 }, { bold: 0.6, split: 0.3, slip: 0, blunder: 0.009 }];
 
   // Schätzt eine Hand: Jede Gruppe gleicher Karten ist eine Last, sichere Stiche tragen sich selbst.
   function judge(view) {
@@ -251,6 +252,30 @@ globalThis.BJ = globalThis.BJ || {};
       return sum;
     };
     return { control, burden };
+  }
+
+  // Patzer, wie sie Menschen passieren: ein Zug (null fürs Passen), der spürbar schlechter ist als der beste, oder undefined, wenn die Lage keinen hergibt.
+  function blunder(view, rated, stay, rng) {
+    const { rules, hand, pile } = view;
+    const count = groups(hand);
+    const high = (cards) => height(rules, rankOf(cards));
+    const highest = Math.max(...rated.map((r) => high(r.cards)));
+    const lowest = Math.min(...rated.map((r) => high(r.cards)));
+    const best = Math.max(rated[0].worth, stay);
+    if (best >= 100) return undefined; // Wer fertig werden kann, sieht das auch.
+    const ruined = rated.filter((r) => ruins(rules, hand, r.cards)).map((r) => r.cards);
+    if (best >= 50) return ruined[Math.floor(rng() * ruined.length)]; // am Ende mit dem Ass verzockt
+    const worse = (worth) => worth < best - 0.3;
+    const poor = rated.filter((r) => worse(r.worth) && !ruined.includes(r.cards)).map((r) => r.cards);
+    const kinds = [
+      poor.filter((cards) => cards.length < count.get(rankOf(cards)).length), // Paar zerrissen
+      poor.filter((cards) => high(cards) === highest && highest > lowest && highest >= rules.order.length - 2), // zu früh verheizt
+      pile && worse(stay) ? [null] : [], // gepasst, obwohl es gepasst hätte
+      ruined,
+    ].filter((list) => list.length);
+    if (!kinds.length) return undefined;
+    const kind = kinds[Math.floor(rng() * kinds.length)];
+    return kind[Math.floor(rng() * kind.length)];
   }
 
   // Zug eines Gegners: Karten oder null fürs Passen
@@ -276,6 +301,10 @@ globalThis.BJ = globalThis.BJ || {};
     };
     const rated = options.map((cards) => ({ cards, worth: rate(cards) })).sort((a, b) => b.worth - a.worth);
     const top = rated[0];
+    if (rng() < temper.blunder) {
+      const wrong = blunder(view, rated, pile ? -burden(hand) : -Infinity, rng);
+      if (wrong !== undefined) return wrong;
+    }
     if (pile) {
       const hurry = near <= 2 ? 0.45 : near <= 4 ? 0.2 : 0;
       if (top.worth < -burden(hand) - 0.05 - hurry) return null;

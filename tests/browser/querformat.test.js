@@ -1,0 +1,64 @@
+// Im Querformat stehen die Knöpfe neben den Karten und Würfeln, nicht darauf, in jedem Stil und mit Rand fürs iPhone.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { start, close } from './hilfe.js';
+
+after(close);
+// Was sichtbare Knöpfe verdecken. Die eigenen Karten und Würfel liegen auf der Bühne, ihr Platz kommt von den Klickflächen oder aus der Szene.
+const covered = (g) => g.page.evaluate(() => {
+  const box = (e) => e.getBoundingClientRect();
+  const all = (q) => [...document.querySelectorAll(q)].filter((e) => box(e).width > 0);
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const found = [];
+  const buttons = all('footer .btn');
+  for (const b of buttons) {
+    const r = box(b);
+    if (r.left < innerWidth / 2 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) found.push(`${b.id} steht falsch`);
+    for (const e of all('.pick, .die, .note, .total, .message, .seat, #aInfo, #sPile, #pPot, nav .small')) if (hit(r, box(e))) found.push(`${b.id || b.textContent} auf ${e.id || e.className}`);
+    for (const o of buttons) if (o !== b && hit(r, box(o))) found.push(`${b.id} auf ${o.id}`);
+  }
+  return found;
+});
+const sizes = { iPhone: { size: { width: 874, height: 402 }, touch: true, insets: { left: 59, right: 59, bottom: 21 } }, 'kleines Handy': { size: { width: 667, height: 375 }, touch: true }, PC: {}, 'Full HD': { size: { width: 1920, height: 1080 } }, 'fast quadratisch': { size: { width: 1024, height: 768 } } };
+
+for (const [format, { insets, ...options }] of Object.entries(sizes)) {
+  test(`Knöpfe verdecken nichts (${format})`, async () => {
+    const g = await start({ ...options, saves: { arsch: { places: [1, 2, 0, 3, 4], rounds: 2, streak: 1, best: 3 } } });
+    if (insets) await (await g.page.context().newCDPSession(g.page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
+    const styles = await g.page.evaluate(() => document.getElementById('styles').children.length);
+    const any = (...ids) => g.until(async () => { for (const id of ids) if (await g.shown(id)) return true; return false; });
+    // Prüft denselben Moment in allen Stilen.
+    const check = async (what) => {
+      for (let i = 0; i < styles; i++) { assert.deepEqual(await covered(g), [], `${what}, Stil ${i}`); await g.nextStyle(); await g.press('showStyles'); await g.run(50); }
+    };
+    await g.press('play');
+    await any('bets');
+    await check('Einsatz');
+    await g.page.evaluate(() => document.querySelector('#bets .btn').click());
+    await any('moves');
+    await g.page.evaluate(() => { document.getElementById('split').hidden = false; });
+    await check('Blackjack mit Teilen');
+    await g.press('menu');
+    await g.press('poker');
+    await any('pTurn');
+    await check('Poker');
+    await g.until(async () => { if (await g.shown('pTurn')) await g.press('pCall'); return g.shown('pAfter'); });
+    await check('Poker, Ende');
+    await g.press('menu');
+    await g.press('schock');
+    await any('sTurn');
+    await g.page.evaluate(() => { document.getElementById('sDark').hidden = true; for (const id of ['sSix', 'sStay', 'sRoll']) document.getElementById(id).hidden = false; }); // mehr als drei kommen nie zusammen vor
+    await check('Schocken');
+    await g.until(async () => { if (await g.shown('sTurn')) await g.press((await g.off('sStay')) ? 'sRoll' : 'sStay'); return g.shown('sAfter'); });
+    await check('Schocken, Ende');
+    await g.press('menu');
+    await g.press('arsch');
+    await any('aTurn');
+    await check('Arschloch, Aufnehmen');
+    await g.press('aTake');
+    await any('aTurn');
+    await check('Arschloch mit acht Karten');
+    assert.deepEqual(g.errors, []);
+    await g.done();
+  });
+}
