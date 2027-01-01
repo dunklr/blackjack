@@ -51,7 +51,7 @@ globalThis.BJ = globalThis.BJ || {};
     a.rim(MOON, 30); a.hull();
   }
 
-  const krakeel = mirrored((a) => {
+  const blacky = mirrored((a) => {
     a.down = 6;
     const Y = ['#6c3410', '#b8701c', '#f4b430', '#ffe880'], U = ['#0c1c44', '#1c4488', '#3478cc', '#70b8f8'];
     a.wear({ feather: [RED_2, Y, U], down: [LINEN], beak: [['#5c4434', '#8c6c50', '#d8bc80', '#fff4cc'], BLACK], cloth: [NAVY], metal: [GOLD] });
@@ -109,5 +109,5 @@ globalThis.BJ = globalThis.BJ || {};
     a.rim(MOON, 30); a.hull();
   }
 
-  (BJ.FIGURES ||= {}).piraten = { smutje, wiebke, krakeel, ebbe, bank };
+  (BJ.FIGURES ||= {}).piraten = { smutje, wiebke, blacky, ebbe, bank };
 }
