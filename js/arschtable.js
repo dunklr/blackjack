@@ -48,13 +48,13 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Plätze auf dem Tisch ---
     const { round, min, max } = Math;
-    const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'aSeats', plateId: 'aSeat', noteId: 'aNote' });
+    const { seatX, guests, showPlate, showNote, talk } = rivalSeats(game, { box: 'aSeats', plateId: 'aSeat', noteId: 'aNote' });
     const row = cardRow(scene);
     const { rowY, stepOf, handSpot } = row;
     const rivalSpot = (seat, i, n) => row.rivalSpot(seatX(seat), i, n);
     // Jeder Zug liegt etwas versetzt auf dem vorigen.
     const pileSpot = (p, i, n) => ({ x: round(scene.L.cx - (15 * (n - 1) + CARD_W) / 2) + i * 15 + [0, 3, -2, 2, -3][p % 5], y: scene.L.boardY + [0, 2, 1, 3, 1][p % 5] });
-    const restSpot = (i) => { const { L } = scene; return { x: (L.wide ? L.cx - 112 : 4) + i * 4, y: L.boardY + i * 2 }; };
+    const restSpot = (i) => { const { L } = scene; const k = min(i, 3); return { x: (L.wide ? L.cx - 112 : 4) + k * 4, y: L.boardY + k * 2 }; };
     const deck = () => ({ x: scene.L.cx - 15, y: scene.L.boardY });
     const park = () => row.park(max(1, seen.hands[0].length));
     // Ziel jeder sichtbaren Karte
@@ -102,14 +102,16 @@ globalThis.BJ = globalThis.BJ || {};
     const giver = (seat) => name(seat).replace(/^der /, 'dem '); // dritter Fall
     const listText = (list) => { if (list.length === 1) return T(cardWords(list[0].rank, 1)); const words = list.map((c) => T(NAMES[c.rank])); return words[0] === words[1] ? T(cardWords(list[0].rank, 2)) : words.join(T(' und ')); };
     const roles = () => (table.phase === 'done' ? table.result : table.places);
+    // Titel eines Platzes in einer Reihenfolge, von 0 (König) bis 4 (Arschloch), -1 ohne
+    const titleIn = (list, seat) => (list && list.includes(seat) ? table.rank(list.indexOf(seat)) : -1);
     function marks(seat) {
-      const at = roles() ? roles().indexOf(seat) : -1;
+      const at = titleIn(roles(), seat);
       return at < 0 ? [] : [seatMark(['king', '', '', '', 'last'][at], SHORT[at], TITLES[at])];
     }
     // Wer schon fertig ist, weiß seinen neuen Platz.
     function placed(seat) {
       const { out, aced } = table;
-      return out.includes(seat) ? out.indexOf(seat) : aced.includes(seat) ? LAST - aced.indexOf(seat) : -1;
+      return out.includes(seat) ? titleIn(out, seat) : aced.includes(seat) ? table.rank(table.seats.length - 1 - aced.indexOf(seat)) : -1;
     }
     function infoText() {
       const { phase } = table;
@@ -128,8 +130,8 @@ globalThis.BJ = globalThis.BJ || {};
       const { phase } = table;
       $('aMarks').replaceChildren(...marks(0));
       const at = placed(0);
-      const role = phase === 'done' ? table.result.indexOf(0) : at >= 0 ? at : roles() ? roles().indexOf(0) : -1;
-      $('aRole').textContent = T(role < 0 ? '1. Runde' : TITLES[role]);
+      const role = phase !== 'done' && at >= 0 ? at : titleIn(roles(), 0);
+      $('aRole').textContent = T(game.who(0).empty ? 'Du schaust zu' : role < 0 ? '1. Runde' : TITLES[role]);
       $('aBest').textContent = room ? T`Runde ${shared.rounds + (phase === 'done' ? 0 : 1)}` : T`Rekord ${save.best}`;
       $('aStreak').textContent = room ? T`Tisch ${room.code}` : T`Serie ${save.streak}`;
       for (const seat of RIVALS) {
@@ -138,7 +140,7 @@ globalThis.BJ = globalThis.BJ || {};
           hidden: false, parts: [n === 1 ? T('1 Karte') : n ? T`${n} Karten` : T('fertig'), ...marks(seat)],
           active: ['play', 'swap'].includes(phase) && table.turn === seat, folded: phase === 'play' && (table.passed.includes(seat) || !n),
         });
-        const done = phase === 'done' ? table.result.indexOf(seat) : placed(seat);
+        const done = phase === 'done' ? titleIn(table.result, seat) : placed(seat);
         showNote(seat, done >= 0 ? TITLES[done] : notes[seat], min(L.boardY - 13, L.dealerY + CARD_H - 9));
       }
       const info = infoText();
@@ -252,6 +254,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('aMessage').hidden = $('aAfter').hidden = true;
       if (cards.length) await drop([...cards]);
       if (!ev) {
+        if (room) table.sit(room.seat().seats);
         table.start();
         keepRound();
         tell('start');
@@ -273,7 +276,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (const c of cards) Object.assign(c, deck(), { faceUp: false });
       show();
       home();
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < max(...seen.hands.map((h) => h.length)); i++) {
         for (const seat of [...RIVALS, 0]) {
           const data = seen.hands[seat][i];
           if (data) jobs.push([spriteOf(data), map.get(data)]);
@@ -283,7 +286,7 @@ globalThis.BJ = globalThis.BJ || {};
       await Promise.all(jobs.map(([c, to], i) => wait(i * 32).then(() => { if (i % 3 === 0) sound.card(); return tween(c, to, 200); })));
       await turnUp(seen.hands[0].map(spriteOf));
       show();
-      if (table.phase === 'swap') {
+      if (table.gave.length) {
         for (const { from, cards: { length } } of table.gave) notes[from] = length === 1 ? 'Gibt eine' : 'Gibt zwei';
         const off = table.gave.find((x) => x.from === 0);
         const got = table.gave.find((x) => x.to === 0);
@@ -442,9 +445,9 @@ globalThis.BJ = globalThis.BJ || {};
     // Was der Mitspieler auf Platz me sehen darf, mit ihm selbst auf Platz 0. Fremde Karten sind nur eine Zahl.
     function sightFor(me, start = false) {
       const turned = (s) => (s < 0 ? s : (s - me + 5) % 5);
-      const { phase, turn, took, top, passed, out, aced, places, result, hands, rest, pile, gave } = table;
+      const { phase, turn, took, top, passed, out, aced, places, result, hands, rest, pile, gave, seats } = table;
       return {
-        phase, took, turn: turned(turn), top: turned(top), rounds: shared.rounds, rest: rest.length,
+        phase, took, turn: turned(turn), top: turned(top), rounds: shared.rounds, rest: rest.length, seats: seats.map(turned).sort(),
         ...Object.fromEntries(Object.entries({ passed, out, aced, places, result }).map(([k, list]) => [k, list && list.map(turned)])),
         hands: hands.map((_, s) => hands[(s + me) % 5]).map((h, s) => (s && phase !== 'done' ? h.length : packCards(h))),
         pile: pile.map((p) => ({ seat: turned(p.seat), cards: packCards(p.cards) })),
@@ -489,8 +492,8 @@ globalThis.BJ = globalThis.BJ || {};
         const list = gifts[i] || (x.to === 0 ? hands[0].filter((c) => x.cards.includes(c.suit + c.rank)) : hands[x.to].slice(0, n));
         return { from: x.from, to: x.to, cards: list };
       });
-      const { phase, turn, took, top, passed, out, aced, places, result } = view;
-      table = Object.assign(t, { phase, turn, took, top, passed, out, aced, places, result, hands, rest, pile, gave });
+      const { phase, turn, took, top, passed, out, aced, places, result, seats } = view;
+      table = Object.assign(t, { seats, phase, turn, took, top, passed, out, aced, places, result, hands, rest, pile, gave });
       hands[0] = table.sorted(hands[0]);
       shared = { rounds: view.rounds };
       for (const c of cards) c.key = c.data.suit ? c.data.suit + c.data.rank : '';
@@ -546,18 +549,18 @@ globalThis.BJ = globalThis.BJ || {};
     }
     async function finish() {
       const { result } = table;
-      const place = result.indexOf(0);
+      const place = titleIn(result, 0); // -1, wenn du erst zur nächsten Runde dazukommst
       // Der Letzte zeigt, worauf er sitzen geblieben ist.
       await turnUp(seen.hands.flat().map(spriteOf));
       show();
       const aced = table.aced.includes(0);
       const beaten = record;
       say(() => {
-        const you = place === LAST ? T(aced ? 'Du bist das Arschloch, das Ass kam zuletzt.' : 'Du bist das Arschloch.') : T`Du bist ${T(TITLES[place])}.`;
-        const rest = [[0, 'König'], [LAST, 'das Arschloch']].filter(([i]) => i !== place).map(([i, what], k) => `${k ? name(result[i]) : upper(name(result[i]))} ${k ? '' : T('ist ')}${T(what)}`).join(', ');
-        return `${you} ${rest}.${beaten ? T(' Neuer Rekord!') : ''}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
+        const you = place < 0 ? '' : place === LAST ? T(aced ? 'Du bist das Arschloch, das Ass kam zuletzt.' : 'Du bist das Arschloch.') : T`Du bist ${T(TITLES[place])}.`;
+        const rest = [[0, 'König'], [LAST, 'das Arschloch']].filter(([i]) => i !== place).map(([i, what], k) => `${k ? name(i ? result.at(-1) : result[0]) : upper(name(i ? result.at(-1) : result[0]))} ${k ? '' : T('ist ')}${T(what)}`).join(', ');
+        return `${you && `${you} `}${rest}.${beaten ? T(' Neuer Rekord!') : ''}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
       });
-      if (!place) { sound.blackjack(); scene.hand.pose = 'fist'; talk(result[LAST], 'lose', game.style().arsch); }
+      if (!place) { sound.blackjack(); scene.hand.pose = 'fist'; talk(result.at(-1), 'lose', game.style().arsch); }
       else if (place === LAST) { sound.lose(); game.quake(2, 240); talk(result[0], 'win', game.style().arsch); }
       else sound[place === 1 ? 'win' : 'push']();
       await wait(600);
@@ -568,7 +571,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
       game.setBusy(false);
     }
-    function seatGuests() { scene.guests = RIVALS.map((s) => ({ index: game.who(s).figure, x: seatX(s) })); }
+    function seatGuests() { scene.guests = guests(); }
 
     // Setzt sich an den gemeinsamen Tisch.
     function openShared() {
@@ -581,7 +584,7 @@ globalThis.BJ = globalThis.BJ || {};
       scene.cards = [];
       seen = { hands: [[], [], [], [], []], pile: [], rest: [] };
       shared = { rounds: (state && state.rounds) || 0 };
-      table = new Arsch((!guest() && state && state.places) || null);
+      table = new Arsch((!guest() && state && state.places) || null, undefined, undefined, room.seats || undefined);
       Object.assign(scene.hand, park());
       seatGuests();
       show();

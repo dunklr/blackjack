@@ -38,7 +38,7 @@ globalThis.BJ = globalThis.BJ || {};
     // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
     // Dazu gehört auch, was zu sehen ist: die Ansagen der Gegner und die Größe des Münzhaufens.
     const keepRound = () => {
-      if (net) { if (!guest()) net.keep({ ...standing(), round: table.pack() }); return; }
+      if (net) { if (!guest()) net.keep({ ...standing(), gold: table.players.reduce((n, p) => n + p.stack + p.total, 0), round: table.pack() }); return; }
       save.round = { ...table.pack(), notes: { ...notes }, coins: scene.coins.length };
       store();
     };
@@ -46,7 +46,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Plätze ---
     const { max, min, round } = Math;
-    const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'seats', plateId: 'seat', noteId: 'note' });
+    const { seatX, here, guests, showPlate, showNote, talk } = rivalSeats(game, { box: 'seats', plateId: 'seat', noteId: 'note' });
     function spot(seat, i) {
       const { L } = scene;
       if (seat === 'board') return { x: L.cx - round((CARD_W * 5 + 12) / 2) + i * (CARD_W + 3), y: L.boardY };
@@ -186,6 +186,11 @@ globalThis.BJ = globalThis.BJ || {};
       scene.cards = [];
       scene.coins = [];
       if (!ev) {
+        if (net) {
+          const { seats, joined } = net.seat();
+          table.sit(seats, joined);
+          if (table.players.filter((p) => p.stack).length < 2) { table = new Poker(); table.sit(seats, seats); }
+        }
         table.start();
         opened = false;
         tell('start');
@@ -527,7 +532,6 @@ globalThis.BJ = globalThis.BJ || {};
     function openShared() {
       paused = null; // Hände, Karten und Ansagen gehören jetzt dem gemeinsamen Tisch. Die eigene Runde kommt danach aus dem Spielstand.
       const { state } = net;
-      const total = POKER_START * 5;
       const part = state && Array.isArray(state.stacks) && state.stacks.filter(Boolean).length > 1 ? state : null;
       table = new Poker(part || {});
       cards = [];
@@ -541,7 +545,7 @@ globalThis.BJ = globalThis.BJ || {};
       show();
       if (guest()) { follow(); return; }
       net.snapshot = (me) => ({ view: sightFor(me) });
-      const old = state && state.round && Poker.revive(state.round, total);
+      const old = state && state.round && Poker.revive(state.round, state.gold);
       if (!old) { startHand(); return; }
       table = old;
       rebuild();
@@ -599,7 +603,7 @@ globalThis.BJ = globalThis.BJ || {};
       refresh(true);
     }
     function seatGuests() {
-      scene.guests = RIVALS.filter((s) => table.players[s].stack || table.players[s].cards.length).map((s) => ({ index: game.who(s).figure, x: seatX(s) }));
+      scene.guests = guests(here().filter((s) => table.players[s].stack || table.players[s].cards.length));
     }
 
     // Gibt zurück, ob der Tisch offen war.

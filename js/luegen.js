@@ -14,8 +14,8 @@ globalThis.BJ = globalThis.BJ || {};
 
   // Eine Runde. first: Wer anfängt. Fremde Karten bleiben hier drin: Gegner bekommen nur view().
   class Luegen {
-    constructor(first = 0, rng = Math.random, rules = RULES) {
-      Object.assign(this, { first, rng, rules, phase: 'idle' }); // idle, play, done
+    constructor(first = 0, rng = Math.random, rules = RULES, seats = [0, 1, 2, 3, 4]) { // seats: besetzte Plätze
+      Object.assign(this, { first, seats: [...seats], rng, rules, phase: 'idle' }); // idle, play, done
       this.reset();
     }
     reset() {
@@ -42,12 +42,13 @@ globalThis.BJ = globalThis.BJ || {};
         const j = Math.floor(this.rng() * (i + 1));
         [deck[i], deck[j]] = [deck[j], deck[i]];
       }
-      deck.forEach((c, i) => this.hands[(this.first + i) % SEATS].push(c));
+      for (let s = this.first; deck.length; s = this.after(s)) this.hands[s].push(deck.shift());
       this.hands = this.hands.map((h) => this.sorted(h));
       this.turn = this.first;
       this.phase = 'play';
     }
 
+    after(seat) { return this.seats[(this.seats.indexOf(seat) + 1) % this.seats.length]; }
     get top() { return this.pile.at(-1) || null; }
     // Hat der Letzte alles gelegt? Dann gibt es nur noch glauben oder zweifeln.
     get last() { return !!this.top && !this.hands[this.top.seat].length; }
@@ -67,7 +68,7 @@ globalThis.BJ = globalThis.BJ || {};
       this.hands[seat] = this.hands[seat].filter((c) => !cards.includes(c));
       this.pile.push({ seat, cards: [...cards], sure: ofRank(this.shown[seat], rank).length });
       this.shown[seat] = []; // Ab jetzt weiß niemand mehr, welche er davon noch hat.
-      this.turn = (seat + 1) % SEATS;
+      this.turn = this.after(seat);
     }
     // Vier Gleiche offen ablegen, danach ist man weiter dran.
     shed(rank) {
@@ -110,7 +111,7 @@ globalThis.BJ = globalThis.BJ || {};
         quads: seat === this.turn ? this.quads : [],
         moves: pile.map((p) => ({ seat: p.seat, count: p.cards.length, sure: p.sure })),
         laid: pile.filter((p) => p.seat === seat).flatMap((p) => p.cards),
-        others: [1, 2, 3, 4].map((n) => (seat + n) % SEATS).map((s) => ({ seat: s, count: hands[s].length, shown: [...shown[s]] })),
+        others: [1, 2, 3, 4].map((n) => (seat + n) % SEATS).filter((s) => this.seats.includes(s)).map((s) => ({ seat: s, count: hands[s].length, shown: [...shown[s]] })),
       };
     }
 
@@ -125,14 +126,14 @@ globalThis.BJ = globalThis.BJ || {};
         const { order, most } = this.rules;
         const { first, turn, rank } = saved;
         const gone = [...saved.gone];
-        need(saved.phase === 'play' && whole(first, 0, SEATS - 1) && whole(turn, 0, SEATS - 1));
+        need(saved.phase === 'play' && this.seats.includes(first) && this.seats.includes(turn));
         need(new Set(gone).size === gone.length && gone.every((r) => order.includes(r)));
         const hands = saved.hands.map((h) => this.sorted(readCards(h)));
-        const pile = saved.pile.map(({ seat, cards, sure }) => { need(whole(seat, 0, SEATS - 1) && whole(sure, 0, PER_RANK) && whole(cards.length, 1, most)); return { seat, cards: readCards(cards), sure }; });
+        const pile = saved.pile.map(({ seat, cards, sure }) => { need(this.seats.includes(seat) && whole(sure, 0, PER_RANK) && whole(cards.length, 1, most)); return { seat, cards: readCards(cards), sure }; });
         const all = [...hands.flat(), ...pile.flatMap((p) => p.cards)];
         need(hands.length === SEATS && allDifferent(all) && all.length === (order.length - gone.length) * PER_RANK && all.every((c) => order.includes(c.rank) && !gone.includes(c.rank)));
-        need(pile.length ? order.includes(rank) && pile.at(-1).seat === (turn + SEATS - 1) % SEATS : rank === null);
-        need(hands.every((h, s) => h.length || (pile.length && s === pile.at(-1).seat)));
+        need(pile.length ? order.includes(rank) && this.after(pile.at(-1).seat) === turn : rank === null);
+        need(hands.every((h, s) => !this.seats.includes(s) ? !h.length : h.length || (pile.length && s === pile.at(-1).seat)));
         // Bekannte Karten sind dieselben Objekte wie auf der Hand.
         need(saved.shown.length === SEATS);
         const shown = saved.shown.map((list, s) => readCards(list).map((x) => { const c = hands[s].find((y) => y.suit === x.suit && y.rank === x.rank); need(c); return c; }));

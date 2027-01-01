@@ -150,6 +150,14 @@ globalThis.BJ = globalThis.BJ || {};
       } catch { return null; }
     }
 
+    // Neue Besetzung zwischen zwei Runden: Wer dazukommt, bringt sein Startgold mit, wer geht, nimmt seines mit.
+    sit(seats, joined) {
+      this.players.forEach((p, s) => {
+        if (!seats.includes(s)) Object.assign(p, { stack: 0, bet: 0, total: 0, cards: [], folded: true });
+        else if (joined.includes(s)) Object.assign(p, { stack: POKER_START, cards: [] });
+      });
+    }
+
     get blind() { return LEVELS[Math.min(LEVELS.length - 1, Math.floor(this.hands / LEVEL_HANDS))] * this.unit; }
 
     get pot() { return this.players.reduce((sum, p) => sum + p.total, 0); }

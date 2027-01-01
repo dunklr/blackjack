@@ -59,7 +59,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Plätze auf dem Tisch ---
     const { round, min, max } = Math;
-    const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'sSeats', plateId: 'sSeat', noteId: 'sNote' });
+    const { seatX, here, guests, showPlate, showNote, talk } = rivalSeats(game, { box: 'sSeats', plateId: 'sSeat', noteId: 'sNote' });
     // Deine Reihe. Im Querformat rückt sie hoch, damit die Knöpfe die Würfel nicht verdecken.
     const rowY = () => { const { L } = scene; return L.wide ? min(L.playerY, L.H - L.foot - 38) : L.playerY; };
     // Der Becher steht über den Würfeln oder, bei dir nach dem Wurf, daneben.
@@ -266,6 +266,7 @@ globalThis.BJ = globalThis.BJ || {};
       thrower = null;
       if (!net && !table.field.includes(0)) { await playOut(); return; }
       if (!ev) {
+        if (net) table.seats = net.seat(table.bound).seats;
         table.start();
         keepRound();
         tell('start');
@@ -416,9 +417,9 @@ globalThis.BJ = globalThis.BJ || {};
     // Was der Mitspieler auf Platz me sehen darf, mit ihm selbst auf Platz 0. Verdeckte Würfel sind 0, auch seine eigenen.
     function sightFor(me) {
       const at = turner(me);
-      const { phase, turn, begin, order, dark, limit, pile, lids, lost, players, result: r } = table;
+      const { phase, turn, begin, order, dark, limit, pile, lids, lost, players, seats, result: r } = table;
       return {
-        phase, dark, limit, pile, rounds, turn: at.seat(turn), begin: at.seat(begin), order: at.list(order), lids: at.by(lids), lost: at.list(lost),
+        phase, dark, limit, pile, rounds, seats: at.list(seats).sort(), turn: at.seat(turn), begin: at.seat(begin), order: at.list(order), lids: at.by(lids), lost: at.list(lost),
         players: at.by(players.map((p, s) => ({ ...p, dice: phase === 'done' || (p.used && table.open(s)) ? p.dice : p.dice.map((d, i) => (p.held[i] ? d : 0)) }))),
         result: phase === 'done' && r ? { ...r, best: at.seat(r.best), worst: at.seat(r.worst), shit: at.seat(r.shit), from: at.seat(r.from), loser: at.seat(r.loser), match: at.seat(r.match), field: at.list(r.field), rated: at.by(r.rated) } : null,
       };
@@ -620,8 +621,8 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     function seatGuests() {
-      const seats = table.final && table.phase !== 'done' ? table.lost.filter(Boolean) : table.phase === 'done' && table.result.half === 3 ? table.order.filter(Boolean) : RIVALS;
-      scene.guests = seats.map((s) => ({ seat: s, index: game.who(s).figure, x: seatX(s) }));
+      const seats = table.final && table.phase !== 'done' ? table.lost.filter(Boolean) : table.phase === 'done' && table.result.half === 3 ? table.order.filter(Boolean) : here();
+      scene.guests = guests(seats);
     }
 
     // Setzt sich an den gemeinsamen Tisch.
@@ -630,7 +631,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { state } = net;
       const part = state && state.lids && state.lost.length < 3 && !(state.lost.length === 2 && state.lost[0] === state.lost[1]) ? state : null;
       rounds = (state && state.rounds) || 0;
-      table = new Schock(part ? { ...part, begin: part.begin ?? undefined } : {});
+      table = new Schock({ ...part, begin: part?.begin ?? undefined, seats: net.seats });
       // Eine volle Hälfte: Alle Deckel liegen bei einem, es geht mit der nächsten weiter.
       if (part && !part.round && table.lids.some((n) => n === SCHOCK_LIDS)) table.nextHalf();
       Object.assign(scene, { cards: [], coins: [], deckCount: 0 });

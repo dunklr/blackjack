@@ -1,7 +1,7 @@
 // Akku: Steht das Bild, zeichnet das Spiel nur im Takt der Flammen. Bewegt sich etwas, läuft es flüssig.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, close, number } from './hilfe.js';
+import { start, close, number, computers } from './hilfe.js';
 import { Broker } from '../vermittler.js';
 
 after(close);
@@ -104,6 +104,7 @@ test('Drehen, während die anderen am Zug sind: Danach schläft die Schleife wie
   await h.press('withFriends');
   await h.page.evaluate(() => { document.getElementById('fName').value = 'Max'; document.getElementById('fOpen').click(); });
   await h.until(async () => { await new Promise((r) => setTimeout(r, 4)); return /Verbunden/.test(await h.text('fState')); });
+  await computers(h);
   const a = await start({ size: phone, wires, hash: `#tisch=${await h.text('fShow')}` });
   const run = async (ms) => { for (let t = 0; t < ms; t += 100) { await Promise.all([h.run(100), a.run(100)]); await new Promise((r) => setTimeout(r, 4)); } };
   await a.page.evaluate(() => { document.getElementById('fName').value = 'Eva'; document.getElementById('fJoin').click(); });

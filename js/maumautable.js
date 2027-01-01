@@ -81,14 +81,14 @@ globalThis.BJ = globalThis.BJ || {};
       const t = turner(me);
       const { phase, turn, dir, wish, due, drew, owed, out, hands, stock: left, pile, result } = table;
       return {
-        phase, dir, wish, due, drew, turn: t.seat(turn), owed: t.seat(owed), out: t.list(out), rounds: room ? shared.rounds : save.rounds,
+        phase, dir, wish, due, drew, players: table.seats.length, turn: t.seat(turn), owed: t.seat(owed), out: t.list(out), rounds: room ? shared.rounds : save.rounds,
         hand: packCards(hands[me]), counts: t.by(hands.map((h) => h.length)), pile: packCards(pile.slice(-HEAP)), stock: left.length,
         open: result && t.by(hands.map(packCards)), result: result && { winner: t.seat(result.winner), last: t.seat(result.last) },
       };
     }
 
     // --- Plätze auf dem Tisch ---
-    const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'mSeats', plateId: 'mSeat', noteId: 'mNote' });
+    const { seatX, guests, showPlate, showNote, talk } = rivalSeats(game, { box: 'mSeats', plateId: 'mSeat', noteId: 'mNote' });
     const row = cardRow(scene, 116); // Die Knöpfe beim Buben sind breiter.
     const { rivalSpot } = row;
     // Am Handy liegen viele Karten in zwei Reihen. Die untere verdeckt die obere, Zahl und Farbe schauen aber immer heraus.
@@ -163,7 +163,7 @@ globalThis.BJ = globalThis.BJ || {};
     const asks = (key) => !!key && cardOf(key).rank === RULES.wild && (sight.hand.length > 1 || sight.counts.filter((n) => n).length > 2);
     // Wer übrig bleibt, hat den letzten Platz.
     const placed = (seat) => sight.phase === 'done' || sight.out.includes(seat);
-    const placeText = (seat) => T`${(sight.out.indexOf(seat) + 1) || 5}. Platz`;
+    const placeText = (seat) => T`${(sight.out.indexOf(seat) + 1) || sight.players}. Platz`;
     // Farbzeichen wie auf den Karten im jetzigen Stil. Die Zeichen sind verschieden groß,
     // darum zählt beim Mitten nur, was wirklich gezeichnet ist. Doppelt so fein, damit auch halbe Punkte aufgehen.
     const FIELD = 23;
@@ -192,7 +192,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { L } = scene;
       const { phase, counts, out } = sight;
       const done = phase === 'done';
-      $('mRole').textContent = placed(0) ? placeText(0) : cardsText(own.length);
+      $('mRole').textContent = game.who(0).empty ? T('Du schaust zu') : placed(0) ? placeText(0) : cardsText(own.length);
       $('mStreak').textContent = room ? T`Tisch ${room.code}` : T`Serie ${save.streak}`;
       $('mBest').textContent = room ? T`Runde ${sight.rounds + (done ? 0 : 1)}` : T`Rekord ${save.best}`;
       for (const seat of RIVALS) {
@@ -314,6 +314,7 @@ globalThis.BJ = globalThis.BJ || {};
     // --- Runde ---
     async function startRound() {
       game.setBusy(true);
+      if (room) table.seats = room.seat().seats;
       table.start();
       await step('start');
       await proceed();
@@ -424,11 +425,12 @@ globalThis.BJ = globalThis.BJ || {};
       note('');
       if (scene.cards.length) { sound.card(); await Promise.all(scene.cards.map((c) => tween(c, { x: -60 }, 260))); }
       sight = next;
+      seatGuests();
       lay();
       for (const c of [...heap, ...own, ...theirs.flat()]) Object.assign(c, stockSpot(stock.length - 1), { faceUp: false });
       show();
       home();
-      const order = Array.from({ length: RULES.each }, (_, i) => [...RIVALS.map((s) => theirs[s][i]), own[i]]).flat();
+      const order = Array.from({ length: RULES.each }, (_, i) => [...RIVALS.map((s) => theirs[s][i]), own[i]]).flat().filter(Boolean);
       await Promise.all(order.map((c, i) => wait(i * 32).then(() => { if (i % 3 === 0) sound.card(); return tween(c, spotOf().get(c), 200); }))); // Plätze erst jetzt: Inzwischen kann sich die Fenstergröße geändert haben.
       await turnUp(own);
       await tween(heap[0], heapSpot(heap[0]), 200);
@@ -511,7 +513,7 @@ globalThis.BJ = globalThis.BJ || {};
       const name = (seat) => (seat ? game.called(seat) : T('du'));
       note(() => {
         const first = winner ? T`${upper(name(winner))} gewinnt.` : T('Du gewinnst.');
-        const you = winner && last ? T` Du hast den ${sight.out.indexOf(0) + 1}. Platz.` : '';
+        const you = winner && last && !game.who(0).empty ? T` Du hast den ${sight.out.indexOf(0) + 1}. Platz.` : '';
         const loser = last ? ` ${T`${upper(name(last))} verliert.`}` : T(' Du verlierst.');
         return `${first}${you}${loser}${beaten ? T(' Neuer Rekord!') : ''}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
       });
@@ -559,7 +561,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     // --- Öffnen und Schließen ---
-    function seatGuests() { scene.guests = RIVALS.map((s) => ({ index: game.who(s).figure, x: seatX(s) })); }
+    function seatGuests() { scene.guests = guests(); }
     function open(net = null) {
       room = net;
       active = true;
@@ -582,7 +584,7 @@ globalThis.BJ = globalThis.BJ || {};
         shared = { rounds: state.rounds || 0 };
         room.snapshot = (me) => ({ view: sightFor(me) });
       }
-      table = new Mau(whole(state.starter, -1, 4) ? state.starter : -1);
+      table = new Mau(whole(state.starter, -1, 4) ? state.starter : -1, undefined, undefined, (room && room.seats) || undefined);
       const again = state.round && table.revive(state.round);
       if (!room && (damaged || (state.round && !again))) { recover(); return; }
       if (!again) { startRound(); return; }

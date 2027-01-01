@@ -62,7 +62,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Plätze auf dem Tisch ---
     const { round, min, max, floor, ceil } = Math;
-    const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'kSeats', plateId: 'kSeat', noteId: 'kNote' });
+    const { seatX, guests, showPlate, showNote, talk } = rivalSeats(game, { box: 'kSeats', plateId: 'kSeat', noteId: 'kNote' });
     const STEP = CARD_W + 4;
     const rowX = () => round(scene.L.cx - (STEP * 2 + CARD_W) / 2);
     const rowY = () => { const { L } = scene; return L.wide ? min(L.playerY, L.H - L.foot + 8) : L.playerY; };
@@ -126,6 +126,7 @@ globalThis.BJ = globalThis.BJ || {};
     // Verbform für eine Liste von Plätzen: du, er, ihr, sie
     const verb = (list, du, er, ihr, sie) => (list.length === 1 ? (list[0] ? er : du) : list.includes(0) ? ihr : sie);
     function lifeSigns(seat) {
+      if (game.who(seat).empty) return [T('schaut zu')];
       const n = lives[seat];
       const place = sight.places && !(sight.asks || []).includes(seat) ? sight.places[seat] : 0;
       if (place && (n < 0 || sight.over)) return [T`${place}. Platz`];
@@ -141,7 +142,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { phase, closer, turn: now } = sight;
       if (phase === 'done' || acting >= 0) return '';
       if (phase === 'choose') return mine ? T('Du gibst: Behältst du diesen Stapel?') : now ? T`${upper(name(now))} gibt und schaut einen Stapel an` : T('Du gibst und schaust einen Stapel an');
-      if (lives[0] < 0) return T('Du bist raus und schaust zu');
+      if (lives[0] < 0) return game.who(0).empty ? T('Du schaust zu') : T('Du bist raus und schaust zu');
       if (closer >= 0) return mine ? T`${upper(name(closer))} hat zugemacht, dein letzter Zug` : closer ? T`${upper(name(closer))} hat zugemacht` : T('Du hast zugemacht');
       if (mine && sight.noClose) return T('Zumachen erst ab Zug 2');
       return mine && own < 0 && mid < 0 ? T('Tausche, schieb oder mach zu') : '';
@@ -300,6 +301,7 @@ globalThis.BJ = globalThis.BJ || {};
       await drop([...scene.cards]);
       sight = next;
       lives = next.lives;
+      seatGuests();
       notes = {};
       acting = sight.dealer;
       build();
@@ -320,7 +322,10 @@ globalThis.BJ = globalThis.BJ || {};
     // --- Runde: allein und beim Spielleiter ---
     async function startRound() {
       game.setBusy(true);
-      if (!table || over()) { table = new Knack({ dealer: table ? table.dealer : save.dealer }); rounds = 0; }
+      let end = !table || over();
+      const { seats } = room ? room.seat() : {};
+      if (room && !end) { table.sit(seats); end = table.active.length < 2; }
+      if (end) { table = new Knack({ dealer: table ? table.dealer : save.dealer, seats }); rounds = 0; }
       asks = [];
       back = [];
       table.start();
@@ -406,7 +411,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (const s of again) parts.push(s ? T`${upper(name(s))} steigt mit einem Herz wieder ein.` : T('Du steigst mit einem Herz wieder ein.'));
       if (open.includes(0)) parts.push(T('Möchtest du einmal mit einem Herz wieder einsteigen?'));
       else if (open.length) parts.push(open.length > 1 ? T`${upper(people(open))} überlegen noch, ob sie wieder einsteigen.` : T`${upper(people(open))} überlegt noch wegen des Wiedereinstiegs.`);
-      if (winner > 0) parts.push(T`${upper(name(winner))} gewinnt die Partie!`, T`Du hast den ${places[0]}. Platz.`);
+      if (winner > 0) parts.push(T`${upper(name(winner))} gewinnt die Partie!`, ...(places[0] ? [T`Du hast den ${places[0]}. Platz.`] : []));
       else if (!winner) parts.push(T('Du gewinnst die Partie!'));
       return parts.join(' ');
     }
@@ -481,7 +486,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
       const last = sight;
       if (last.over) skip = false;
-      if (alone(last)) {
+      if (alone(last) && (!room || room.enough)) {
         for (let i = 0; i < 12 && !skip; i++) { await game.wait(200); if (sight !== last) return; }
         nextRound();
         return;
@@ -594,6 +599,7 @@ globalThis.BJ = globalThis.BJ || {};
       notes = next.closer > 0 ? { [next.closer]: 'Macht zu' } : {};
       $('kMessage').hidden = $('kAfter').hidden = true;
       asking = false;
+      seatGuests();
       build();
       Object.assign(scene.hand, park());
       show();
@@ -617,7 +623,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
     }
 
-    function seatGuests() { scene.guests = RIVALS.map((s) => ({ index: game.who(s).figure, x: seatX(s) })); }
+    function seatGuests() { scene.guests = guests(); }
 
     function open(net = null) {
       room = net;
@@ -631,7 +637,7 @@ globalThis.BJ = globalThis.BJ || {};
       back = [];
       own = mid = -1;
       rounds = (room && from.rounds) || 0;
-      table = guest() ? null : new Knack({ lives: ready ? from.lives : null, dealer: from.dealer ?? -1, fallen: from.fallen, returns: from.returns });
+      table = guest() ? null : new Knack({ lives: ready ? from.lives : null, dealer: from.dealer ?? -1, fallen: from.fallen, returns: from.returns, seats: (room && room.seats) || undefined });
       lives = table ? [...table.lives] : Array(5).fill(RULES.lives);
       // Ein leerer Tisch, bis die erste Runde beginnt
       sight = { phase: 'idle', rounds, turn: -1, dealer: -1, closer: -1, lives, stock: 0, hands: [], middle: [], asks: [], back: [], places: null, result: null, winner: -1, over: false };

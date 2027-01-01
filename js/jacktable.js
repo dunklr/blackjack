@@ -21,7 +21,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Plätze ---
     const { round, min, floor } = Math;
-    const { seatX, showPlate, showNote } = rivalSeats(game, { box: 'jSeats', plateId: 'jSeat', noteId: 'jNote', spot: (seat) => scene.L.seats[seat] });
+    const { seatX, here, showPlate, showNote } = rivalSeats(game, { box: 'jSeats', plateId: 'jSeat', noteId: 'jNote', spot: (seat) => scene.L.seats[seat] });
     const row = (n, mid, room, most, y) => {
       const step = n > 1 ? min(most, floor((room - CARD_W) / (n - 1))) : 0;
       return (i) => ({ x: round(mid - (step * (n - 1) + CARD_W) / 2) + i * step, y });
@@ -172,8 +172,10 @@ globalThis.BJ = globalThis.BJ || {};
         gone = [];
         table = new Jack();
       }
+      const { seats, joined } = net.seat();
+      for (const s of joined) table.golds[s] = START_GOLD;
       const ids = SEATS.map((s) => net.id(s));
-      table.start(ids.map((id) => gone.includes(id)), ids.map(Boolean)); // Für freie Plätze steigt der Computer von selbst wieder ein.
+      table.start(ids.map((id, s) => !seats.includes(s) || gone.includes(id)), ids.map(Boolean)); // Der Computer steigt von selbst wieder ein.
       keep();
       tell('start');
       await showStart();
@@ -181,7 +183,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
     // Schauen alle Menschen zu, fängt der Spielleiter neu an oder sucht ein anderes Spiel aus.
     const allGone = () => SEATS.every((s) => !net.id(s) || gone.includes(net.id(s)));
-    async function showStart() { await clear(); show(); home(); }
+    async function showStart() { await clear(); seatGuests(); show(); home(); }
     // Fragt alle zugleich, dich und die Mitspieler. take(platz, antwort) führt sie aus und sagt, ob sie gültig war.
     // Gibt zurück, ob es am Tisch weitergeht.
     async function everyone(take) {
@@ -470,7 +472,7 @@ globalThis.BJ = globalThis.BJ || {};
       const { L } = scene;
       scene.guests = [{ index: BANK, x: L.cx }];
       // Der Kopf endet hinter dem Namensschild.
-      scene.heads = RIVALS.map((s) => ({ index: game.who(s).figure, x: seatX(s), y: L.seats[s].y - 10 }));
+      scene.heads = here().map((s) => ({ index: game.who(s).figure, x: seatX(s), y: L.seats[s].y - 10 }));
       scene.deckCount = L.wide ? 52 : 0;
     };
     function start(link) {

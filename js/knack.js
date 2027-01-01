@@ -26,6 +26,7 @@ globalThis.BJ = globalThis.BJ || {};
     for (const c of cards) sums[c.suit] = (sums[c.suit] || 0) + rules.values[c.rank];
     return Math.max(...Object.values(sums));
   }
+  const ALL = [0, 1, 2, 3, 4];
   const exchanged = (hand, own, card) => hand.map((c, i) => (i === own ? card : c));
   const after = (from, ok) => Array.from({ length: SEATS }, (_, n) => (from + 1 + n) % SEATS).find(ok);
 
@@ -33,10 +34,11 @@ globalThis.BJ = globalThis.BJ || {};
   // fallen: wer ausgeschieden ist, in dieser Reihenfolge, zugleich Ausgeschiedene in einer Gruppe. returns: wie oft jeder wieder eingestiegen ist.
   // Fremde Karten bleiben hier drin: Gegner bekommen nur view().
   class Knack {
-    constructor({ lives = null, dealer = -1, fallen = [], returns = [] } = {}, rng = Math.random, rules = RULES) {
-      Object.assign(this, { rng, rules, lives: lives ? [...lives] : Array(SEATS).fill(rules.lives), dealer, phase: 'idle' }); // idle, choose, play, done
+    // seats: besetzte Plätze, die anderen stehen in lives auch auf -1
+    constructor({ lives = null, dealer = -1, fallen = [], returns = [], seats = ALL } = {}, rng = Math.random, rules = RULES) {
+      Object.assign(this, { rng, rules, seats: [...seats], lives: lives ? [...lives] : ALL.map((s) => (seats.includes(s) ? rules.lives : -1)), dealer, phase: 'idle' }); // idle, choose, play, done
       this.returns = this.lives.map((_, s) => (whole(returns?.[s]) ? returns[s] : 0));
-      const gone = this.lives.flatMap((n, s) => (n < 0 ? [s] : []));
+      const gone = seats.filter((s) => this.lives[s] < 0);
       const fits = Array.isArray(fallen) && fallen.every(Array.isArray) && String(fallen.flat().sort()) === String(gone);
       this.fallen = fits ? fallen.map((g) => [...g]) : [gone]; // Spielstände der vorigen Fassung kennen die Reihenfolge nicht.
       this.reset();
@@ -53,12 +55,22 @@ globalThis.BJ = globalThis.BJ || {};
     get winner() { return this.active.length === 1 ? this.active[0] : -1; }
     // Der wievielte Platz es geworden ist, 0 für alle, die noch spielen. Wer zugleich ausscheidet, teilt sich den besseren Platz.
     place(seat) {
+      if (!this.seats.includes(seat)) return 0;
       if (this.lives[seat] >= 0) return seat === this.winner ? 1 : 0;
       const at = this.fallen.findIndex((g) => g.includes(seat));
-      return SEATS + 1 - this.fallen.slice(0, at + 1).flat().length;
+      return this.seats.length + 1 - this.fallen.slice(0, at + 1).flat().length;
+    }
+    // Neue Besetzung zwischen zwei Runden. Wer mitten in der Partie dazukommt, bekommt so viele Leben, wie der Schlechteste noch hat, mindestens eines.
+    sit(seats) {
+      const fresh = seats.filter((s) => !this.seats.includes(s));
+      const least = Math.max(1, Math.min(this.rules.lives, ...this.active.filter((s) => seats.includes(s)).map((s) => this.lives[s])));
+      this.lives = this.lives.map((n, s) => (!seats.includes(s) ? -1 : fresh.includes(s) ? least : n));
+      for (const s of fresh) this.returns[s] = 0;
+      this.fallen = this.fallen.map((g) => g.filter((s) => seats.includes(s) && !fresh.includes(s))).filter((g) => g.length);
+      this.seats = [...seats];
     }
     // Darf er nach seinem Ausscheiden noch einmal einsteigen? Nur bis zum nächsten Verteilen.
-    canReturn(seat) { return this.lives[seat] < 0 && this.returns[seat] < this.rules.back.times && ['idle', 'done'].includes(this.phase); }
+    canReturn(seat) { return this.seats.includes(seat) && this.lives[seat] < 0 && this.returns[seat] < this.rules.back.times && ['idle', 'done'].includes(this.phase); }
     comeback(seat) {
       if (!this.canReturn(seat)) throw new Error('Kein Wiedereinstieg');
       this.lives[seat] = this.rules.back.lives;

@@ -89,3 +89,6 @@ export async function start({ saves = {}, size = { width: 1280, height: 800 }, b
   return g;
 }
 export const number = (n) => (n + 0.5) / 37; // Zufallswert für eine Roulettezahl
+
+// Gemeinsamer Tisch: Der Spielleiter setzt Computer auf diese Plätze, ohne Angabe auf alle freien.
+export const computers = (g, seats = [1, 2, 3, 4]) => g.page.evaluate((list) => { for (const s of list) document.querySelector(`#fSeats [data-seat="${s}"]`)?.click(); }, seats);

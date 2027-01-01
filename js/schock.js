@@ -20,7 +20,9 @@ globalThis.BJ = globalThis.BJ || {};
   // Die Partie. Wer die Hälfte mitspielt, steht in field. Ist der Stapel leer, ist ohne Deckel raus.
   // Verdeckte Würfe und rng bleiben hier drin: Gegner bekommen nur view().
   class Schock {
-    constructor({ lids, pile, lost, begin } = {}, rng = Math.random) {
+    // seats: besetzte Plätze
+    constructor({ lids, pile, lost, begin, seats } = {}, rng = Math.random) {
+      this.seats = seats ? [...seats] : [0, 1, 2, 3, 4];
       this.rng = rng;
       this.lost = [...(lost || [])]; // Verlierer der bisherigen Hälften
       this.begin = begin ?? Math.floor(rng() * SEATS);
@@ -66,8 +68,10 @@ globalThis.BJ = globalThis.BJ || {};
 
     get final() { return this.lost.length === 2; }
 
+    // Wer Deckel hat oder eine Hälfte verloren hat, wird bis zum Ende der Hälfte oder der Partie gebraucht.
+    get bound() { return this.seats.filter((s) => this.lids[s] > 0 || this.lost.includes(s)); }
     get field() {
-      const all = this.final ? [...this.lost].sort() : [0, 1, 2, 3, 4];
+      const all = this.final ? [...this.lost].sort() : this.seats;
       return all.filter((s) => this.pile > 0 || this.lids[s] > 0);
     }
 

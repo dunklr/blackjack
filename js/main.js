@@ -758,7 +758,7 @@
   }
 
   // Am gemeinsamen Tisch sitzen Mitspieler, sonst nur die Gegner aus dem Stil.
-  const who = (seat) => (together.room ? together.room.who(seat) : { figure: seat - 1, name: '', away: false });
+  const who = (seat) => (together.room ? together.room.who(seat) : { figure: seat - 1, name: '', away: false, empty: false });
 
   // Was die anderen Spiele von hier brauchen
   const kit = {
@@ -779,9 +779,10 @@
   // Gemeinsamer Tisch per Raumcode. games: was dort gespielt werden kann.
   const together = BJ.together({
     load, keep, signal: life.signal, choice,
+    figureName: (seat) => T(style.rivals[seat ? seat - 1 : 0].short),
     games: {
-      jack: { label: 'Blackjack', open: (link) => startJack(link) },
-      roulette: { label: 'Roulette', open: (link) => startRoulette(link) },
+      jack: { label: 'Blackjack', alone: true, open: (link) => startJack(link) },
+      roulette: { label: 'Roulette', alone: true, open: (link) => startRoulette(link) },
       poker: { label: 'Poker', open: (link) => startPoker(link) },
       schock: { label: 'Schock', open: (link) => startSchock(link) },
       arsch: { label: 'Arschloch', open: (link) => startArsch(link) },
@@ -917,7 +918,7 @@
       const { isHost } = together.room;
       sheet({
         title: isHost ? 'Tisch schließen?' : 'Aufstehen?',
-        text: isHost ? 'Damit endet das Spiel für alle am Tisch.' : 'Deinen Platz übernimmt der Computer. Mit dem Code kannst du wiederkommen.',
+        text: isHost ? 'Damit endet das Spiel für alle am Tisch.' : 'Die Runde spielt der Computer für dich zu Ende. Mit dem Code kannst du wiederkommen.',
         primary: 'Weiterspielen', onPrimary: () => {}, secondary: isHost ? 'Schließen' : 'Aufstehen', onSecondary: () => { together.leave(); quit(); },
       });
       return;

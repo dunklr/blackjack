@@ -79,6 +79,7 @@ test('Alle Schritte kommen genau einmal und in der Reihenfolge an, auch wenn vie
 test('Ein Zug wird wiederholt, bis er ankommt, zählt aber nur einmal, und nur vom Richtigen', async () => {
   const [host, a, b] = await table(['Eva', 'Tom']);
   host.snapshot = () => ({ view: 0 });
+  host.snapshot = () => ({ view: 1 });
   host.tell(() => ({ view: 1 }));
   await a.next(); await b.next();
   let lost = 2;
@@ -193,6 +194,7 @@ test('Ein Zug, der vor dem Warten des Spielleiters ankommt, geht nicht verloren 
   const [host, a] = await table();
   let syncs = 0;
   host.snapshot = () => { syncs++; return { view: 0 }; };
+  host.snapshot = () => ({ view: 1 });
   host.tell(() => ({ view: 1 }));
   await a.next();
   syncs = 0;
@@ -231,4 +233,45 @@ test('Plätze drehen: Jeder sitzt bei sich auf Platz 0', () => {
   assert.deepEqual([0, 1, 2, 3, 4, -1, null].map(at.seat), [3, 4, 0, 1, 2, -1, null]);
   assert.deepEqual(at.by(['a', 'b', 'c', 'd', 'e']), ['c', 'd', 'e', 'a', 'b']);
   assert.deepEqual(at.list([2, 0]), [0, 3]);
+});
+
+test('Ein neuer Tisch ist leer, der Spielleiter setzt Computer dazu und nimmt sie wieder weg', async () => {
+  const [host, a] = await table(['Eva']);
+  const link = new Link(host);
+  assert.deepEqual(host.seats, [0, 1]);
+  assert.equal(link.enough, true);
+  host.fill(3); host.fill(4); host.fill(1); host.fill(0);
+  assert.deepEqual(host.seats, [0, 1, 3, 4]);
+  await until(() => a.players.filter((p) => p.bot).length === 2);
+  a.fill(2); a.clear(3); // darf nur der Spielleiter
+  host.clear(4); host.clear(1); // Eva ist da und bleibt sitzen
+  assert.deepEqual(host.seats, [0, 1, 3]);
+  // Eine Runde beginnt: Erst jetzt gilt die Besetzung, und wer neu ist, steht in joined.
+  assert.deepEqual(link.seat(), { seats: [0, 1, 3], joined: [0, 1, 3] });
+  host.fill(2);
+  host.clear(3);
+  assert.deepEqual([1, 2, 3, 4].map((s) => host.who(s).empty), [false, true, false, true]);
+  assert.deepEqual(link.seat([3]), { seats: [0, 1, 2, 3], joined: [2] });
+  assert.deepEqual(link.seat(), { seats: [0, 1, 2], joined: [] });
+  // Der Gast erfährt die Besetzung mit dem nächsten Schritt und dreht sie auf sich.
+  host.snapshot = () => ({ view: 1 });
+  host.tell(() => ({ view: 1 }));
+  await read(a, 1);
+  assert.deepEqual([0, 1, 2, 3, 4].map((s) => a.who(s).empty), [false, false, true, true, false]);
+});
+
+test('Wer dazukommt, nimmt zuerst einen leeren Platz, sonst den eines Computers', async () => {
+  const [host] = await table([]);
+  const join = async (name) => { const g = room({ host: false, code: host.code, name }); await until(() => g.me > 0 || g.over); return g.me; };
+  for (const s of [1, 3, 4]) host.fill(s);
+  assert.equal(await join('Eva'), 2);
+  assert.equal(await join('Tom'), 1);
+  assert.deepEqual(host.bots, [3, 4]);
+  // Ein frei gewordener Platz, der in dieser Runde noch mitspielt, geht vor.
+  new Link(host).seat();
+  host.clear(4);
+  assert.equal(await join('Ida'), 4);
+  assert.equal(await join('Ben'), 3);
+  assert.deepEqual([host.bots, host.seats], [[], [0, 1, 2, 3, 4]]);
+  assert.equal(await join('Zu spät'), -1);
 });

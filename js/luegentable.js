@@ -48,11 +48,11 @@ globalThis.BJ = globalThis.BJ || {};
       save.round = table.pack();
       store();
     };
-    const first = () => (room ? shared : save).rounds % 5; // Jede Runde fängt der Nächste an, zuerst du.
+    const first = (seats = SEATS) => seats[(room ? shared : save).rounds % seats.length]; // Jede Runde fängt der Nächste an, zuerst du.
 
     // --- Plätze auf dem Tisch ---
     const { round, min, max, floor, ceil } = Math;
-    const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'lSeats', plateId: 'lSeat', noteId: 'lNote' });
+    const { seatX, here, guests, showPlate, showNote, talk } = rivalSeats(game, { box: 'lSeats', plateId: 'lSeat', noteId: 'lNote' });
     // Deine Hand: je Wert eine Spalte, gleiche Karten ragen hintereinander hervor. Im Hochformat ab acht Werten zwei Reihen.
     const columns = (hand) => RULES.order.map((rank) => hand.filter((c) => c.rank === rank)).filter((list) => list.length);
     const perRow = (n) => (scene.L.wide || n < 8 ? n : ceil(n / 2));
@@ -309,7 +309,8 @@ globalThis.BJ = globalThis.BJ || {};
       $('lMessage').hidden = $('lAfter').hidden = true;
       if (cards.length) await drop([...cards]);
       if (!anew) {
-        table = new Luegen(first());
+        const seats = room ? room.seat().seats : SEATS;
+        table = new Luegen(first(seats), undefined, undefined, seats);
         table.start();
         keepRound();
         tell('start');
@@ -322,7 +323,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (const c of cards) Object.assign(c, deck(), { faceUp: false });
       show();
       home();
-      for (let i = 0; i < 11; i++) for (const seat of [...RIVALS, 0]) { const data = seen.hands[seat][i]; if (data) jobs.push([spriteOf(data), map.get(data)]); }
+      for (let i = 0; i < max(...seen.hands.map((h) => h.length)); i++) for (const seat of [...RIVALS, 0]) { const data = seen.hands[seat][i]; if (data) jobs.push([spriteOf(data), map.get(data)]); }
       await Promise.all(jobs.map(([c, to], i) => wait(i * 20).then(() => { if (i % 4 === 0) sound.card(); return tween(c, to, 200); })));
       await turnUp(seen.hands[0].map(spriteOf));
       show();
@@ -528,11 +529,11 @@ globalThis.BJ = globalThis.BJ || {};
       const alone = !room;
       show();
       say(() => {
-        const text = winner ? T`${upper(name(winner))} hat gewonnen. Du hattest noch ${cardsText(left)}.`
+        const text = game.who(0).empty ? T`${upper(name(winner))} hat gewonnen.` : winner ? T`${upper(name(winner))} hat gewonnen. Du hattest noch ${cardsText(left)}.`
           : T('Du hast gewonnen!') + (alone && streak > 1 ? T` Das war der ${streak}. Sieg in Folge.` : '') + (beaten ? T(' Neuer Rekord!') : '');
         return `${text}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
       });
-      if (!winner) { sound.blackjack(); scene.hand.pose = 'fist'; talk(4, 'lose', game.style().luegen); } else { sound.lose(); talk(winner, 'win', game.style().luegen); }
+      if (!winner) { sound.blackjack(); scene.hand.pose = 'fist'; talk(here().at(-1), 'lose', game.style().luegen); } else { sound.lose(); talk(winner, 'win', game.style().luegen); }
       await wait(600);
       home();
       if (!guest()) {
@@ -541,7 +542,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
       game.setBusy(false);
     }
-    function seatGuests() { scene.guests = RIVALS.map((s) => ({ index: game.who(s).figure, x: seatX(s) })); }
+    function seatGuests() { scene.guests = guests(); }
 
     // --- Öffnen und Schließen ---
     function clear() {
@@ -552,7 +553,7 @@ globalThis.BJ = globalThis.BJ || {};
       cards = [];
       scene.cards = [];
       seen = empty();
-      table = new Luegen();
+      table = new Luegen(0, undefined, undefined, (room && room.seats) || SEATS);
       Object.assign(scene.hand, park());
     }
     // Baut eine gespeicherte Runde wieder auf und spielt sie weiter.

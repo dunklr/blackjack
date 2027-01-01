@@ -17,7 +17,14 @@ globalThis.BJ = globalThis.BJ || {};
       const note = Object.assign(document.createElement('div'), { className: 'note', id: noteId + seat });
       $(box).append(plate, note);
     }
-    const seatX = (seat) => (spot ? spot(seat).x : Math.round(scene.L.cx + (seat - 2.5) * scene.L.seatStep));
+    const here = () => RIVALS.filter((s) => !game.who(s).empty);
+    // Sind nicht alle Plätze besetzt, rücken die anderen zur Mitte.
+    function seatX(seat) {
+      if (spot) return spot(seat).x;
+      const list = here();
+      const at = list.includes(seat) ? list.indexOf(seat) - (list.length - 1) / 2 : seat - 2.5;
+      return Math.round(scene.L.cx + at * scene.L.seatStep);
+    }
     // Im Halbkreis sitzen manche dicht am Rand: Breite Schilder rücken so weit herein, dass nichts abgeschnitten wird.
     function put(el, seat, y) {
       const { L } = scene;
@@ -26,11 +33,14 @@ globalThis.BJ = globalThis.BJ || {};
     }
     return {
       seatX,
+      here, // besetzte Plätze der laufenden Runde, ohne dich
+      // Wer hinter dem Tisch sitzt
+      guests: (list = here()) => list.map((s) => ({ seat: s, index: game.who(s).figure, x: seatX(s) })),
       // parts: was unter dem Namen steht
       showPlate(seat, { hidden, parts, active, folded }) {
         const plate = $(plateId + seat);
-        plate.hidden = hidden;
-        const { name, figure, away } = game.who(seat);
+        const { name, figure, away, empty } = game.who(seat);
+        plate.hidden = hidden || empty;
         plate.firstChild.textContent = name || T(BJ.figureOf(game.style(), figure).short);
         plate.classList.toggle('human', !!name);
         plate.lastChild.replaceChildren(...parts, ...(away ? [T(' · weg')] : []));
@@ -41,7 +51,7 @@ globalThis.BJ = globalThis.BJ || {};
       // text: auf Deutsch, auch fertige Ansagen wie „Auf 20“. So stehen sie im Spielstand, übersetzt wird erst hier.
       showNote(seat, text, y, hidden = !text) {
         const note = $(noteId + seat);
-        note.hidden = hidden;
+        note.hidden = hidden || game.who(seat).empty;
         note.textContent = T(text || '');
         put(note, seat, y);
       },
@@ -49,8 +59,8 @@ globalThis.BJ = globalThis.BJ || {};
       talk(seat, kind, lines) {
         const { L } = scene;
         const edge = L.wide ? 100 : 80;
-        const { name, figure } = game.who(seat);
-        if (name) return; // Mitspielern legen wir nichts in den Mund.
+        const { name, figure, empty } = game.who(seat);
+        if (name || empty) return; // Mitspielern legen wir nichts in den Mund.
         scene.speaker = figure;
         $('speech').style.setProperty('--at', Math.max(edge, Math.min(L.W - edge, seatX(seat))));
         say(kind, lines);

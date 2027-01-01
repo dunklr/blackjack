@@ -1,7 +1,7 @@
 // Fenster: In jedem Stil und jeder Größe passt der Inhalt in die Breite, nichts ragt über den Rand.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, close } from './hilfe.js';
+import { start, close, computers } from './hilfe.js';
 import { Broker } from '../vermittler.js';
 
 after(close);
@@ -91,5 +91,7 @@ test('Mit Freunden: Der offene Tisch passt in die Breite', async () => {
   await g.press('fOpen');
   await g.until(async () => { await new Promise((r) => setTimeout(r, 4)); return /Verbunden/.test(await g.text('fState')); });
   await everywhere(g, ['friends', 'fGames'], 'Tisch');
+  await computers(g, [1, 2, 4]);
+  await everywhere(g, ['friends'], 'Tisch mit Computern');
   await g.done();
 });

@@ -12,12 +12,14 @@ globalThis.BJ = globalThis.BJ || {};
     zu: 'Der Tisch wurde geschlossen.',
     fehler: 'Die Verbindung lässt sich hier nicht verschlüsseln. Öffne das Spiel über die Internetadresse oder nimm einen neueren Browser.',
   };
+  const NEXT = ['aNext', 'jNext', 'kNext', 'lNext', 'mNext', 'pNext', 'sNext']; // startet je Spiel die nächste Runde
   const $ = (id) => document.getElementById(id);
 
   // games: je Spiel { label, open(room) }. changed: Mitspieler haben gewechselt. closed(text): Tisch zu, ohne dass du gegangen bist.
   // choice: baut das Auswahlmenü am Knopf, siehe main.js.
   // swap(open): das laufende Spiel verlassen und dann open aufrufen.
-  function together({ load, keep, signal, choice, games, changed, closed, swap }) {
+  // figureName(platz): Wie heißt der Computer dort?
+  function together({ figureName, load, keep, signal, choice, games, changed, closed, swap }) {
     let room = null;
     let playing = false;
     let link = null; // das laufende Spiel am Tisch
@@ -92,8 +94,10 @@ globalThis.BJ = globalThis.BJ || {};
       show();
     }
     function go() {
+      if (!ready(next || room.game)) return;
       if (!playing) { play(); return; }
       if (!next || swapping) return;
+      room.lineup = null;
       room.states = {}; // Nach dem Wechsel fängt jedes Spiel frisch an, auch das vorige.
       move(next);
       next = null;
@@ -106,13 +110,50 @@ globalThis.BJ = globalThis.BJ || {};
       if (room.isHost && !room.started) { room.started = true; room.save(); room.beat(); }
       // Ein gespeicherter Stand gilt nur, wenn es mit demselben Spiel weitergeht.
       const { game, states } = room;
-      if (room.isHost) room.states = states[game] ? { [game]: states[game] } : {};
+      if (room.isHost) {
+        room.states = states[game] ? { [game]: states[game] } : {};
+        if (!states[game]) room.lineup = null;
+      }
       sit(game);
     }
 
+    // Gegen die Bank und beim Roulette geht es auch allein.
+    const enough = (game) => !room.isHost || !!games[game]?.alone || room.seats.length > 1;
+    // Eine angefangene Runde lässt sich auch ohne genug Mitspieler fortsetzen.
+    const ready = (game) => enough(game) || (!playing && !!room.states[game]?.round);
+
     // --- Anzeige ---
+    // Der Spielleiter setzt auf leere Plätze einen Computer und nimmt ihn wieder weg. Gilt ab der nächsten Runde.
+    function seatRow(seat) {
+      const p = room.roster.find((x) => x.seat === seat);
+      const li = document.createElement('li');
+      li.className = p ? '' : 'free';
+      const figure = figureName(seat);
+      const name = Object.assign(document.createElement('span'), { textContent: !p ? T('frei') : p.bot ? figure : p.name });
+      const right = !p ? '' : p.bot ? T('Computer') : seat === Math.max(0, room.me) && (room.isHost || room.me > 0) ? T('du') : !p.on ? T('weg') : seat ? T('dabei') : T('Spielleiter');
+      li.append(name, Object.assign(document.createElement('span'), { textContent: right }));
+      if (!room.isHost || !seat || (p && !p.bot && p.on)) return li;
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: p ? '×' : T('+ Computer') });
+      b.dataset.seat = seat;
+      b.setAttribute('aria-label', p ? T`${p.name || figure} vom Tisch nehmen` : T`Computer hinzufügen: ${figure}`);
+      b.onclick = () => {
+        if (p) room.clear(seat); else room.fill(seat);
+        $('fSeats').querySelector(`[data-seat="${seat}"]`)?.focus({ preventScroll: true });
+      };
+      li.append(b);
+      return li;
+    }
+    let drawn = ''; // wofür die Liste zuletzt gebaut wurde. Sie jede Sekunde neu zu bauen, schluckte sonst Tipps auf die Knöpfe.
+    function showSeats() {
+      const rows = [0, 1, 2, 3, 4].map(seatRow);
+      const now = rows.map((r) => r.outerHTML).join();
+      if (now === drawn && $('fSeats').children.length) return;
+      drawn = now;
+      $('fSeats').replaceChildren(...rows);
+    }
     function stateText() {
       if (!room.up && navigator.onLine === false) return T('Kein Internet. Gemeinsam spielen geht nur mit Verbindung, allein geht alles auch ohne.');
+      if (room.up && !enough(next || room.game)) return T(playing ? 'Für die nächste Runde fehlt ein Mitspieler.' : 'Verbunden. Gib den anderen den Code oder füg Computer hinzu.');
       if (next && room.up) return T('Damit endet das laufende Spiel für alle, das neue beginnt von vorn.');
       if (!room.up) return Date.now() - since > 12000 ? T('Keine Verbindung. Prüfe dein Internet, manche WLANs sperren so etwas. Im Mobilfunk klappt es meist.') : T('Verbinde …');
       if (room.isHost) return room.guests.length ? '' : T('Verbunden. Gib den anderen den Code.');
@@ -122,6 +163,8 @@ globalThis.BJ = globalThis.BJ || {};
     function show() {
       $('showTable').hidden = !playing;
       showLink();
+      // Ohne Mitspieler geht es am gemeinsamen Tisch nicht weiter.
+      for (const id of NEXT) $(id).disabled = playing && !enough(room.game);
       $('fStart').hidden = !!room;
       $('fTable').hidden = !room;
       $('fClose').textContent = playing ? T('Weiterspielen') : T('Zurück');
@@ -134,22 +177,15 @@ globalThis.BJ = globalThis.BJ || {};
         return;
       }
       $('fShow').textContent = room.code;
-      const { roster } = room;
-      $('fSeats').replaceChildren(...[0, 1, 2, 3, 4].map((seat) => {
-        const p = roster.find((x) => x.seat === seat);
-        const li = document.createElement('li');
-        li.className = p ? '' : 'free';
-        const right = !p ? T('Computer') : seat === Math.max(0, room.me) && (room.isHost || room.me > 0) ? T('du') : !p.on ? T('weg') : seat ? T('dabei') : T('Spielleiter');
-        li.append(Object.assign(document.createElement('span'), { textContent: p ? p.name : T('frei') }), Object.assign(document.createElement('span'), { textContent: right }));
-        return li;
-      }));
-      $('fSeats').hidden = !roster.length;
+      showSeats();
+      $('fSeats').hidden = !room.roster.length;
       const text = stateText();
       $('fState').textContent = text;
       $('fState').hidden = !text;
       const game = next || room.game;
       const label = T(games[game]?.label);
       $('fGo').hidden = !room.isHost || (playing && !next);
+      $('fGo').disabled = !ready(game);
       $('fGo').textContent = !playing && room.states[game] ? T`${label} fortsetzen` : T`${label} starten`;
       $('fPick').hidden = !room.isHost;
       $('fPick').setAttribute('aria-label', T`Spiel: ${label}`);
@@ -159,9 +195,13 @@ globalThis.BJ = globalThis.BJ || {};
       $('fLeave').hidden = playing;
       $('fLeave').textContent = room.isHost ? T('Tisch schließen') : T('Abbrechen');
     }
+    const watching = () => !!room.lineup && !room.lineup.includes(Math.max(0, room.me));
     // Streifen oben im Spiel, wenn etwas hakt
     function showLink() {
-      const text = !room || !playing ? '' : !room.up ? T('Keine Verbindung, versuche es weiter …') : !room.linked ? T`${room.hostName} ist weg. Das Spiel wartet.` : '';
+      const text = !room || !playing ? '' : !room.up ? T('Keine Verbindung, versuche es weiter …') : !room.linked ? T`${room.hostName} ist weg. Das Spiel wartet.`
+        : !enough(room.game) ? T('Für die nächste Runde fehlt ein Mitspieler. Füg unter „Tisch“ einen Computer hinzu.')
+          : watching() ? T('Du bist ab der nächsten Runde dabei.') : '';
+      $('link').classList.toggle('calm', !!room && room.up && room.linked);
       $('link').textContent = text;
       $('link').hidden = !text;
     }

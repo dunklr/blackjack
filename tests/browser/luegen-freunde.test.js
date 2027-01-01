@@ -1,7 +1,7 @@
 // Lügen am gemeinsamen Tisch: Alle sehen dasselbe Spiel, und verdeckte Karten verlassen das Gerät des Spielleiters nicht.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, close } from './hilfe.js';
+import { start, close, computers } from './hilfe.js';
 import { Broker } from '../vermittler.js';
 
 after(close);
@@ -32,6 +32,7 @@ async function table(names) {
   await type(h, 'fName', 'Max');
   await h.press('fOpen');
   await until([h], async () => /Verbunden/.test((await look(h)).state));
+  await computers(h);
   const code = await h.text('fShow');
   const all = [h];
   for (const name of names) {

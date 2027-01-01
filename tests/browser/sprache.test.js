@@ -1,7 +1,7 @@
 // Sprache: umschalten, merken, und beim Spielen auf Englisch taucht kein deutsches Wort auf.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, close } from './hilfe.js';
+import { start, close, computers } from './hilfe.js';
 import { Broker } from '../vermittler.js';
 
 after(close);
@@ -83,6 +83,8 @@ test('Am gemeinsamen Tisch hat jeder seine eigene Sprache', async () => {
   await host.press('withFriends');
   await host.page.evaluate(() => { document.getElementById('fName').value = 'Ada'; document.getElementById('fOpen').click(); });
   await both(async () => /Connected/.test(await host.text('fState')));
+  assert.deepEqual(await german(host), []);
+  await computers(host);
   assert.deepEqual(await german(host), []);
   const code = await host.text('fShow');
   await guest.press('withFriends');

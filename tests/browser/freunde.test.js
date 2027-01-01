@@ -1,7 +1,7 @@
 // Gemeinsamer Tisch per Raumcode: mehrere Browser spielen alle Spiele zusammen.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, close } from './hilfe.js';
+import { start, close, computers } from './hilfe.js';
 import { Broker } from '../vermittler.js';
 
 after(close);
@@ -20,12 +20,14 @@ const look = (g) => g.page.evaluate(() => {
   return { view: document.body.dataset.view, state: t('fState'), note: t('fNote'), link: t('link'), code: t('fShow'), info: t('aInfo'), message: t('aMessage'), role: t('aRole'), round: t('aBest'), turn: !!document.getElementById('aTurn').getBoundingClientRect().width, next: !!document.getElementById('aAfter').getBoundingClientRect().width, picks: document.querySelectorAll('.pick').length, seats: [1, 2, 3, 4].map((s) => document.getElementById(`aSeat${s}`).innerText.replace(/\s+/g, ' ').trim()), sheet: t('sheetTitle') };
 });
 const type = (g, id, text) => g.page.evaluate(([i, v]) => { document.getElementById(i).value = v; }, [id, text]);
-async function host(wires, more) {
+// bots: auf welche Plätze der Spielleiter Computer setzt
+async function host(wires, more, bots) {
   const g = await start({ wires, size: phone, ...more });
   await g.press('withFriends');
   await type(g, 'fName', 'Max');
   await g.press('fOpen');
   await until([g], async () => /Verbunden/.test((await look(g)).state));
+  await computers(g, bots);
   return [g, (await look(g)).code];
 }
 async function guest(wires, code, name, others, more) {

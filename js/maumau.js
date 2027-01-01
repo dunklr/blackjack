@@ -24,8 +24,8 @@ globalThis.BJ = globalThis.BJ || {};
   // Eine Runde. Wer keine Karten mehr hat, ist fertig, die anderen spielen weiter, bis nur noch einer welche hat. Der verliert. starter: Wer anfängt, sonst lost der Zufall.
   // Fremde Karten bleiben hier drin: Gegner bekommen nur view().
   class Mau {
-    constructor(starter = -1, rng = Math.random, rules = RULES) {
-      Object.assign(this, { starter, rng, rules, phase: 'idle' }); // idle, play, done
+    constructor(starter = -1, rng = Math.random, rules = RULES, seats = [0, 1, 2, 3, 4]) { // seats: besetzte Plätze
+      Object.assign(this, { starter, seats: [...seats], rng, rules, phase: 'idle' }); // idle, play, done
       this.reset();
     }
     reset() {
@@ -63,9 +63,9 @@ globalThis.BJ = globalThis.BJ || {};
       this.reset();
       this.stock = this.shuffle(this.deck);
       const { each } = this.rules;
-      this.hands = this.hands.map(() => sorted(this.rules, this.stock.splice(-each)));
+      for (const s of this.seats) this.hands[s] = sorted(this.rules, this.stock.splice(-each));
       this.pile = [this.stock.pop()]; // Die erste offene Karte gibt nur Farbe und Wert vor, sonst nichts.
-      this.turn = this.starter < 0 ? Math.floor(this.rng() * SEATS) : this.starter;
+      this.turn = this.starter < 0 ? this.seats[Math.floor(this.rng() * this.seats.length)] : this.seats.includes(this.starter) ? this.starter : this.after(this.starter);
       this.phase = 'play';
     }
 
@@ -169,13 +169,14 @@ globalThis.BJ = globalThis.BJ || {};
         const [stock, pile] = [saved.stock, saved.pile].map(readCards);
         const all = [...hands.flat(), ...stock, ...pile];
         need(phase === 'play' && hands.length === SEATS && pile.length > 0);
-        const empty = hands.flatMap((h, s) => (h.length ? [] : [s]));
-        need(Array.isArray(out) && empty.length <= SEATS - 2 && String([...out].sort()) === String(empty));
+        const empty = hands.flatMap((h, s) => (h.length || !this.seats.includes(s) ? [] : [s]));
+        need(hands.every((h, s) => !h.length || this.seats.includes(s)));
+        need(Array.isArray(out) && empty.length <= this.seats.length - 2 && String([...out].sort()) === String(empty));
         need(all.length === this.deck.length && allDifferent(all) && all.every((c) => rules.order.includes(c.rank)));
         need(whole(turn, 0, SEATS - 1) && hands[turn].length && (dir === 1 || dir === -1) && typeof drew === 'boolean' && whole(owed, -1, SEATS - 1));
         need(wish === null || (rules.suits.includes(wish) && pile.at(-1).rank === rules.wild));
         need(whole(due, 0, SUITS.length * 2) && due % 2 === 0 && (!due || (pile.at(-1).rank === rules.two && !drew)));
-        need(owed < 0 || (hands[owed].length === 1 && (owed !== turn || (empty.length === SEATS - 2 && pile.at(-1).rank === rules.skip)) && !drew));
+        need(owed < 0 || (hands[owed].length === 1 && (owed !== turn || (empty.length === this.seats.length - 2 && pile.at(-1).rank === rules.skip)) && !drew));
         Object.assign(this, { phase, turn, dir, wish, due, drew, owed, out: [...out], hands, stock, pile, result: null });
         return true;
       } catch { return false; }

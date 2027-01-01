@@ -3,7 +3,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Broker } from '../vermittler.js';
-import { start, close, number } from './hilfe.js';
+import { start, close, number, computers } from './hilfe.js';
 
 after(close);
 const field = (g, n) => g.page.evaluate((name) => [...document.querySelectorAll('#board .field')].find((b) => b.firstChild.textContent === name).click(), String(n));
@@ -525,6 +525,7 @@ for (const [id, own, move] of [['schock', 'sTurn', 'sRoll'], ['poker', 'pTurn', 
     await g.press('withFriends');
     await g.page.evaluate(() => { document.getElementById('fName').value = 'Max'; document.getElementById('fOpen').click(); });
     await g.until(async () => { await new Promise((r) => setTimeout(r, 4)); return /Verbunden/.test(await g.text('fState')); });
+    await computers(g);
     await g.page.evaluate((game) => document.querySelector(`#fGames [data-id=${game}]`).click(), id);
     await g.press('fGo');
     await g.until(async () => { await new Promise((r) => setTimeout(r, 2)); return mine(); });
