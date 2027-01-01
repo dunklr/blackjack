@@ -109,6 +109,13 @@ globalThis.BJ = globalThis.BJ || {};
       detail(d, q, total) {
         const t = d / total;
         const end = total - d;
+        if (st.suit) {
+          const tip = total > 17; // Zeigt der Finger nach vorn, sieht man die Gummikuppe
+          if (end < 1.5 && tip) return { ramp: st.trim, bias: 0.4 };
+          if (tip && end < 3) return { ramp: st.trim, bias: -1.2 };
+          for (const at of [0.42, 0.7]) { const off = d - total * at + q * q * 1.6; if (Math.abs(off) < 0.6) return { bias: -1.8 }; if (off > 0 && off < 2) return { bias: 0.7 }; }
+          return null;
+        }
         if (!long) return { bias: t > 0.55 ? -0.6 : 0.2 };
         const w = q - side;
         if (nails && end < 4.6 && end > -r * 0.55 && Math.abs(w) < 0.56) {
@@ -216,6 +223,15 @@ globalThis.BJ = globalThis.BJ || {};
     }
     if (st.band) {
       s.push(plate(0, 74, 83, 28, 28, st.band, { bow: 1, bias: 0.4 }), cap(-13, 79, 13, 79, 0.6, 0.6, st.trim, { soft: true, bias: 0.4 }), ell(3, 79, 2.6, 2.6, st.trim, { bias: 1 }));
+    }
+    // Raumanzug: Anzeige auf dem Handrücken, Metallring, Wulstärmel
+    if (st.suit) {
+      const stripes = (u, v) => (v % 9 < 1 ? -1.5 : v % 9 < 2.6 ? 0.8 : 0);
+      s.push(textured(plate(0, 100, 106 + arm, 40, 50, st.sleeve, { open: true, bow: 4 }), stripes));
+      s.push(plate(0, 112, 119, 43, 44, st.trim, { bow: 4 }));
+      s.push(plate(0, 84, 92, 36, 38, 'steel', { bow: 4 }), plate(0, 91, 98, 40, 41, st.trim, { bow: 4, bias: 0.2 }), plate(0, 97, 103, 38, 39, 'steel', { bow: 4 }));
+      s.push(blob([[-6, 57, 6, 57, 7, 7]], [], 'hull', { bevel: 3, detail: (u, v) => (Math.abs(u) < 9 && Math.abs(v - 57) < 4 ? { ramp: 'neon', nx: 0, ny: 0, bias: Math.abs(v - 57 - Math.sin(u * 1.1) * 2) < 1 ? 2 : -2.2 } : null) }));
+      return s;
     }
     // Der Ärmel liegt über dem Handgelenk
     const from = st.cuff ? 94 : 86;

@@ -201,6 +201,8 @@ nav { position: fixed; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); dis
 .narrow #controls { flex-direction: column; align-items: center; }
 [data-style='casino'] .red { background: #b3202f; } [data-style='casino'] .black { background: #14161f; } [data-style='casino'] .green { background: #1f7a4c; } [data-style='casino'] .plain { background: #0f4a30; }
 [data-style='casino'] .stake { background: #f4f2ec; color: #16161e; box-shadow: inset 0 0 0 2px #2c5fa8, 0 0 0 1px var(--ink); }
+[data-style='raumstation'] .red { background: #b81c34; } [data-style='raumstation'] .black { background: #18204a; } [data-style='raumstation'] .green { background: #24782c; } [data-style='raumstation'] .plain { background: #0c2c40; }
+[data-style='raumstation'] .stake { background: #ff9a34; color: #1c0c08; box-shadow: inset 0 0 0 2px #ffe0a8, 0 0 0 1px var(--ink); }
 
 /* Im Querformat stehen die Knöpfe links vom Kessel, sonst läge die Kugel manchmal darunter. 76 ist sein Radius. */
 body:not(.narrow) #rAfter { position: fixed; right: calc(50% + 80 * var(--u)); bottom: calc(6 * var(--u)); flex-direction: column; }
@@ -365,6 +367,25 @@ dialog#styles { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 
 [data-style='casino'] .total.active { background: #b3202f; color: #fff8ec; box-shadow: inset 0 0 0 var(--u) #ee7a70, 0 0 0 var(--u) var(--ink); }
 [data-style='casino'] .message { box-shadow: inset 0 0 0 var(--u) #8a6a2c; }
 [data-style='casino'] .small { color: #c3c7d2; }
+
+/* Raumstation: dunkles Metall, Neonkanten, helle Anzeigen */
+[data-style='raumstation'] { --ink: #060814; --parchment: #e0f2f4; --gold: #7ceaf0; background: #060814; }
+[data-style='raumstation'] :is(h1, h2) { font-family: 'Jersey Titel', sans-serif; }
+[data-style='raumstation'] h1 { font-size: calc(48 * var(--u)); line-height: 0.95; text-shadow: 0 calc(-1 * var(--u)) #e8fffc, 0 calc(2 * var(--u)) #14607a, 0 calc(4 * var(--u)) var(--ink), var(--u) calc(4 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(4 * var(--u)) var(--ink); }
+[data-style='raumstation'] h1 span { color: #ff5aa2; }
+[data-style='raumstation'].narrow h1 { font-size: calc(46 * var(--u)); line-height: 0.8; }
+[data-style='raumstation'] .panel h2 { font-size: calc(24 * var(--u)); line-height: 1; }
+[data-style='raumstation'] .btn { --face: #1c2848; --hi: #38b8cc; --lo: #0a1024; color: #e8fffc; }
+[data-style='raumstation'] .btn.gold { --face: #b81c66; --hi: #ff9cc8; --lo: #5c0c34; color: #fff4f9; }
+[data-style='raumstation'] .btn:disabled { --face: #1a2030; --hi: #2c3650; --lo: #10141f; color: #7c88a4; }
+[data-style='raumstation'] .panel { color: #101a30; box-shadow: inset 0 0 0 calc(2 * var(--u)) #141a2c, inset 0 0 0 calc(3 * var(--u)) #2cc4d4, 0 0 0 var(--u) var(--ink), 0 calc(3 * var(--u)) 0 var(--u) rgb(4 5 14 / 0.6); }
+[data-style='raumstation'] :is(.panel h2, dialog b) { color: #a01458; }
+[data-style='raumstation'] .total { box-shadow: inset 0 0 0 var(--u) #2cc4d4; }
+[data-style='raumstation'] .total.active { background: #b81c66; color: #fff4f9; box-shadow: inset 0 0 0 var(--u) #ff9cc8, 0 0 0 var(--u) var(--ink); }
+[data-style='raumstation'] .message { box-shadow: inset 0 0 0 var(--u) #14849a; }
+[data-style='raumstation'] .small { color: #b8c8e0; }
+/* Der helle Ärmel liegt im Hochformat hinter dem Ton-Knopf */
+[data-style='raumstation'].narrow .mute { background: linear-gradient(#0a1024, #0a1024) center / 100% calc(14 * var(--u)) no-repeat; }
 
 /* Piratenschiff */
 [data-style='piraten'] { --ink: #0a0c14; --parchment: #f2e2b8; --gold: #f0c050; background: #0a0c14; }

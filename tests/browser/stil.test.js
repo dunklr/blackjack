@@ -18,21 +18,11 @@ for (const [format, size] of Object.entries(SIZES)) {
       await g.page.click(`#${button}`);
       assert.ok(await open(g));
       assert.equal(await now(g), before, 'Öffnen allein wechselt nichts');
-      // Auch mit vier Stilen muss alles ins Bild passen.
-      const fill = (names) => g.page.evaluate((list) => {
-        const box = document.getElementById('styles');
-        box.querySelectorAll('.probe').forEach((b) => b.remove());
-        for (const t of list) { const b = box.firstChild.cloneNode(); b.textContent = t; b.classList.add('probe'); box.append(b); }
-      }, names);
-      await fill(['Raumstation']);
-      await g.page.click('#styles', { position: { x: 1, y: 1 } }); // Rand schließt, danach neu am Platz
-      await g.page.click(`#${button}`);
       const fits = await g.page.evaluate(() => {
         const box = document.getElementById('styles');
         const r = box.getBoundingClientRect();
         return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && box.scrollHeight <= box.clientHeight ? 'passt' : JSON.stringify([r, innerWidth, innerHeight, box.scrollHeight, box.clientHeight]);
       });
-      await fill([]);
       assert.equal(fits, 'passt');
       await g.page.mouse.click(size.width - 5, 5); // daneben
       assert.ok(!(await open(g)));

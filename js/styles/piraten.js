@@ -12,7 +12,7 @@ globalThis.BJ = globalThis.BJ || {};
     ropes: ['#24170f', '#59401f', '#8c6a38', '#b8925a', '#dcbd84', '#f6e4b8'],
     macaw: ['#26060c', '#641019', '#9c1c22', '#cf3229', '#ee5c3c', '#ff9c70'],
     plume: ['#0a1030', '#15286a', '#1f479e', '#2f74c8', '#58a8e4', '#a6dcf6'],
-    sun: ['#3a1c08', '#8a4a10', '#c67c18', '#eeb02c', '#fbd75c', '#fff4ae'],
+    yolk: ['#3a1c08', '#8a4a10', '#c67c18', '#eeb02c', '#fbd75c', '#fff4ae'],
     ghost: ['#0a2027', '#1a4a4e', '#34787a', '#62aca2', '#a0dcc6', '#e4fff0'],
     drowned: ['#050d14', '#0b1c26', '#14303a', '#20474e', '#346468', '#5e9590'],
     verdigris: ['#0c1f1c', '#1f4a40', '#3f7a62', '#74a87c', '#b4cf98', '#eef4c4'],
@@ -400,12 +400,12 @@ globalThis.BJ = globalThis.BJ || {};
       detail(u, v) {
         const at = v + Math.abs(u) * 0.35 + (Math.floor(Math.abs(u) / 4) & 1 ? 1.5 : 0); // Federreihen schräg gestaffelt
         const row = Math.floor(at / 6);
-        return { ramp: at < -9 ? 'macaw' : at < 3 ? 'sun' : 'plume', bias: (at - row * 6 < 1.2 ? -1.5 : 0.5) + (k < 0 ? 0.3 : 0) };
+        return { ramp: at < -9 ? 'macaw' : at < 3 ? 'yolk' : 'plume', bias: (at - row * 6 < 1.2 ? -1.5 : 0.5) + (k < 0 ? 0.3 : 0) };
       },
     });
     const s = [
       // Zerzauste Haube
-      ...[[-9, -89, -0.2], [9, -88, -0.4], [-2, -95, 0.3], [5, -92, 0]].map(([x, y, b], i) => cap(x * 0.4, -74, x, y, 4.5, 1.6, i === 2 ? 'sun' : 'macaw', { bias: b + 0.4 })),
+      ...[[-9, -89, -0.2], [9, -88, -0.4], [-2, -95, 0.3], [5, -92, 0]].map(([x, y, b], i) => cap(x * 0.4, -74, x, y, 4.5, 1.6, i === 2 ? 'yolk' : 'macaw', { bias: b + 0.4 })),
       body, wing(1), wing(-1),
       // Weiße Wangen mit feinen Streifen
       ...both((k) => ({ ...ell(k * 10, -56, 8.2, 9.5, 'foam', { bias: 0.4 }) })),
@@ -532,7 +532,7 @@ wear(fog, (u, v) => ragged(u, v) && !(Math.abs(u) < 5 && v < -45), 'ghost', { li
   }
 
   BJ.STYLES = BJ.STYLES || [];
-  BJ.STYLES[2] = {
+  BJ.STYLES[3] = {
     id: 'piraten',
     label: 'Piratenschiff',
     hand: { main: 'skin', sleeve: 'linen', stripes: 'red', band: 'leather', tattoo: true, trim: 'brass', r: 5 },

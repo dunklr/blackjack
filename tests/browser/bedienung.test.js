@@ -1,6 +1,7 @@
 // Bedienung im echten Browser: schnelle Klicks, Menü, Neuladen, beide Stile, Hoch- und Querformat.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Broker } from '../vermittler.js';
 import { start, close, number } from './hilfe.js';
 
@@ -397,11 +398,12 @@ test('T1 Funktioniert der Speicher, erscheint kein Hinweis', async () => {
 
 test('Jeder Stil bringt alles mit, was die Spiele brauchen, und nur gültige Farben', async () => {
   const g = await start();
-  const { shapes, tones } = await g.page.evaluate(() => {
+  const { shapes, tones, known } = await g.page.evaluate(() => {
     // Aufbau eines Stils als Liste von Pfaden. Listen zählen nur als gefüllt oder leer.
     const paths = (o, at = '') => (Array.isArray(o) ? [`${at}[${o.length ? 'voll' : 'leer'}]`] : o && typeof o === 'object' ? Object.keys(o).flatMap((k) => paths(o[k], `${at}.${k}`)) : [at]);
     return {
       shapes: BJ.STYLES.map((s) => ({ id: s.id, music: typeof BJ.studio()[s.id], paths: ['text', 'arsch', 'schock', 'roulette'].flatMap((k) => paths(s[k], k)).concat(s.rivals.flatMap((r, i) => paths(r.lines, i))) })),
+      known: BJ.RAMPS,
       tones: Object.entries(BJ.RAMPS).filter(([, r]) => r.length !== 6 || r.some((c) => !/^#[0-9a-f]{6}$/.test(c))).map(([k]) => k),
     };
   });
@@ -411,12 +413,17 @@ test('Jeder Stil bringt alles mit, was die Spiele brauchen, und nur gültige Far
     assert.ok(!s.paths.some((p) => p.endsWith('[leer]')), s.id);
   }
   assert.deepEqual(tones, []);
+  // Die Farbreihen gelten für alle Stile. Derselbe Name in zwei Dateien färbt still den anderen Stil um.
+  const files = ['../../js/shapes.js', '../../js/rivals.js', ...shapes.map((s) => `../../js/styles/${s.id}.js`)];
+  const names = files.flatMap((f) => [...readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/^\s*(?:RAMPS\.)?(\w+)(?::| =) \['#\w{6}'(?:, '#\w{6}'){5}\]/gm)].map((m) => m[1]).filter((n) => n in known));
+  assert.ok(names.length > 40);
+  assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
   await g.done();
 });
 
 // --- Abnahme: schnelle Klicks, Menü, Neuladen, alle Stile, alle Formate ---
 const SIZES = { quer: { width: 1280, height: 800 }, hoch: { width: 390, height: 780 }, 'Handy quer': { width: 844, height: 390 } };
-for (const style of ['mittelalter', 'casino', 'piraten']) for (const [format, size] of Object.entries(SIZES)) {
+for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (const [format, size] of Object.entries(SIZES)) {
   test(`Alle fünf Spiele: Klickgewitter, Menü und Neuladen (${style}, ${format})`, async () => {
     const g = await start({ size, saves: { blackjack: { style } } });
     const buttons = {
