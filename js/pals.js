@@ -4,7 +4,7 @@
 globalThis.BJ = globalThis.BJ || {};
 {
   const { T } = BJ;
-  BJ.POST ??= ''; // Adresse des Servers, leer schaltet die Freundesliste ab
+  BJ.POST ??= 'https://siebzehn-und-vier.dunklr.workers.dev/'; // Adresse des Servers, leer schaltet die Freundesliste ab
   const KEY = 'siebzehn-und-vier-freunde';
   const MOST = 50;
   const $ = (id) => document.getElementById(id);
