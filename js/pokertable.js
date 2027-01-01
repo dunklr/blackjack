@@ -54,11 +54,11 @@ globalThis.BJ = globalThis.BJ || {};
       return { x: seatX(seat) - round((CARD_W + 11) / 2) + i * 11, y: L.dealerY };
     }
     const deck = () => ({ x: scene.L.cx - 15, y: scene.L.boardY });
+    // Im Querformat steht der Topf rechts neben den Karten des letzten Gegners, unter ihnen liegen die Tischkarten und die Knöpfe.
     const potSpot = (i) => {
       const { L } = scene;
       return stackSpot(L.wide ? min(L.cx + 148, L.W - 34) : 7, L.wide ? L.dealerY + 32 : L.playerY + 17, i);
     };
-    // Im Querformat steht der Topf rechts neben den Karten des letzten Gegners, unter ihnen liegen die Tischkarten und die Knöpfe.
     const chest = (seat) => (seat === 0 ? purse() : { x: seatX(seat) - 5, y: scene.L.horizon - 12 });
     const park = () => ({ x: scene.L.handX + CARD_W + (scene.L.wide ? 20 : 24), y: scene.L.playerY + 24 });
     const pause = (ms) => wait(folded && !net ? ms * 0.35 : ms);

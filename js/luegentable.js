@@ -152,7 +152,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('lInfo').hidden = !info;
       $('lInfo').textContent = info;
       $('lInfo').classList.toggle('warn', mine && picked.length > 0 && !table.honest(picked, rank()));
-      if (L.wide) place($('lInfo'), L.cx + 114, L.infoY);
+      if (L.wide) place($('lInfo'), L.cx + 99, L.infoY);
       else place($('lInfo'), L.cx, rowY() - 3 * FAN - LIFT - 11);
       showControls();
     }
