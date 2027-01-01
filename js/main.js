@@ -718,6 +718,7 @@
     schock.refresh();
     arsch.refresh();
     jack.refresh();
+    luegen.refresh();
   }
   // Die Spiele im Auswahlmenü des Startbilds. save.pick merkt sich das gewählte.
   const MODES = [
@@ -726,6 +727,7 @@
     { id: 'poker', label: 'Poker', best: () => poker.best, running: () => poker.running, start: () => startPoker(), reset: () => poker.reset() },
     { id: 'schock', label: 'Schocken', best: () => schock.best, running: () => schock.running, start: () => startSchock(), reset: () => schock.reset() },
     { id: 'arsch', label: 'Arschloch', best: () => arsch.best, running: () => arsch.running, start: () => startArsch(), reset: () => arsch.reset() },
+    { id: 'luegen', label: 'Lügen', best: () => luegen.best, running: () => luegen.running, start: () => startLuegen(), reset: () => luegen.reset() },
   ];
   const picked = () => MODES.find((m) => m.id === save.pick) || MODES[0];
   function showTitleTexts() {
@@ -748,7 +750,7 @@
 
   // Was die anderen Spiele von hier brauchen
   const kit = {
-    scene, tween, wait, say, hush, live, sheet, calm, purse, place, quake, load, keep, chest: rivalChest,
+    scene, tween, wait, say, hush, live, sheet, calm, purse, place, choice, quake, load, keep, chest: rivalChest,
     style: () => style,
     setBusy: (on) => { busy = on; },
     leave: showTitle, who,
@@ -759,6 +761,7 @@
   const schock = BJ.schockTable(kit);
   const arsch = BJ.arschTable(kit);
   const jack = BJ.jackTable(kit); // Blackjack mit Freunden, allein spielst du das Duell
+  const luegen = BJ.luegenTable(kit);
   // Gemeinsamer Tisch per Raumcode. games: was dort gespielt werden kann.
   const together = BJ.together({
     load, keep, signal: life.signal,
@@ -768,8 +771,9 @@
       poker: { label: 'Poker', open: (link) => startPoker(link) },
       jack: { label: 'Blackjack', open: (link) => startJack(link) },
       roulette: { label: 'Roulette', open: (link) => startRoulette(link) },
+      luegen: { label: 'Lügen', open: (link) => startLuegen(link) },
     },
-    changed: () => { for (const t of [arsch, schock, poker, jack, roulette]) t.refresh(); wake(); },
+    changed: () => { for (const t of [arsch, schock, poker, jack, roulette, luegen]) t.refresh(); wake(); },
     // Der Spielleiter wechselt das Spiel: erst zurück ins Menü, von dort gleich weiter.
     swap(open) {
       $('sheet').hidden = true;
@@ -836,6 +840,13 @@
     arsch.open(link);
   }
 
+  function startLuegen(link = null) {
+    clearTable('luegen');
+    scene.shape = 'rows';
+    resize();
+    luegen.open(link);
+  }
+
   function leave() {
     leaving = false;
     sound.muted = save.muted;
@@ -852,7 +863,7 @@
     busy = false;
     document.body.dataset.view = 'title';
     scene.setFigure(-1);
-    if (poker.close() || schock.close() || arsch.close() || jack.close()) { scene.shape = ''; resize(); }
+    if (poker.close() || schock.close() || arsch.close() || jack.close() || luegen.close()) { scene.shape = ''; resize(); }
     scene.showRival = false;
     scene.deckCount = 0; // der Stapel läge unter den Knöpfen
     scene.setRival(0);
@@ -958,7 +969,7 @@
   listen('click', wake); // Fast jeder Tipp ändert die Bühne.
   listen('keydown', (e) => {
     document.body.classList.add('keys');
-    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || styles.open || games.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || styles.open || games.open || $('lRanks').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const move = { k: 'hit', h: 'stand', d: 'double', t: 'split' }[e.key.toLowerCase()];
     if (move) act(move);
     const chip = $('bets').hidden ? null : document.querySelectorAll('#bets [data-bet]')[Number(e.key) - 1];
@@ -986,7 +997,7 @@
     const { L } = scene;
     sprites.player.forEach((list, h) => list.forEach((c, i) => Object.assign(c, spot('player', i, list.length, h))));
     sprites.dealer.forEach((c, i) => Object.assign(c, spot('dealer', i, sprites.dealer.length)));
-    if (!busy && !roulette.active && !poker.active && !schock.active && !arsch.active && !jack.active) Object.assign(scene.hand, rest());
+    if (!busy && !roulette.active && !poker.active && !schock.active && !arsch.active && !jack.active && !luegen.active) Object.assign(scene.hand, rest());
     scene.coins.forEach((c, i) => Object.assign(c, coinSpot(L, i)));
     if (duel) { showTotals(); drawGold(); } // nur zeigen: Nach dem Ende steht im Spielstand schon das neue Spiel
     roulette.refresh(true);
@@ -994,6 +1005,7 @@
     schock.refresh(true);
     arsch.refresh(true);
     jack.refresh(true);
+    luegen.refresh(true);
   }
   // Nach dem Drehen lässt das iPhone die Seite manchmal um die Statusleiste verschoben stehen. Man sieht es nicht,
   // aber Tipps treffen dann den Knopf daneben. Deshalb zurück an den Anfang.

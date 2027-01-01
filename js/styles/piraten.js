@@ -436,6 +436,11 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Schrubb das Deck, Arschloch!', 'Deine besten Karten in meine Kiste.', 'Ab in die Bilge mit dir, Arschloch!'],
       lose: ['Genieß die Koje. Bis zur Meuterei.', 'Ay, Majestät. Vorerst.', 'Das wird dir noch heimgezahlt.'],
     },
+    luegen: {
+      win: ['Ehrlich wie ein Pirat!', 'Kein Blatt mehr an Bord!', 'Gelogen? Ich? Niemals!'],
+      lose: ['Du lügst wie ein Kapitän!', 'Seemannsgarn vom Feinsten.', 'Dir kaufe ich kein Schiff ab.'],
+      caught: ['Das war Seemannsgarn!', 'Alles in deine Kajüte damit!', 'Erwischt, du Landratte!'],
+    },
     schock: {
       dark: ['Dunkel im Ersten!', 'Dunkel wie im Laderaum!', 'Becher drauf: Dunkel!'],
       win: ['Der Deckel geht über Bord zu dir.', 'Noch ein Leck in deinem Boot.', 'Prost, Matrose!', 'Die nächste Buddel zahlst du.'],

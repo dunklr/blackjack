@@ -201,6 +201,29 @@
       </footer>
     </section>
 
+    <section id="luegenPage" data-page="luegen" aria-label="Lügen">
+      <header>
+        <div class="fighter"><b>Du</b><span id="lRound"></span></div>
+        <div class="fighter right"><span id="lWins"></span><span id="lBest"></span></div>
+      </header>
+      <div id="lSeats"></div>
+      <p id="lInfo" role="status" hidden></p>
+      <div id="lCards" role="group" aria-label="Deine Karten" hidden></div>
+      <footer>
+        <p id="lMessage" class="message" role="status" hidden></p>
+        <div id="lTurn" class="row" hidden>
+          <button id="lShed" class="btn"></button>
+          <button id="lRank" class="btn" aria-haspopup="dialog">Ich sage: <span id="lRankName"></span></button>
+          <button id="lDoubt" class="btn">Lüge!</button>
+          <button id="lAccept" class="btn">Glauben</button>
+          <button id="lPlay" class="btn gold"></button>
+        </div>
+        <div id="lAfter" class="row" hidden>
+          <button id="lNext" class="btn gold">Nächste Runde</button>
+        </div>
+      </footer>
+    </section>
+
     <p id="speech" hidden></p>
     <p id="link" role="status" hidden></p>
     <nav>
@@ -303,7 +326,21 @@
       <li>Die Gegner kennen nur ihre eigenen Karten und das, was offen lag.</li>
     </ul>
     </div>
-    <div data-for="game roulette poker schock arsch jack">
+    <div data-for="luegen">
+    <h3>Lügen</h3>
+    <ul>
+      <li>Alle 52 Karten werden verteilt. Wer seine zuerst los ist, gewinnt die Runde. Jede Runde fängt der Nächste an.</li>
+      <li><b>Eröffnen:</b> Leg eine bis vier Karten verdeckt ab und sag einen Wert an, zum Beispiel „2 Könige“. Ob das stimmt, weißt nur du. Gelogen ist es schon, wenn eine einzige Karte nicht passt.</li>
+      <li><b>Weiterlegen:</b> Der Nächste legt verdeckt Karten mit demselben angesagten Wert dazu, egal, was es wirklich ist. Oder er sagt „Lüge!“. Zweifeln darf immer nur der Nächste.</li>
+      <li><b>„Lüge!“:</b> Die letzten Karten werden aufgedeckt. War es gelogen, nimmt der Lügner den ganzen Stapel, sonst nimmt ihn der Zweifler. Wer recht hatte, eröffnet neu und sucht sich einen Wert aus.</li>
+      <li><b>Letzte Karte:</b> Hat jemand alles gelegt, darf der Nächste nur noch glauben oder zweifeln. War die letzte Ansage gelogen und er zweifelt, geht es weiter.</li>
+      <li><b>Vier Gleiche</b> darfst du offen weglegen, wenn du dran bist, auch vier Asse. Diesen Wert kann danach niemand mehr neu ansagen. Du bist weiter am Zug.</li>
+      <li><b>Bedienung:</b> Jeder Tipp auf einen Wert nimmt eine Karte davon dazu. Eröffnest du, sagst du von selbst den Wert deiner ersten Karte an. Über „Ich sage“ suchst du dir einen anderen aus.</li>
+      <li><b>Serie:</b> Dein Rekord ist, wie viele Runden hintereinander du gewonnen hast. Mit „Neu“ endet die Serie.</li>
+      <li>Die Gegner kennen nur ihre eigenen Karten, die Ansagen und das, was aufgedeckt wurde.</li>
+    </ul>
+    </div>
+    <div data-for="game roulette poker schock arsch jack luegen">
     <h3>Mit Freunden</h3>
     <ul>
       <li>Im Hauptmenü öffnet einer einen Tisch, die anderen treten mit dem Code bei. Bis zu fünf Leute spielen zusammen, jeder am eigenen Gerät. Freie Plätze spielt der Computer, außer beim Roulette.</li>
@@ -342,6 +379,8 @@
 
   <dialog id="styles" class="panel choice" aria-label="Stil wählen"></dialog>
   <dialog id="games" class="panel choice" aria-label="Spiel wählen"></dialog>
+
+  <dialog id="lRanks" class="panel choice" aria-label="Wert ansagen"></dialog>
 
   <dialog id="ranks" class="panel" aria-labelledby="ranksTitle">
     <h2 id="ranksTitle">Pokerblätter</h2>
@@ -391,6 +430,7 @@
   <script src="js/jack.js"></script>
   <script src="js/schock.js"></script>
   <script src="js/arsch.js"></script>
+  <script src="js/luegen.js"></script>
   <script src="js/net.js"></script>
   <script src="js/shapes.js"></script>
   <script src="js/hands.js"></script>
@@ -414,6 +454,7 @@
   <script src="js/pokertable.js"></script>
   <script src="js/schocktable.js"></script>
   <script src="js/arschtable.js"></script>
+  <script src="js/luegentable.js"></script>
   <script src="js/jacktable.js"></script>
   <script src="js/together.js"></script>
   <script src="js/main.js"></script>

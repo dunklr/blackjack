@@ -420,6 +420,11 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Ihre besten Karten, bitte.', 'Unten ist es kühl, nicht wahr?', 'Holen Sie mir einen Drink, Arschloch.'],
       lose: ['Lange sitzen Sie da oben nicht.', 'Eure Majestät. Vorläufig.', 'Das merke ich mir.'],
     },
+    luegen: {
+      win: ['Ihr Gesicht verrät Sie.', 'Ich habe natürlich nie gelogen.', 'Leere Hände, reines Gewissen.'],
+      lose: ['Ein Pokergesicht. Mein Kompliment.', 'Sie lügen beruflich, nehme ich an?', 'Ich habe Ihnen jedes Wort geglaubt.'],
+      caught: ['Das hätte ich Ihnen nicht geraten.', 'Alles für Sie. Mit besten Grüßen.', 'Sie haben geblinzelt.'],
+    },
     schock: {
       dark: ['Dunkel im Ersten.', 'Dunkel. Verdeckt arbeite ich am besten.', 'Dunkel. Nervös?'],
       win: ['Der Deckel geht an Sie.', 'Setzen Sie es auf die Spesen.', 'Auf Ihr Wohl. Und Ihre Rechnung.', 'Wie gewonnen, so zerronnen.'],
