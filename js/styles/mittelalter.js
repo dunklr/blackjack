@@ -389,6 +389,11 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Knie nieder, Arschloch!', 'Deine besten Karten nehme ich gern.', 'Hol mir einen Krug, Arschloch!'],
       lose: ['Genieß die Krone. Nicht lange.', 'Das zahle ich dir heim, Majestät.', 'Ein König aus Blech.'],
     },
+    luegen: {
+      win: ['Ehrlich währt am längsten. Fast.', 'Kein einziges Mal gelogen. Nun ja.', 'Meine Hände sind leer, deine nicht!'],
+      lose: ['Dir glaube ich nie wieder ein Wort.', 'So lügt nicht einmal mein Beichtvater!', 'Betrüger! Aber ein guter.'],
+      caught: ['Ha! Die nimmst du alle!', 'Deine Nase wird länger.', 'Auf frischer Tat ertappt!'],
+    },
     schock: {
       dark: ['Dunkel im Ersten!', 'Dunkel. Traust du dich?', 'Augen zu, Becher hoch: Dunkel!'],
       win: ['Der Deckel steht dir gut.', 'Noch einer für deine Sammlung.', 'Prost, Blechmann!', 'Die Runde geht auf dich.'],

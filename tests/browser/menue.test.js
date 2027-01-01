@@ -12,7 +12,7 @@ for (const [format, size] of Object.entries(SIZES)) {
   test(`Spielauswahl: auswählen startet nicht, erst „Spielen“ (${format})`, async () => {
     const g = await start({ size, touch: size.width < 800, saves: { roulette: { gold: 120, best: 150 } } });
     assert.equal(await g.text('gameName'), 'Blackjack');
-    for (const [id, label, page] of [['roulette', 'Roulette', 'roulette'], ['poker', 'Poker', 'poker'], ['schock', 'Schock', 'schock'], ['arsch', 'Arschloch', 'arsch'], ['knack', 'Knack', 'knack'], ['blackjack', 'Blackjack', 'game']]) {
+    for (const [id, label, page] of [['roulette', 'Roulette', 'roulette'], ['poker', 'Poker', 'poker'], ['schock', 'Schock', 'schock'], ['arsch', 'Arschloch', 'arsch'], ['luegen', 'Lügen', 'luegen'], ['knack', 'Knack', 'knack'], ['blackjack', 'Blackjack', 'game']]) {
       await g.page.click('#pickGame');
       assert.ok(await isOpen(g));
       const out = await g.page.evaluate(() => {
@@ -72,9 +72,9 @@ test('Ein unbekanntes gemerktes Spiel fällt auf Blackjack zurück', async () =>
 });
 
 for (const [format, size] of Object.entries({ ...SIZES, 'iPhone quer': { width: 844, height: 390 } })) {
-  test(`Auch sieben Spiele passen ganz ins Bild (${format})`, async () => {
+  test(`Auch acht Spiele passen ganz ins Bild (${format})`, async () => {
     const g = await start({ size, touch: size.width < 850 });
-    await g.page.evaluate(() => { const box = document.getElementById('games'); while (box.children.length < 7) box.append(box.lastElementChild.cloneNode(true)); });
+    await g.page.evaluate(() => { const box = document.getElementById('games'); while (box.children.length < 8) box.append(box.lastElementChild.cloneNode(true)); });
     await g.page.click('#pickGame');
     const [r, more, W, H] = await g.page.evaluate(() => { const box = document.getElementById('games'); return [box.getBoundingClientRect().toJSON(), box.scrollHeight - box.clientHeight + box.scrollWidth - box.clientWidth, innerWidth, innerHeight]; });
     assert.ok(r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H && more <= 0, JSON.stringify([r, more, W, H]));
