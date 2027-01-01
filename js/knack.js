@@ -12,6 +12,7 @@ globalThis.BJ = globalThis.BJ || {};
     same: 30.5, // drei Gleiche
     knack: 31,
     fire: 'A', // drei davon schlagen alles
+    allCloses: true, // Wer alle drei tauscht, macht damit zu, und die Karten liegen offen
     fireHitsAll: true, // Bei Feuer verlieren alle anderen, sonst nur der Schlechteste
   };
   const FIRE = 32; // Wert von Feuer beim Vergleichen, angezeigt wird das Wort
@@ -37,6 +38,7 @@ globalThis.BJ = globalThis.BJ || {};
       Object.assign(this, {
         hands: Array.from({ length: SEATS }, () => []), middle: [], other: [], deck: [], gone: [], // other: der zweite Stapel des Gebers
         known: Array.from({ length: SEATS }, () => []), // was jeder offen aus der Mitte genommen hat und noch hält
+        open: [], // wessen Karten offen liegen
         turn: -1, pushes: 0, turns: 0, closer: -1, result: null,
       });
     }
@@ -96,6 +98,10 @@ globalThis.BJ = globalThis.BJ || {};
       } else if (kind === 'all') {
         [hands[seat], this.middle] = [this.middle, hands[seat]];
         this.known[seat] = [...hands[seat]];
+        if (this.rules.allCloses) {
+          this.open = [...this.open, seat];
+          if (this.closer < 0) this.closer = seat;
+        }
       } else if (kind === 'close') this.closer = seat;
       this.pushes = kind === 'push' ? this.pushes + 1 : 0;
       this.turns++;
@@ -139,13 +145,13 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Speichern ---
     pack() {
-      const { phase, turn, pushes, turns, closer } = this;
-      return { phase, turn, pushes, turns, closer, hands: this.hands.map(packCards), known: this.known.map(packCards), ...Object.fromEntries(['middle', 'other', 'deck', 'gone'].map((k) => [k, packCards(this[k])])) };
+      const { phase, turn, pushes, turns, closer, open } = this;
+      return { phase, turn, pushes, turns, closer, open: [...open], hands: this.hands.map(packCards), known: this.known.map(packCards), ...Object.fromEntries(['middle', 'other', 'deck', 'gone'].map((k) => [k, packCards(this[k])])) };
     }
     // Setzt eine gespeicherte Runde fort. Gibt zurück, ob das ging.
     revive(saved) {
       try {
-        const { phase, turn, pushes, turns, closer } = saved;
+        const { phase, turn, pushes, turns, closer, open = [] } = saved;
         const hands = saved.hands.map(readCards);
         const [middle, other, deck, gone] = ['middle', 'other', 'deck', 'gone'].map((k) => readCards(saved[k]));
         const all = [...hands.flat(), ...middle, ...other, ...deck, ...gone];
@@ -157,7 +163,8 @@ globalThis.BJ = globalThis.BJ || {};
         need(whole(pushes, 0, active.length - 1) && whole(turns) && (closer === -1 || (phase === 'play' && active.includes(closer) && closer !== turn)));
         need(saved.known.length === SEATS);
         const known = saved.known.map((list, s) => hands[s].filter((c) => list.includes(c.suit + c.rank)));
-        Object.assign(this, { phase, turn, pushes, turns, closer, hands, known, middle, other, deck, gone, result: null });
+        need(Array.isArray(open) && open.length <= (closer < 0 ? 0 : SEATS) && open.every((s, i) => active.includes(s) && s !== turn && known[s].length === HAND && open.indexOf(s) === i));
+        Object.assign(this, { phase, turn, pushes, turns, closer, open: [...open], hands, known, middle, other, deck, gone, result: null });
         return true;
       } catch { return false; }
     }
@@ -216,13 +223,18 @@ globalThis.BJ = globalThis.BJ || {};
       return closed || now >= rules.knack ? now : now * (1 - temper.hope) + outlook(rules, cards, pool) * temper.hope;
     };
     const stay = rate(hand);
-    const rated = swaps(hand, middle).map((s) => ({ ...s, worth: rate(s.hand) })).sort((a, b) => b.worth - a.worth);
+    const ends = rules.allCloses && !closed; // Nimmt er jetzt alle drei, ist seine Hand fertig und jeder andere noch einmal dran.
+    const rated = swaps(hand, middle).filter((s) => !ends || s.kind === 'swap' || score(rules, s.hand) >= rules.knack).map((s) => ({ ...s, worth: rate(s.hand) })).sort((a, b) => b.worth - a.worth);
     const out = ({ kind, own, mid }) => (kind === 'swap' ? { kind, own, mid } : { kind });
     if (rated[0].worth >= rules.knack) return out(rated[0]);
     // Je länger die Runde dauert, desto eher macht jemand zu.
     const risk = temper.risk * (1 + turns / (others.length + 1) / 4);
     const gain = rated[0].worth - stay;
-    if (!closed && gain < 3 && score(rules, hand) >= 20 && danger(view, pool, rng) <= risk) return { kind: 'close' };
+    const shut = closed ? [] : [
+      ...(gain < 3 && score(rules, hand) >= 20 ? [{ kind: 'close', risk: danger(view, pool, rng) }] : []),
+      ...(ends && Math.max(stay, rated[0].worth) - score(rules, middle) < 3 && score(rules, middle) >= 20 ? [{ kind: 'all', risk: danger({ ...view, hand: middle, middle: hand }, pool, rng) }] : []),
+    ].sort((a, b) => a.risk - b.risk);
+    if (shut.length && shut[0].risk <= risk) return { kind: shut[0].kind };
     const pick = rated[1].worth > stay && rng() < temper.slip ? rated[1] : rated[0];
     return pick.worth > stay + 0.01 ? out(pick) : { kind: 'push' };
   }

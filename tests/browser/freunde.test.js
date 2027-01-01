@@ -362,8 +362,10 @@ test('Knack: eine ganze Partie mit Neuladen, alle sehen dieselben Leben, fremde 
   await until(all, async () => String(await Promise.all(all.map(mine))) === '3,3,3');
   const got = (await a.page.evaluate(() => window.got)).map((m) => m.view);
   assert.ok(got.length > 20);
+  const offered = new Set();
   for (const v of got) {
-    if (v.phase !== 'done') for (const hand of v.hands.slice(1)) assert.ok(hand.every((c) => c === ''));
+    if (v.phase !== 'done') for (const hand of v.hands.slice(1)) assert.ok(hand.every((c) => c === '') || (v.closer >= 0 && offered.has(String(hand)))); // Offen liegt nur, was einer komplett aus der Mitte genommen hat.
+    offered.add(String(v.middle));
     if (v.phase === 'choose') assert.deepEqual(v.middle, ['', '', '']);
     assert.equal(typeof v.stock, 'number');
   }
