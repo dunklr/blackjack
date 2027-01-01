@@ -100,6 +100,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Anzeige ---
     function stateText() {
+      if (!room.up && navigator.onLine === false) return 'Kein Internet. Gemeinsam spielen geht nur mit Verbindung, allein geht alles auch ohne.';
       if (!room.up) return Date.now() - since > 12000 ? 'Keine Verbindung. Prüfe dein Internet, manche WLANs sperren so etwas. Im Mobilfunk klappt es meist.' : 'Verbinde …';
       if (room.isHost) return room.guests.length ? '' : 'Verbunden. Gib den anderen den Code.';
       if (room.me < 0) return Date.now() - since > 12000 ? 'Unter diesem Code meldet sich niemand. Stimmt er, und ist das Spiel beim Spielleiter offen?' : 'Suche den Tisch …';

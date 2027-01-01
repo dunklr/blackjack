@@ -352,7 +352,7 @@
   <div id="oops" role="alert" hidden>
     <h2>Das Spiel startet nicht</h2>
     <p id="oopsText"></p>
-    <button class="btn gold" onclick="location.reload()">Neu laden</button>
+    <button class="btn gold" id="again">Neu laden</button>
   </div>
   <script>
     // Scheitert der Start, steht hier der Grund. Muss vor allen anderen Skripten laufen.
@@ -367,6 +367,16 @@
         : `${e.message} (${name(e.filename)}, Zeile ${e.lineno})`;
       box.hidden = false;
     }, true);
+    // Vor dem Neuladen nach einer reparierten Fassung suchen lassen (offline.js), höchstens acht Sekunden.
+    document.getElementById('again').onclick = () => {
+      const keeper = navigator.serviceWorker && navigator.serviceWorker.controller;
+      const reload = () => location.reload();
+      if (!keeper) { reload(); return; }
+      const line = new MessageChannel();
+      line.port1.onmessage = reload;
+      keeper.postMessage('suchen', [line.port2]);
+      setTimeout(reload, 8000);
+    };
   </script>
   <script src="js/engine.js"></script>
   <script src="js/roulette.js"></script>
@@ -396,5 +406,11 @@
   <script src="js/jacktable.js"></script>
   <script src="js/together.js"></script>
   <script src="js/main.js"></script>
+  <script>
+    // Spiel auf dem Gerät ablegen, damit es ohne Internet startet. Nicht per Doppelklick und nicht eingebettet in eine andere Seite.
+    if (navigator.serviceWorker && location.protocol.startsWith('http') && top === self) {
+      addEventListener('load', () => navigator.serviceWorker.register('offline.js').catch(() => {}));
+    }
+  </script>
 </body>
 </html>
