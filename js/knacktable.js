@@ -146,7 +146,7 @@ globalThis.BJ = globalThis.BJ || {};
       const info = infoText();
       $('kInfo').hidden = !info;
       $('kInfo').textContent = info;
-      if (L.wide) place($('kInfo'), L.cx + 106, L.boardY + 10);
+      if (L.wide) place($('kInfo'), L.cx + 90, L.boardY + 10);
       else place($('kInfo'), L.cx, rowY() - 13);
       const open = stage.hands[0].length === 3 && stage.hands[0].every((c) => c.faceUp && c.key);
       $('kSum').hidden = !open;

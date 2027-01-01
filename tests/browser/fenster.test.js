@@ -80,6 +80,6 @@ test('Mit Freunden: Der offene Tisch passt in die Breite', async () => {
   await g.page.evaluate(() => { document.getElementById('fName').value = 'WWWWWWWWWW'; });
   await g.press('fOpen');
   await g.until(async () => { await new Promise((r) => setTimeout(r, 4)); return /Verbunden/.test(await g.text('fState')); });
-  await everywhere(g, ['friends'], 'Tisch');
+  await everywhere(g, ['friends', 'fGames'], 'Tisch');
   await g.done();
 });
