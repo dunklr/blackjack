@@ -2,7 +2,7 @@
 
 Ein Blackjack-Duell in Pixelgrafik gegen vier Gegner, und zwar um Herzen und Spielgold. Echtes Geld kommt nirgends vor. Deine Hand zieht, legt und verteidigt die Karten.
 
-Du wählst den Stil auf dem Startbild und wechselst ihn jederzeit im Spiel mit **Stil**. Die laufende Runde bleibt dabei erhalten.
+Ein Tipp auf **Stil** öffnet auf dem Startbild und jederzeit im Spiel ein kleines Menü, in dem du den Stil auswählst. Die laufende Runde bleibt dabei erhalten.
 
 - **Mittelalter:** Panzerhand, Burg und Schenke, altdeutsche Karten, Goldmünzen.
 - **Agenten-Casino:** Smokinghand mit Armbanduhr, Filztisch, französische Karten, Chips. Alle Figuren sind frei erfunden.
@@ -76,7 +76,7 @@ Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner be
 
 ### Mit Freunden
 
-Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter **Mit Freunden** einen Tisch, die anderen treten mit dem fünfstelligen Code oder über den Einladungslink bei, auch mitten in der Runde. Wer den Tisch geöffnet hat, startet jede Runde und kann unter **Tisch** das Spiel wechseln, ohne dass jemand neu beitreten muss. Das gewählte Spiel beginnt dann für alle von vorn. Freie Plätze spielt der Computer, ebenso für alle, die länger als 15 Sekunden weg sind (beim Roulette spielt er nicht mit). Blackjack läuft gemeinsam nicht als Duell, sondern alle gegen die Bank, nach Kasinoregeln. Serien, Rekorde und die Spielstände von allein bleiben unberührt.
+Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter **Mit Freunden** einen Tisch, die anderen treten mit dem fünfstelligen Code oder über den Einladungslink bei, auch mitten in der Runde. Wer den Tisch geöffnet hat, startet jede Runde und kann unter **Tisch** das Spiel wechseln, ohne dass jemand neu beitreten muss. Das gewählte Spiel beginnt dann für alle von vorn. Jeder Gast spielt mit der Hand der Figur, als die ihn die anderen sehen. Freie Plätze spielt der Computer, ebenso für alle, die länger als 15 Sekunden weg sind (beim Roulette spielt er nicht mit). Blackjack läuft gemeinsam nicht als Duell, sondern alle gegen die Bank, nach Kasinoregeln. Serien, Rekorde und die Spielstände von allein bleiben unberührt.
 
 - **Spielleiter** ist, wer den Tisch geöffnet hat. Nur sein Gerät kennt alle Karten, prüft jeden Zug und schickt jedem Gast nur dessen eigene Sicht (`sightFor` in `js/arschtable.js`). Ist er weg, wartet das Spiel. Nach dem Neuladen geht es mit **Zurück an Tisch …** weiter, bis zu zwölf Stunden lang.
 - **Verbindung** (`js/net.js`): MQTT über WebSocket, gleichzeitig über drei öffentliche Vermittler (`RELAYS`: test.mosquitto.org, broker.emqx.io, broker.hivemq.com). Kein Konto, keine Kosten, aber auch keine Zusage der Betreiber, dass sie laufen. Es genügt, wenn einer erreichbar ist. Es gibt keine direkte Verbindung zwischen den Geräten, deshalb klappt es auch im Mobilfunk.
@@ -120,7 +120,7 @@ Alle Grafiken im Spiel entstehen im Code. Die einzige Bilddatei ist `icon.png`, 
 ### Neuer Stil
 
 1. `js/styles/casino.js` kopieren, `id` und `label` ändern und unter der nächsten freien Nummer in `BJ.STYLES` eintragen.
-2. Die Datei in `index.html` nach den anderen Stilen einbinden. Der Knopf auf dem Startbild entsteht von selbst.
+2. Die Datei in `index.html` nach den anderen Stilen einbinden. Der Eintrag im Stilmenü entsteht von selbst.
 3. In `js/music.js` ein Stück unter derselben `id` eintragen.
 4. Farben der Bedienung bei Bedarf in `css/style.css` unter `[data-style='…']` anpassen.
 
