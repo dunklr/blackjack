@@ -185,7 +185,7 @@ test('Spielleiter schließt den Tisch, falscher Code, leere Eingaben', async () 
   assert.match((await look(a)).note, /Wie heißt du/);
   // Danach ist das Spiel allein wie vorher.
   await a.page.evaluate(() => document.getElementById('friends').close());
-  await a.press('arsch');
+  await a.open('arsch');
   await until([a], async () => { const s = await look(a); return s.turn && s.seats[0].startsWith('Wirt'); });
   await clean([h, a]);
 });
@@ -604,7 +604,7 @@ test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem
   await a.press('menu');
   await a.press('sheetSecondary');
   await until(all, async () => (await look(a)).view === 'title');
-  await a.press('poker');
+  await a.open('poker');
   await until(all, async () => (await figures())[1] === -1, 60);
   await clean(all);
 });

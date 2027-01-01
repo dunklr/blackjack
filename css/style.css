@@ -86,13 +86,18 @@ body:not(.narrow) #best[hidden] + #modes { margin-top: calc(18 * var(--u)); }
 .narrow h1 { font-size: calc(50.167 * var(--u)); line-height: 0.75; }
 .narrow #title { padding-top: max(calc(10 * var(--u)), var(--clear-top)); }
 
-/* Startbild: im Querformat steht „neu“ unter dem Spiel, im Hochformat daneben. */
-#modes { display: flex; justify-content: center; align-items: flex-start; gap: calc(6 * var(--u)); }
-.mode { display: flex; flex-direction: column; align-items: stretch; gap: calc(5 * var(--u)); }
-.narrow #modes { flex-direction: column; align-items: center; gap: calc(5 * var(--u)); }
-.narrow .mode { flex-direction: row; }
-.narrow .mode .btn { min-width: calc(66 * var(--u)); }
-.narrow .mode .gold { min-width: calc(76 * var(--u)); }
+/* Startbild: Im Querformat stehen Spielfeld und „Spielen“ nebeneinander, im Hochformat untereinander. */
+#modes { display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--u)); }
+.mode { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(6 * var(--u)); }
+.narrow #modes { width: min(100%, calc(150 * var(--u))); margin-inline: auto; align-items: stretch; }
+.narrow .mode .btn { flex: 1 1 auto; }
+/* Das gewählte Spiel: ein helles Feld mit Pfeil, öffnet das Untermenü */
+#pickGame { --face: var(--parchment); --hi: #a88f68; --lo: #fffbea; color: #2b0f14; position: relative; min-width: calc(4 * var(--text) + 42 * var(--u)); }
+.narrow #pickGame { flex-basis: 100%; }
+#pickGame svg { position: absolute; right: calc(8 * var(--u)); top: calc(50% - 2.5 * var(--u)); width: calc(9 * var(--u)); fill: currentColor; shape-rendering: crispEdges; }
+/* Spielnamen so groß wie auf den übrigen Knöpfen und mittig, Pfeil und „läuft“ stehen rechts daneben. */
+#games .btn { position: relative; font-size: var(--text); padding-inline: calc(2.1 * var(--text) + 8 * var(--u)); }
+#games .running::after { content: 'läuft'; position: absolute; right: calc(6 * var(--u)); top: 50%; transform: translateY(-50%); opacity: 0.75; }
 
 /* Kopfzeile */
 header { display: flex; justify-content: space-between; gap: calc(6 * var(--u)); padding: max(calc(5 * var(--u)), var(--clear-top)) calc(6 * var(--u)) 0; }
@@ -384,11 +389,11 @@ dialog form { text-align: center; }
 #titleStyle { left: calc(8 * var(--u)); }
 #titleStyle span { color: var(--gold); }
 /* Untermenü: Den Platz am Knopf rechnet main.js aus. Dahinter bleibt es hell, damit man den Wechsel sieht. */
-dialog#styles { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 0; max-width: calc(100vw - 24px); padding: calc(5 * var(--u)); }
-#styles[open] { display: flex; flex-direction: column; gap: calc(4 * var(--u)); }
-#styles::backdrop { background: none; }
-#styles .btn { flex: none; }
-#styles [aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
+dialog.choice { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 0; max-width: calc(100vw - 24px); padding: calc(5 * var(--u)); }
+.choice[open] { display: flex; flex-direction: column; gap: calc(4 * var(--u)); }
+.choice::backdrop { background: none; }
+.choice .btn { flex: none; }
+.choice .btn[aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 
 /* Agenten-Casino */
 @font-face { font-family: 'Jersey Titel'; src: url(../fonts/jersey-25-latin-400-normal.woff2) format('woff2'); }
@@ -435,17 +440,9 @@ dialog#styles { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 
 [data-style='piraten'] .small { color: #d2c49c; }
 /* Im Hochformat liegt „Ton“ auf dem hellen Ärmel: Schrift heller, Umriss auch über die Ecken */
 :is([data-style='raumstation'], [data-style='piraten']).narrow .mute { color: #ffffff; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink); }
-/* Kleine Handys: Mit fünf Spielen wird es im Hochformat eng, der Stil steht dann in einer Zeile ganz unten. */
+/* Kleine Handys: Im Hochformat wird es eng, der Stil steht dann in einer Zeile ganz unten. */
 @media (orientation: portrait) and (max-height: 700px) {
   .narrow #title h1 { margin-bottom: calc(3 * var(--u)); }
   .narrow #title #best { margin-bottom: calc(3 * var(--u)); }
-  .narrow #modes { gap: calc(2 * var(--u)); }
-  .narrow #modes .extra .btn { min-height: 38px; padding-block: calc(1 * var(--u)) calc(2 * var(--u)); }
   #titleStyle, #title .mute { bottom: 0; }
 }
-@media (max-width: 1100px) {
-  body:not(.narrow) #modes { gap: calc(3 * var(--u)); }
-  body:not(.narrow) #modes .btn { padding-inline: calc(4 * var(--u)); }
-}
-/* Fast quadratische Fenster: Die Spiele brechen in zwei Reihen um. */
-@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) { body:not(.narrow) #modes { flex-wrap: wrap; max-width: 100%; } }

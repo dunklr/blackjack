@@ -22,8 +22,8 @@ test('Stillstand: höchstens zehn Bilder in der Sekunde, im Menü und in jedem S
   const g = await start({ size: phone });
   await count(g);
   await calmDown(g);
-  for (const id of ['play', 'roulette', 'schock']) {
-    await g.press(id);
+  for (const id of ['blackjack', 'roulette', 'schock']) {
+    await g.open(id);
     await calmDown(g);
     await g.press('menu');
     await g.until(() => g.page.evaluate(() => document.body.dataset.view === 'title'));
@@ -35,7 +35,7 @@ test('Stillstand: höchstens zehn Bilder in der Sekunde, im Menü und in jedem S
 test('Bewegung läuft flüssig, der ausdrehende Kessel mit halb so vielen Bildern', async () => {
   const g = await start({ size: phone });
   await count(g);
-  await g.press('roulette');
+  await g.open('roulette');
   await g.page.evaluate(() => document.querySelector('#board .field').click());
   await g.roll('rSpin', number(5));
   await g.run(600);
@@ -54,7 +54,7 @@ test('Am Handy höchstens 30 Bilder in der Sekunde, die Kugel läuft gleich lang
   for (const touch of [false, true]) {
     const g = await start({ size: phone, touch });
     await count(g);
-    await g.press('roulette');
+    await g.open('roulette');
     await g.page.evaluate(() => document.querySelector('#board .field').click());
     await g.roll('rSpin', number(5));
     await g.run(600);
@@ -138,7 +138,7 @@ test('Der Roulettekessel kommt nach dem Wurf zur Ruhe, die Kugel bleibt in ihrem
   await count(g);
   await g.page.evaluate(() => { const { render } = BJ.Scene.prototype; BJ.Scene.prototype.render = function spy(now) { if (this.wheel) window.__wheel = this.wheel; render.call(this, now); }; });
   const wheel = () => g.page.evaluate(() => ({ rot: window.__wheel.rot, off: window.__wheel.ball.a - window.__wheel.rot - BJ.slotAngle(5) }));
-  await g.press('roulette');
+  await g.open('roulette');
   await g.page.evaluate(() => document.querySelector('#board .field').click());
   await g.roll('rSpin', number(5));
   await g.until(async () => !(await g.off('rNext')));

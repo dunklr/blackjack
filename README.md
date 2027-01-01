@@ -2,6 +2,8 @@
 
 Ein Blackjack-Duell in Pixelgrafik gegen vier Gegner, und zwar um Herzen und Spielgold. Echtes Geld kommt nirgends vor. Deine Hand zieht, legt und verteidigt die Karten.
 
+Auf dem Startbild wählst du im Feld oben das Spiel aus und startest es mit **Spielen**. Das gewählte Spiel bleibt gemerkt.
+
 Ein Tipp auf **Stil** öffnet auf dem Startbild und jederzeit im Spiel ein kleines Menü, in dem du den Stil auswählst. Die laufende Runde bleibt dabei erhalten.
 
 - **Mittelalter:** Panzerhand, Burg und Schenke, altdeutsche Karten, Goldmünzen.
@@ -89,7 +91,7 @@ Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter *
 
 Mit **Menü** kommst du jederzeit zurück zum Startbild. Läuft gerade etwas, spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor. Eine offene Runde wartet dort, bis du das Spiel wieder öffnest. Das gilt auch, wenn du die Seite ganz schließt: Jeder Zug wird sofort gespeichert, danach geht es mit denselben Karten, Würfeln und Einsätzen weiter. Kann der Browser nicht speichern, weist das Spiel einmal darauf hin und läuft im Arbeitsspeicher weiter.
 
-Läuft in einem Spiel schon eine Partie, steht auf dem Startbild daneben **neu**. Der Knopf verwirft nur diese Partie und beginnt sofort eine neue. Die anderen Spiele und alle Rekorde bleiben. Beim Schocken endet damit auch die laufende Serie.
+Läuft im gewählten Spiel schon eine Partie, heißt der Knopf auf dem Startbild **Weiterspielen**, und daneben steht **Neu**. Dieser Knopf verwirft nur diese Partie und beginnt sofort eine neue. Die anderen Spiele und alle Rekorde bleiben. Beim Schocken endet damit auch die laufende Serie.
 
 ### Ohne Internet
 

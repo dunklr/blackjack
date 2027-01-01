@@ -36,11 +36,11 @@ for (const [format, { insets, ...options }] of Object.entries(sizes)) {
       for (let i = 0; i < styles; i++) { assert.deepEqual(await covered(g, !!insets), [], `${what}, Stil ${i}`); await g.nextStyle(); await g.press('showStyles'); await g.run(50); }
     };
     assert.deepEqual(await covered(g, !!insets), [], 'Hauptmenü');
-    await g.press('roulette');
+    await g.open('roulette');
     await g.run(500);
     await check('Roulette');
     await g.press('menu');
-    await g.press('play');
+    await g.open('blackjack');
     await any('bets');
     await check('Einsatz');
     await g.page.evaluate(() => document.querySelector('#bets .btn').click());
@@ -48,7 +48,7 @@ for (const [format, { insets, ...options }] of Object.entries(sizes)) {
     await g.page.evaluate(() => { document.getElementById('split').hidden = false; });
     await check('Blackjack mit Teilen');
     await g.press('menu');
-    await g.press('poker');
+    await g.open('poker');
     await any('pTurn');
     await check('Poker');
     const [less, more, raise] = await g.page.evaluate(() => ['pLess', 'pMore', 'pRaise'].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()));
@@ -59,14 +59,14 @@ for (const [format, { insets, ...options }] of Object.entries(sizes)) {
     await g.until(async () => { if (await g.shown('pTurn')) await g.press('pCall'); return g.shown('pAfter'); });
     await check('Poker, Ende');
     await g.press('menu');
-    await g.press('schock');
+    await g.open('schock');
     await any('sTurn');
     await g.page.evaluate(() => { document.getElementById('sDark').hidden = true; for (const id of ['sSix', 'sStay', 'sRoll']) document.getElementById(id).hidden = false; }); // mehr als drei kommen nie zusammen vor
     await check('Schocken');
     await g.until(async () => { if (await g.shown('sTurn')) await g.press((await g.off('sStay')) ? 'sRoll' : 'sStay'); return g.shown('sAfter'); });
     await check('Schocken, Ende');
     await g.press('menu');
-    await g.press('arsch');
+    await g.open('arsch');
     await any('aTurn');
     await check('Arschloch, Aufnehmen');
     await g.press('aTake');

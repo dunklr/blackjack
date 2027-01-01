@@ -49,7 +49,7 @@
   const KEY = 'siebzehn-und-vier';
   // hearts nimmst du von Gegner zu Gegner mit. rivalHearts 0 heißt: Der Gegner beginnt mit vollen Herzen.
   const fresh = () => ({ rival: 0, rounds: 0, gold: START_GOLD, hearts: PLAYER_HEARTS, golden: 0, rivalHearts: 0, lastBet: 10, best: 0, round: null, muted: false, style: STYLES[0].id });
-  const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style });
+  const newRun = () => ({ ...fresh(), muted: save.muted, best: save.best, style: save.style, pick: save.pick });
   let save = fresh();
   save = { ...save, ...load(KEY) };
   if (!RIVALS[save.rival]) save.rival = 0;
@@ -689,11 +689,11 @@
   function titleCards() {
     sprites = { player: [[]], dealer: [] };
     scene.coins = [];
-    // Im Hochformat rutschen die Karten unter die Knöpfe. Ist dort kein Platz, bleiben sie weg.
+    // Die Karten rutschen unter die Knöpfe. Ist dort kein Platz, bleiben sie weg.
     const { L } = scene;
-    const under = L.wide ? 0 : Math.ceil($('modes').getBoundingClientRect().bottom / L.u) + 6;
+    const under = Math.ceil($('modes').getBoundingClientRect().bottom / L.u) + 6;
     const y = Math.max(L.playerY, under);
-    scene.cards = !L.wide && y + CARD_H > L.H - 60 ? [] : ['herzA', 'schellenK'].map((key, i) => ({ key, ...slot(L, 'player', i, 2), y, faceUp: true, flip: 1 }));
+    scene.cards = y > L.playerY && y + CARD_H > L.H - (L.wide ? 8 : 60) ? [] : ['herzA', 'schellenK'].map((key, i) => ({ key, ...slot(L, 'player', i, 2), y, faceUp: true, flip: 1 }));
   }
   function applyStyle(next) {
     style = next;
@@ -719,14 +719,27 @@
     arsch.refresh();
     jack.refresh();
   }
+  // Die Spiele im Auswahlmenü des Startbilds. save.pick merkt sich das gewählte.
+  const MODES = [
+    { id: 'blackjack', label: 'Blackjack', best: () => save.best, running: () => save.rival > 0 || save.rounds > 0, start: () => startDuel(), reset: () => { paused = null; save = newRun(); store(); } },
+    { id: 'roulette', label: 'Roulette', best: () => roulette.best, running: () => roulette.running, start: () => startRoulette(), reset: () => roulette.reset() },
+    { id: 'poker', label: 'Poker', best: () => poker.best, running: () => poker.running, start: () => startPoker(), reset: () => poker.reset() },
+    { id: 'schock', label: 'Schocken', best: () => schock.best, running: () => schock.running, start: () => startSchock(), reset: () => schock.reset() },
+    { id: 'arsch', label: 'Arschloch', best: () => arsch.best, running: () => arsch.running, start: () => startArsch(), reset: () => arsch.reset() },
+  ];
+  const picked = () => MODES.find((m) => m.id === save.pick) || MODES[0];
   function showTitleTexts() {
-    const running = save.rival > 0 || save.rounds > 0;
-    const records = [['Blackjack', save.best], ['Roulette', roulette.best], ['Poker', poker.best], ['Schocken', schock.best], ['Arschloch', arsch.best]].filter(([, n]) => n);
-    $('best').hidden = !records.length;
-    $('best').textContent = `Rekord: ${records.map(([name, n]) => `${name} ${n}`).join(' · ')}`;
-    for (const [name, on, play, again] of [['Blackjack', running, 'play', 'restart'], ['Roulette', roulette.running, 'roulette', 'rouletteNew'], ['Poker', poker.running, 'poker', 'pokerNew'], ['Schocken', schock.running, 'schock', 'schockNew'], ['Arschloch', arsch.running, 'arsch', 'arschNew']]) {
-      $(play).textContent = on ? `${name} weiter` : name;
-      $(again).hidden = !on;
+    const mode = picked();
+    const on = mode.running();
+    $('best').hidden = !MODES.some((m) => m.best()); // sonst immer da, damit beim Auswählen nichts springt
+    $('best').textContent = mode.best() ? `Rekord: ${mode.best()}` : 'Noch kein Rekord';
+    $('gameName').textContent = mode.label;
+    $('pickGame').setAttribute('aria-label', `Spiel: ${mode.label}`);
+    $('play').textContent = on ? 'Weiterspielen' : 'Spielen';
+    $('restart').hidden = !on;
+    for (const b of $('games').children) {
+      b.setAttribute('aria-pressed', b.dataset.id === mode.id);
+      b.classList.toggle('running', MODES.find((m) => m.id === b.dataset.id).running());
     }
   }
 
@@ -853,11 +866,8 @@
   }
 
   // --- Bedienung ---
-  $('play').onclick = startDuel;
-  $('roulette').onclick = () => startRoulette();
-  $('poker').onclick = () => startPoker();
-  $('schock').onclick = () => startSchock();
-  $('arsch').onclick = () => startArsch();
+  $('play').onclick = () => picked().start();
+  $('restart').onclick = () => { picked().reset(); picked().start(); };
   // Das Menü geht immer. Mitten in einer Bewegung spult das Spiel bis zu deinem nächsten Zug oder zum Ende der Runde vor.
   $('menu').onclick = () => {
     if (!$('sheet').hidden) { $('sheetSecondary').click(); return; }
@@ -872,11 +882,6 @@
     }
     quit();
   };
-  $('restart').onclick = () => { paused = null; save = newRun(); store(); startDuel(); };
-  $('rouletteNew').onclick = () => { roulette.reset(); startRoulette(); };
-  $('pokerNew').onclick = () => { poker.reset(); startPoker(); };
-  $('schockNew').onclick = () => { schock.reset(); startSchock(); };
-  $('arschNew').onclick = () => { arsch.reset(); startArsch(); };
   $('hit').onclick = () => act('hit');
   $('stand').onclick = () => act('stand');
   $('split').onclick = () => act('split');
@@ -884,41 +889,56 @@
   for (const b of document.querySelectorAll('#bets button')) {
     b.onclick = () => { if (!busy && duel) playRound(b.dataset.bet === 'all' ? duel.gold : Number(b.dataset.bet)); };
   }
-  // Stilwahl: ein kleines Untermenü am Knopf „Stil“, im Hauptmenü und am Tisch. Jeder Stil aus STYLES bekommt eine Zeile.
-  const styles = $('styles');
-  let stylesAt = null; // der Knopf, an dem das Untermenü hängt
-  styles.replaceChildren(...STYLES.map((s) => {
-    const b = document.createElement('button');
-    b.className = 'btn';
-    b.dataset.id = s.id;
-    b.textContent = s.label;
-    b.onclick = () => {
-      styles.close();
-      if (s === style) return;
-      applyStyle(s);
-      if (duel && !$('bets').hidden) showBets(); // Fokus zurück, damit Enter die Runde startet
-    };
-    return b;
-  }));
-  // Über dem Knopf, in der Knopfspalte im Querformat rechts daneben, immer ganz im Bild.
-  function placeStyles() {
-    if (!styles.open) return;
-    const at = stylesAt.getBoundingClientRect();
-    const gap = 4 * scene.L.u;
-    const beside = scene.L.wide && stylesAt.id === 'showStyles';
-    const x = beside ? stylesAt.parentElement.getBoundingClientRect().right + 2 * gap : at.left;
-    const y = beside ? at.bottom - styles.offsetHeight : at.top - gap - styles.offsetHeight;
-    styles.style.left = `${Math.max(gap, Math.min(x, innerWidth - styles.offsetWidth - gap))}px`;
-    styles.style.top = `${Math.max($('clearTop').offsetHeight + gap, y)}px`;
+  // Kleine Untermenüs am Knopf: der Stil (im Hauptmenü und am Tisch) und das Spiel. Jeder Eintrag bekommt eine Zeile.
+  // below: klappt unter dem Knopf auf, mittig und mindestens so breit wie er, sonst darüber.
+  function choice(box, items, choose, below = false) {
+    let at = null; // der Knopf, an dem das Untermenü hängt
+    box.replaceChildren(...items.map((item) => {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.dataset.id = item.id;
+      b.textContent = item.label;
+      b.onclick = () => { box.close(); choose(item); };
+      return b;
+    }));
+    box.onclick = (e) => { if (e.target === box) box.close(); }; // Tipp daneben
+    // In der Knopfspalte im Querformat rechts neben dem Knopf, immer ganz im Bild.
+    function place() {
+      if (!box.open) return;
+      const r = at.getBoundingClientRect();
+      const gap = 4 * scene.L.u;
+      const beside = scene.L.wide && at.id === 'showStyles';
+      box.style.minWidth = below ? `${r.width}px` : '';
+      const x = beside ? at.parentElement.getBoundingClientRect().right + 2 * gap : below ? r.left + (r.width - box.offsetWidth) / 2 : r.left;
+      const y = beside ? r.bottom - box.offsetHeight : below ? Math.min(r.bottom + gap, innerHeight - box.offsetHeight - gap) : r.top - gap - box.offsetHeight;
+      box.style.left = `${Math.max(gap, Math.min(x, innerWidth - box.offsetWidth - gap))}px`;
+      box.style.top = `${Math.max($('clearTop').offsetHeight + gap, y)}px`;
+    }
+    function show(button) {
+      if (box.open) return;
+      at = button;
+      box.showModal();
+      place();
+      box.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+    }
+    return { place, show };
   }
-  for (const id of ['titleStyle', 'showStyles']) $(id).onclick = () => {
-    if (styles.open) return;
-    stylesAt = $(id);
-    styles.showModal();
-    placeStyles();
-    styles.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
-  };
-  styles.onclick = (e) => { if (e.target === styles) styles.close(); }; // Tipp daneben
+  const styles = $('styles');
+  const styleMenu = choice(styles, STYLES, (s) => {
+    if (s === style) return;
+    applyStyle(s);
+    if (duel && !$('bets').hidden) showBets(); // Fokus zurück, damit Enter die Runde startet
+  });
+  for (const id of ['titleStyle', 'showStyles']) $(id).onclick = () => styleMenu.show($(id));
+  const games = $('games');
+  const gameMenu = choice(games, MODES, (mode) => {
+    save.pick = mode.id;
+    store();
+    showTitleTexts();
+    titleCards();
+    $('play').focus({ preventScroll: true });
+  }, true);
+  $('pickGame').onclick = () => gameMenu.show($('pickGame'));
   const rules = $('rules');
   for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => {
     const { view } = document.body.dataset;
@@ -938,7 +958,7 @@
   listen('click', wake); // Fast jeder Tipp ändert die Bühne.
   listen('keydown', (e) => {
     document.body.classList.add('keys');
-    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || styles.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || styles.open || games.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const move = { k: 'hit', h: 'stand', d: 'double', t: 'split' }[e.key.toLowerCase()];
     if (move) act(move);
     const chip = $('bets').hidden ? null : document.querySelectorAll('#bets [data-bet]')[Number(e.key) - 1];
@@ -956,7 +976,8 @@
     document.body.classList.toggle('low', L.wide ? L.horizon < 130 : L.horizon - 97 < $('clearTop').offsetHeight / L.u + 46); // zu wenig Platz über dem Kopf
     if (old && document.body.dataset.view === 'title') titleCards();
     arrange();
-    placeStyles();
+    styleMenu.place();
+    gameMenu.place();
     moved = [...tweens];
     wake();
   }
