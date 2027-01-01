@@ -246,9 +246,14 @@
   </main>
 
   <dialog id="rules" class="panel" aria-labelledby="rulesTitle">
-    <form method="dialog" class="close"><button class="btn" aria-label="Schließen"><svg viewBox="0 0 7 7" aria-hidden="true"><path d="M0 0h2v1h1v1h1V1h1V0h2v2H6v1H5v1h1v1h1v2H5V6H4V5H3v1H2v1H0V5h1V4h1V3H1V2H0z"/></svg></button></form>
-    <h2 id="rulesTitle">Regeln</h2>
-    <div data-for="game">
+    <div>
+      <form method="dialog" class="close"><button class="btn" aria-label="Schließen"><svg viewBox="0 0 7 7" aria-hidden="true"><path d="M0 0h2v1h1v1h1V1h1V0h2v2H6v1H5v1h1v1h1v2H5V6H4V5H3v1H2v1H0V5h1V4h1V3H1V2H0z"/></svg></button></form>
+      <h2 id="rulesTitle">Regeln</h2>
+      <div id="rulesTabs" role="group" aria-label="Spiel"></div>
+    </div>
+    <!-- Je Abschnitt ein Reiter, beschriftet mit seiner h3. data-for: wo er vorgewählt ist. -->
+    <div id="rulesText">
+    <div data-for="game blackjack">
     <h3>Blackjack</h3>
     <ul>
       <li>Komm näher an 21 als dein Gegner, aber nicht darüber.</li>
@@ -340,7 +345,7 @@
       <li>Die Gegner kennen nur ihre eigenen Karten, die Ansagen und das, was aufgedeckt wurde.</li>
     </ul>
     </div>
-    <div data-for="game roulette poker schock arsch jack luegen">
+    <div data-for="jack">
     <h3>Mit Freunden</h3>
     <ul>
       <li>Im Hauptmenü öffnet einer einen Tisch, die anderen treten mit dem Code bei. Bis zu fünf Leute spielen zusammen, jeder am eigenen Gerät. Freie Plätze spielt der Computer, außer beim Roulette.</li>
@@ -354,6 +359,7 @@
     </ul>
     </div>
     <form method="dialog"><button class="btn gold">Verstanden</button></form>
+    </div>
   </dialog>
 
   <dialog id="friends" class="panel" aria-labelledby="friendsTitle">

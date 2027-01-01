@@ -956,13 +956,29 @@
     $('play').focus({ preventScroll: true });
   }, true);
   $('pickGame').onclick = () => gameMenu.show($('pickGame'));
+  // Regeln: je Abschnitt in index.html ein Reiter, vorgewählt ist das Spiel, um das es gerade geht.
   const rules = $('rules');
+  const chapters = [...rules.querySelectorAll('[data-for]')];
+  const tabs = chapters.map((part) => {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = part.querySelector('h3').textContent;
+    b.onclick = () => openChapter(part);
+    return b;
+  });
+  $('rulesTabs').replaceChildren(...tabs);
+  function openChapter(part) {
+    chapters.forEach((c, i) => { c.hidden = c !== part; tabs[i].setAttribute('aria-pressed', c === part); });
+    $('rulesText').scrollTop = 0;
+  }
+  openChapter(chapters[0]);
   for (const b of document.querySelectorAll('[data-rules]')) b.onclick = () => {
     const { view } = document.body.dataset;
-    for (const part of rules.querySelectorAll('[data-for]')) part.hidden = view !== 'title' && !part.dataset.for.split(' ').includes(view);
+    const now = view === 'title' ? picked().id : view;
     arsch.showSuits();
     rules.showModal();
-    rules.scrollTop = 0;
+    openChapter(chapters.find((c) => c.dataset.for.split(' ').includes(now)) || chapters[0]);
+    tabs.find((t) => t.getAttribute('aria-pressed') === 'true').focus({ preventScroll: true });
   };
   const mutes = document.querySelectorAll('.mute'); // im Hauptmenü und am Tisch
   function showMute() {

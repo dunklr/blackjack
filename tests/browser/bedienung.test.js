@@ -558,9 +558,10 @@ test('Regeln: Das X oben rechts bleibt beim Schieben stehen und schließt von ü
         await g.page.evaluate(() => document.querySelector('#title [data-rules]').click());
         const spot = await g.page.evaluate((p) => {
           const box = document.getElementById('rules');
-          box.scrollTop = p * (box.scrollHeight - box.clientHeight);
+          const text = document.getElementById('rulesText');
+          text.scrollTop = p * (text.scrollHeight - text.clientHeight);
           const [b, x] = [box, box.querySelector('.close .btn')].map((e) => e.getBoundingClientRect());
-          return { x: x.x + x.width / 2, y: x.y + x.height / 2, right: b.right - x.right, top: x.top - b.top, scrolls: box.scrollHeight > box.clientHeight };
+          return { x: x.x + x.width / 2, y: x.y + x.height / 2, right: b.right - x.right, top: x.top - b.top, scrolls: text.scrollHeight > text.clientHeight };
         }, part);
         assert.ok(spot.scrolls && spot.right >= 0 && spot.right < 40 && spot.top >= 0 && spot.top < 40, JSON.stringify(spot));
         spots.push(Math.round(spot.y));
@@ -573,4 +574,37 @@ test('Regeln: Das X oben rechts bleibt beim Schieben stehen und schließt von ü
     clean(g);
     await g.done();
   }
+});
+
+test('Regeln: je Spiel ein Reiter, vorgewählt ist das Spiel, um das es gerade geht', async () => {
+  const g = await start({ size: { width: 360, height: 640 } });
+  const look = () => g.page.evaluate(() => {
+    const on = [...document.querySelectorAll('#rulesTabs [aria-pressed=true]')].map((b) => b.textContent);
+    const seen = [...document.querySelectorAll('#rulesText > [data-for]')].filter((p) => p.offsetHeight).map((p) => p.querySelector('h3').textContent);
+    return { on, seen, top: document.getElementById('rulesText').scrollTop, height: document.getElementById('rules').offsetHeight };
+  });
+  const open = (from) => g.page.evaluate((q) => { document.getElementById('rules').close(); document.querySelector(`${q} [data-rules]`).click(); }, from);
+  await open('#title');
+  const first = await look();
+  assert.deepEqual([first.on, first.seen], [['Blackjack'], ['Blackjack']]);
+  const names = await g.page.evaluate(() => [...document.querySelectorAll('#rulesTabs button')].map((b) => b.textContent));
+  const games = await g.page.evaluate(() => [...document.querySelectorAll('#games button')].map((b) => b.textContent));
+  assert.deepEqual(names, [...games, 'Mit Freunden']);
+  for (const name of names) {
+    await g.page.evaluate(() => { document.getElementById('rulesText').scrollTop = 200; });
+    await g.page.locator('#rulesTabs button', { hasText: name }).click();
+    assert.deepEqual(await look(), { on: [name], seen: [name], top: 0, height: first.height });
+  }
+  // Im Hauptmenü zählt das gewählte Spiel, am Tisch das laufende.
+  for (const [i, name] of games.entries()) {
+    await g.page.evaluate((n) => { document.getElementById('rules').close(); document.querySelectorAll('#games button')[n].click(); }, i);
+    await open('#title');
+    assert.deepEqual((await look()).seen, [name]);
+  }
+  await g.page.evaluate(() => document.getElementById('rules').close());
+  await g.open('poker');
+  await open('nav');
+  assert.deepEqual((await look()).seen, ['Poker']);
+  clean(g);
+  await g.done();
 });
