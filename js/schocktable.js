@@ -2,7 +2,7 @@
 // Am gemeinsamen Tisch rechnet nur der Spielleiter, ein Gast bekommt nach jedem Zug seine Sicht (sightFor) und spielt sie nach.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, decideSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, turner } = BJ;
+  const { Schock, SCHOCK_LIDS, SCHOCK_TEMPERS, rateDice, playSchock, callsDark, SMALL_DIE, BIG_DIE, CARD_H, RIVAL_SEATS: RIVALS, rivalSeats, seatMark, sound, upper, whole, turner } = BJ;
   const KEY = 'siebzehn-und-vier-schocken';
   const SEATS = [0, ...RIVALS];
   const $ = (id) => document.getElementById(id);
@@ -310,7 +310,7 @@ globalThis.BJ = globalThis.BJ || {};
         await perform(seat, callsDark(table.view(seat), temper) ? 'dark' : 'roll');
         return;
       }
-      const m = table.players[seat].used ? decideSchock(table.view(seat), temper) : { move: 'roll' };
+      const m = table.players[seat].used ? playSchock(table.view(seat), temper) : { move: 'roll' };
       await perform(seat, m.move, m.hold, m.six);
     }
     // Führt einen Zug aus: 'dark' (Ansage und Wurf), 'roll' oder 'stay'.
@@ -584,7 +584,7 @@ globalThis.BJ = globalThis.BJ || {};
         table.call(callsDark(table.view(table.turn), SCHOCK_TEMPERS[table.turn - 1]));
         while (table.phase === 'roll') {
           const seat = table.turn;
-          const m = table.players[seat].used ? decideSchock(table.view(seat), SCHOCK_TEMPERS[seat - 1]) : { move: 'roll' };
+          const m = table.players[seat].used ? playSchock(table.view(seat), SCHOCK_TEMPERS[seat - 1]) : { move: 'roll' };
           if (m.move === 'stay') table.stay();
           else table.roll(m.hold, m.six);
         }
