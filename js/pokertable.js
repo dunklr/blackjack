@@ -524,6 +524,7 @@ globalThis.BJ = globalThis.BJ || {};
 
     // Setzt sich an den gemeinsamen Tisch.
     function openShared() {
+      paused = null; // Hände, Karten und Ansagen gehören jetzt dem gemeinsamen Tisch. Die eigene Runde kommt danach aus dem Spielstand.
       const { state } = net;
       const total = POKER_START * 5;
       const part = state && Array.isArray(state.stacks) && state.stacks.filter(Boolean).length > 1 ? state : null;

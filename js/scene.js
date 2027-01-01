@@ -135,6 +135,8 @@ globalThis.BJ = globalThis.BJ || {};
 
     resize(vw, vh, dpr, clear = 0) {
       const L = layout(vw, vh, dpr, clear, this.poker);
+      // Am Kartentisch ist der Arm länger. Gleich so lang zeichnen, sonst hakt es beim ersten Öffnen.
+      this.reach = Math.max(...[L, layout(vw, vh, dpr, clear, true)].map((l) => l.H + 40 - l.dealerY));
       this.L = L;
       this.canvas.width = L.W;
       this.canvas.height = L.H;
@@ -146,9 +148,8 @@ globalThis.BJ = globalThis.BJ || {};
     setStyle(style) {
       this.style = style;
       const kit = this.kits[style.id] = this.kits[style.id] || { art: style.cards(), coins: style.coins(), wheel: BJ.makeWheel(style.roulette.wheel), dice: BJ.makeDice(style.dice), rivals: [], hands: {}, arm: 0 };
-      const arm = this.L.H + 40 - this.L.dealerY;
-      if (kit.arm < arm) {
-        kit.arm = arm;
+      if (kit.arm < this.reach) {
+        kit.arm = this.reach;
         kit.hands = {};
       }
       this.kit = kit;

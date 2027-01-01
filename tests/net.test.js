@@ -179,6 +179,43 @@ test('Spielwechsel: Der alte Tisch geht beim Gast zu, die erste Nachricht bekomm
   assert.deepEqual([host.states.arsch, h2.state], [{ x: 1 }, null]);
 });
 
+test('Ein Zug, der vor dem Warten des Spielleiters ankommt, geht nicht verloren und zählt nur für diesen Schritt', async () => {
+  const [host, a] = await table();
+  let syncs = 0;
+  host.snapshot = () => { syncs++; return { view: 0 }; };
+  host.tell(() => ({ view: 1 }));
+  await a.next();
+  syncs = 0;
+  a.act('schnell');
+  await until(() => host.guests[0].early);
+  assert.equal(await host.wait(1), 'schnell');
+  await until(() => a.acting === null);
+  assert.equal(syncs, 0);
+  host.tell(() => ({ view: 2 }));
+  await a.next();
+  a.act('veraltet');
+  await until(() => host.guests[0].early);
+  host.tell(() => ({ view: 3 }));
+  assert.equal(await host.wait(1, 50), null);
+});
+
+test('Ist der Platz inzwischen vergeben, erfährt es der Zurückgekehrte', async () => {
+  const kept = {};
+  const host = room({ host: true, name: 'Max' });
+  await host.ready;
+  const a = room({ host: false, code: host.code, name: 'Eva', keep: (s) => { kept.a = structuredClone(s); } });
+  await until(() => a.me > 0);
+  a.end('pause');
+  for (const name of ['B', 'C', 'D']) { const g = room({ host: false, code: host.code, name }); await until(() => g.me > 0); }
+  host.guests[0].heard -= 61000;
+  const late = room({ host: false, code: host.code, name: 'E' });
+  await until(() => late.me > 0);
+  const back = room({ ...kept.a, host: false, saved: kept.a });
+  back.me = 1; // saß schon, war nur weg
+  await until(() => back.over);
+  assert.equal(back.why, 'voll');
+});
+
 test('Plätze drehen: Jeder sitzt bei sich auf Platz 0', () => {
   const at = turner(2);
   assert.deepEqual([0, 1, 2, 3, 4, -1, null].map(at.seat), [3, 4, 0, 1, 2, -1, null]);
