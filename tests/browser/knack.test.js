@@ -96,7 +96,7 @@ test('Knack und Feuer decken sofort auf', async () => {
   }
 });
 
-test('Wer schwimmt und verliert, ist raus: Partie vorbei, die nächste beginnt mit drei Leben', async () => {
+test('Wer schwimmt und verliert, ist raus: Die Gegner spielen weiter bis zum Ende, dann stehen die Plätze da', async () => {
   const g = await start({ saves: save({ lives: [0, 3, -1, 2, 1] }, { closer: 1, turn: 0, hands: [['herz7', 'laub8', 'eichel7'], ['herzA', 'herzK', 'herz9'], [], ['laubA', 'laubK', 'laub9'], ['eichelA', 'eichelK', 'eichel9']], middle: ['schellen9', 'herz8', 'laub10'] }) });
   await g.open('knack');
   await ready(g);
@@ -104,7 +104,21 @@ test('Wer schwimmt und verliert, ist raus: Partie vorbei, die nächste beginnt m
   assert.equal(await g.shown('kClose'), false, 'schon zugemacht');
   await g.press('kPush');
   await g.until(() => g.shown('kAfter'));
-  assert.match(await g.text('kMessage'), /^Du hast mit 8 am wenigsten und bist raus\. Die Partie ist vorbei, du wirst Vierter\.$/);
+  assert.match(await g.text('kMessage'), /^Du hast mit 8 am wenigsten und bist raus\.$/);
+  assert.deepEqual([await g.text('kNext'), await g.text('kLives'), await g.shown('kEnd')], ['Nächste Runde', '4. Platz', true]);
+  assert.deepEqual((await g.saved('knack')).lives, [-1, 3, -1, 2, 1]);
+  await g.press('kNext');
+  await g.until(() => g.shown('kSkip'));
+  await g.run(400);
+  await g.press('menu'); // Mitten im Zuschauen ins Menü und zurück
+  await g.until(() => g.shown('title'));
+  await g.reload();
+  await g.open('knack');
+  // Die nächsten Runden kommen von selbst.
+  await g.until(() => g.shown('kAfter'));
+  assert.match(await g.text('kMessage'), /gewinnt die Partie! Du hast den 4\. Platz\.$/);
+  const plates = await g.page.evaluate(() => document.getElementById('kSeats').textContent);
+  assert.ok(['1. Platz', '2. Platz'].every((p) => plates.includes(p)) || plates.split('2. Platz').length > 2, plates);
   assert.equal(await g.text('kNext'), 'Neue Partie');
   const s = await g.saved('knack');
   assert.deepEqual([s.lives, s.streak, s.best], [null, 0, 2]);
@@ -112,6 +126,27 @@ test('Wer schwimmt und verliert, ist raus: Partie vorbei, die nächste beginnt m
   await ready(g);
   assert.deepEqual((await g.saved('knack')).lives, [3, 3, 3, 3, 3]);
   await clean(g);
+});
+
+test('Zum Ergebnis: kürzt ab, vor der nächsten Runde und mitten im Zuschauen', async () => {
+  for (const id of ['kEnd', 'kSkip']) {
+    const g = await start({ saves: save({ lives: [0, 3, 3, 3, 3] }, { closer: 1, turn: 0, hands: [['herz7', 'laub8', 'eichel7'], ['herzA', 'herzK', 'herz9'], ['schellenA', 'schellen10', 'schellenB'].slice(0, 2).concat('eichel8'), ['laubA', 'laubK', 'laub9'], ['eichelA', 'eichelK', 'eichel9']], middle: ['schellen9', 'herz8', 'laub10'] }) });
+    await g.open('knack');
+    await ready(g);
+    await g.press('kPush');
+    await g.until(() => g.shown('kAfter'));
+    if (id === 'kSkip') { await g.press('kNext'); await g.until(() => g.shown('kSkip')); await g.run(300); }
+    await g.press(id);
+    await g.run(4000);
+    assert.ok(await g.shown('kAfter'));
+    assert.match(await g.text('kMessage'), /gewinnt die Partie! Du hast den 5\. Platz\.$/);
+    const s = await g.saved('knack');
+    assert.deepEqual([s.lives, s.streak, s.best], [null, 0, 2]);
+    await g.press('kNext');
+    await ready(g);
+    assert.deepEqual((await g.saved('knack')).lives, [3, 3, 3, 3, 3]);
+    await clean(g);
+  }
 });
 
 test('Partie gewinnen', async () => {

@@ -170,6 +170,42 @@ test('Drei Leben, einmal schwimmen, dann raus. Wären alle raus, zählt die Rund
   assert.equal(two.phase, 'choose');
 });
 
+test('Plätze: in der Reihenfolge des Ausscheidens, zugleich heißt gleicher Platz', () => {
+  const t = new Knack({ lives: [0, 0, 1, 0, 2] }, seeded(4));
+  const out = (list) => { for (const s of list) t.lives[s] = -1; t.fallen.push(list); };
+  out([1]);
+  out([0, 3]);
+  assert.deepEqual([0, 1, 2, 3, 4].map((s) => t.place(s)), [3, 5, 0, 3, 0]);
+  const copy = new Knack({ lives: t.lives, fallen: JSON.parse(JSON.stringify(t.fallen)) });
+  assert.equal(copy.place(1), 5);
+  out([4]);
+  assert.deepEqual([0, 1, 2, 3, 4].map((s) => t.place(s)), [3, 5, 1, 3, 2]);
+  for (const bad of [undefined, null, [[9]], 'x']) assert.equal(new Knack({ lives: [3, -1, 3, -1, 3], fallen: bad }).place(1), 4);
+});
+
+test('Wieder einsteigen: einmal pro Partie mit einem Leben, danach schwimmt man noch einmal', () => {
+  const round = (t, seat) => { // seat verliert
+    const hands = LOW.map((h, s) => (t.lives[s] < 0 ? '' : s === seat ? 'herz7 laub8 eichel9' : ['herzB laubB herzK', 'herz8 laub9 eichel10'][s] || LOW[s]));
+    const n = set(hands.map((h, s) => (h && s !== seat ? ['herzA herz9 laub7', 'laubA laub10 herz8', 'eichelA eichel10 herz10', 'schellenA schellen10 laubB', 'schellenB schellen9 eichelB'][s] : h)), 'schellen7 schellen8 eichel7', { lives: t.lives, turn: 2 });
+    n.fallen = t.fallen; n.returns = t.returns;
+    n.act({ kind: 'close' });
+    while (n.phase === 'play') n.act({ kind: 'push' });
+    assert.deepEqual(n.result.losers, [seat]);
+    return n;
+  };
+  let t = new Knack({ lives: [0, 3, 3, 3, -1] });
+  assert.equal(t.canReturn(0), false);
+  t = round(t, 0);
+  assert.deepEqual([t.lives[0], t.place(0), t.place(4), t.canReturn(0)], [-1, 4, 5, true]);
+  t.comeback(0);
+  assert.deepEqual([t.lives[0], t.place(0), t.place(4)], [1, 0, 5]);
+  t = round(t, 0);
+  assert.equal(t.lives[0], 0, 'schwimmt noch einmal');
+  t = round(t, 0);
+  assert.deepEqual([t.lives[0], t.place(0), t.canReturn(0)], [-1, 4, false]);
+  assert.throws(() => t.comeback(0));
+});
+
 test('Gegner spielen ganze Partien zu Ende, erlaubt und ohne fremde Karten zu kennen', () => {
   const rng = seeded(11);
   const turns = [];

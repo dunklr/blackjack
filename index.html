@@ -275,8 +275,16 @@
           <button id="kPush" class="btn">Schieben</button>
           <button id="kClose" class="btn">Zumachen</button>
         </div>
+        <div id="kRest" class="row" hidden>
+          <button id="kSkip" class="btn">Zum Ergebnis</button>
+        </div>
+        <div id="kReturn" class="row" role="group" aria-label="Ausgeschieden" hidden>
+          <button id="kIn" class="btn gold">Wieder einsteigen</button>
+          <button id="kWatch" class="btn">Zuschauen</button>
+        </div>
         <div id="kAfter" class="row" hidden>
           <button id="kNext" class="btn gold">Nächste Runde</button>
+          <button id="kEnd" class="btn">Zum Ergebnis</button>
         </div>
       </footer>
     </section>
@@ -429,7 +437,7 @@
       <li><b>Zumachen:</b> Statt zu tauschen, oder automatisch, wenn du alle drei tauschst. In seinem ersten Zug jeder Runde darf niemand zumachen, außer er tauscht alle drei. Alle anderen sind noch genau einmal dran, dann wird aufgedeckt. Der Schlechteste verliert ein Leben. Haben mehrere gleich wenig, verliert jeder von ihnen eins.</li>
       <li><b>Knack (31):</b> wird sofort aufgedeckt, der Schlechteste verliert ein Leben.</li>
       <li><b>Feuer (drei Asse):</b> wird auch sofort aufgedeckt, und alle anderen verlieren ein Leben.</li>
-      <li><b>Leben:</b> Jeder hat drei. Sind sie weg, schwimmst du noch. Verlierst du dann wieder, bist du raus, und die Partie ist für dich vorbei. Wer übrig bleibt, gewinnt. Wären auf einmal alle raus, zählt die Runde nicht.</li>
+      <li><b>Leben:</b> Jeder hat drei. Sind sie weg, schwimmst du noch. Verlierst du dann wieder, bist du raus und schaust zu. Gespielt wird, bis nur noch einer übrig ist, der gewinnt. „Zum Ergebnis“ kürzt den Rest ab. Wären auf einmal alle raus, zählt die Runde nicht.</li>
       <li><b>Serie:</b> Gezählt wird, wie viele Runden hintereinander du kein Leben verlierst, auch über mehrere Partien. Die längste ist dein Rekord. Mit „Neu“ endet die Serie.</li>
       <li>Die Gegner kennen nur ihre eigenen Karten und das, was offen lag.</li>
     </ul>
@@ -444,7 +452,7 @@
       <li><b>Roulette:</b> Jeder setzt für sich aus eigener Kasse, der Spielleiter dreht für alle. Drehen kann er erst, wenn jeder „Fertig“ oder „Passen“ getippt hat. Wer weg ist, setzt aus. Wer pleite ist, fängt mit 100 neu an.</li>
       <li><b>Poker:</b> Wer pleite ist, schaut zu, bis einem alles gehört. Danach beginnt eine neue Partie mit 100 für jeden.</li>
       <li><b>Schock:</b> Jede Partie wird ganz ausgespielt, auch das Finale ohne dich.</li>
-      <li><b>Knack:</b> Wer raus ist, schaut zu, bis einer übrig bleibt oder nur noch der Computer spielt. Danach beginnt eine neue Partie.</li>
+      <li><b>Knack:</b> Wer ausscheidet, darf einmal pro Partie mit einem Herz wieder einsteigen und danach auch noch einmal schwimmen. Sonst schaut er zu, bis nur noch einer übrig ist. Computergegner steigen nicht wieder ein. Wer gerade weg ist, wird nicht gefragt.</li>
       <li>Serien, Rekorde und deine Spielstände von allein bleiben unberührt.</li>
     </ul>
     </div>

@@ -9,6 +9,7 @@ globalThis.BJ = globalThis.BJ || {};
   const RULES = {
     values: { 7: 7, 8: 8, 9: 9, 10: 10, B: 10, D: 10, K: 10, A: 11 },
     lives: 3, // danach schwimmt man: Mit 0 Leben spielt man weiter, bis man noch einmal verliert
+    back: { times: 1, lives: 1 }, // Mit Freunden: So oft darf ein Mensch je Partie wieder einsteigen, und mit so vielen Leben. Schwimmen kommt danach wieder dazu.
     same: 30.5, // drei Gleiche
     knack: 31,
     fire: 'A', // drei davon schlagen alles
@@ -29,10 +30,15 @@ globalThis.BJ = globalThis.BJ || {};
   const after = (from, ok) => Array.from({ length: SEATS }, (_, n) => (from + 1 + n) % SEATS).find(ok);
 
   // Eine Runde. lives: Leben je Platz, -1 heißt ausgeschieden. dealer: wer zuletzt gegeben hat, -1 vor der ersten Runde.
+  // fallen: wer ausgeschieden ist, in dieser Reihenfolge, zugleich Ausgeschiedene in einer Gruppe. returns: wie oft jeder wieder eingestiegen ist.
   // Fremde Karten bleiben hier drin: Gegner bekommen nur view().
   class Knack {
-    constructor({ lives = null, dealer = -1 } = {}, rng = Math.random, rules = RULES) {
+    constructor({ lives = null, dealer = -1, fallen = [], returns = [] } = {}, rng = Math.random, rules = RULES) {
       Object.assign(this, { rng, rules, lives: lives ? [...lives] : Array(SEATS).fill(rules.lives), dealer, phase: 'idle' }); // idle, choose, play, done
+      this.returns = this.lives.map((_, s) => (whole(returns?.[s]) ? returns[s] : 0));
+      const gone = this.lives.flatMap((n, s) => (n < 0 ? [s] : []));
+      const fits = Array.isArray(fallen) && fallen.every(Array.isArray) && String(fallen.flat().sort()) === String(gone);
+      this.fallen = fits ? fallen.map((g) => [...g]) : [gone]; // Spielstände der vorigen Fassung kennen die Reihenfolge nicht.
       this.reset();
     }
     reset() {
@@ -45,6 +51,20 @@ globalThis.BJ = globalThis.BJ || {};
     }
     get active() { return this.lives.flatMap((n, s) => (n >= 0 ? [s] : [])); }
     get winner() { return this.active.length === 1 ? this.active[0] : -1; }
+    // Der wievielte Platz es geworden ist, 0 für alle, die noch spielen. Wer zugleich ausscheidet, teilt sich den besseren Platz.
+    place(seat) {
+      if (this.lives[seat] >= 0) return seat === this.winner ? 1 : 0;
+      const at = this.fallen.findIndex((g) => g.includes(seat));
+      return SEATS + 1 - this.fallen.slice(0, at + 1).flat().length;
+    }
+    // Darf er nach seinem Ausscheiden noch einmal einsteigen? Nur bis zum nächsten Verteilen.
+    canReturn(seat) { return this.lives[seat] < 0 && this.returns[seat] < this.rules.back.times && ['idle', 'done'].includes(this.phase); }
+    comeback(seat) {
+      if (!this.canReturn(seat)) throw new Error('Kein Wiedereinstieg');
+      this.lives[seat] = this.rules.back.lives;
+      this.returns[seat]++;
+      this.fallen = this.fallen.map((g) => g.filter((s) => s !== seat));
+    }
     next(seat) { return after(seat, (s) => this.lives[s] >= 0); }
     shuffle(cards) {
       const deck = [...cards];
@@ -132,7 +152,9 @@ globalThis.BJ = globalThis.BJ || {};
       const draw = losers.length === active.length && losers.every((s) => this.lives[s] === 0);
       if (draw) losers = [];
       for (const s of losers) this.lives[s]--;
-      this.result = { kind, seat, scores, losers, out: losers.filter((s) => this.lives[s] < 0), swims: losers.filter((s) => this.lives[s] === 0), draw };
+      const out = losers.filter((s) => this.lives[s] < 0);
+      if (out.length) this.fallen.push(out);
+      this.result = { kind, seat, scores, losers, out, swims: losers.filter((s) => this.lives[s] === 0), draw };
       Object.assign(this, { phase: 'done', turn: -1 });
     }
 

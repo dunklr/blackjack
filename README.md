@@ -111,7 +111,7 @@ Auch Schwimmen oder 31, mit 32 Karten gegen alle vier Gegner. Jeder hat drei Kar
 
 - **Geber:** wechselt reihum, bekommt zwei Stapel, schaut einen an und behält ihn oder nimmt den anderen. Der übrige kommt in die Mitte.
 - **Am Zug:** eine Karte oder alle drei tauschen, schieben oder zumachen. Schieben alle nacheinander, kommen drei neue Karten. Wer alle drei tauscht, macht damit zu, und seine Karten liegen offen. In seinem ersten Zug jeder Runde geht Zumachen nur, indem man alle drei tauscht. Nach dem Zumachen ist jeder andere noch einmal dran.
-- **Leben:** drei, danach schwimmt man einmal. Der Schlechteste verliert eins, bei Gleichstand jeder der Schlechtesten. Knack (31) deckt sofort auf, Feuer (drei Asse) auch, und dort verlieren alle anderen.
+- **Leben:** drei, danach schwimmt man einmal. Der Schlechteste verliert eins, bei Gleichstand jeder der Schlechtesten. Knack (31) deckt sofort auf, Feuer (drei Asse) auch, und dort verlieren alle anderen. Gespielt wird, bis einer übrig ist. Mit Freunden darf jeder Mensch einmal pro Partie mit einem Leben wieder einsteigen.
 
 Die Regeln stehen gesammelt in `KNACK_RULES` in `js/knack.js`. Die Gegner bekommen nur `view()`: eigene Karten, die Mitte und was andere offen genommen haben. Wann sie zumachen, schätzen sie mit Stichproben aus den unbekannten Karten.
 

@@ -3,7 +3,7 @@
 // Die Vermittler sehen nur Verschlüsseltes. Der Wirt des Tisches (Platz 0) ist der Spielleiter und schickt jedem nur, was er sehen darf.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const VERSION = 9; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
+  const VERSION = 10; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
   const SEATS = 5;
   const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // ohne 0, O, 1, I und L
   const CODE = 5;
@@ -158,11 +158,13 @@ globalThis.BJ = globalThis.BJ || {};
     get linked() { return this.up && (this.isHost || (this.me > 0 && Date.now() - this.heard < LOST)); }
 
     async start(saved) {
+      this.returning = saved?.guests; // Bis die Gäste wieder eingetragen sind, bleiben sie so im Spielstand.
       const { topic, key } = await roomKeys(this.code);
       this.pair ||= await newPair();
       Object.assign(this, { topic, key, id: await idOf(this.pair.pub) });
       if (this.isHost) for (const g of saved?.guests || []) this.guests.push({ ...g, id: await idOf(g.pub), key: await shared(this.pair.secret, g.pub), heard: Date.now() }); // Schonfrist, bis sie sich melden
       else if (this.hostPub) this.pairKey = await shared(this.pair.secret, this.hostPub);
+      this.returning = null;
       if (this.over) return;
       const mine = this.isHost ? `${topic}/h` : `${topic}/${this.id}`;
       const got = (data) => { this.inbox = this.inbox.then(() => this.receive(data)).catch(() => { /* fremd oder beschädigt */ }); };
@@ -174,7 +176,7 @@ globalThis.BJ = globalThis.BJ || {};
     save() {
       if (this.over) return;
       const { code, name, pair, hostPub, states, n, started, game, isHost } = this;
-      this.keep({ host: isHost, code, name, pair, hostPub, states, n, started, game, guests: this.guests.map(({ pub, name: called, seat }) => ({ pub, name: called, seat })), at: Date.now() });
+      this.keep({ host: isHost, code, name, pair, hostPub, states, n, started, game, guests: this.returning || this.guests.map(({ pub, name: called, seat }) => ({ pub, name: called, seat })), at: Date.now() });
     }
     changed() { this.onchange(this); }
 
@@ -424,6 +426,7 @@ globalThis.BJ = globalThis.BJ || {};
       room.snapshot = null;
     }
     get over() { return this.closed || this.room.over; }
+    get ready() { return this.room.ready; } // Nach dem Neuladen: bis die Gäste wieder eingetragen sind
     get isHost() { return this.room.isHost; }
     get code() { return this.room.code; }
     get hostName() { return this.room.hostName; }

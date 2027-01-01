@@ -13,7 +13,7 @@ globalThis.BJ = globalThis.BJ || {};
 
   // game liefert Bühne, Bewegung und Anzeigen aus main.js.
   function knackTable(game) {
-    const { scene, tween, wait, hush, live, sheet, place, load, keep: write } = game;
+    const { scene, hush, live, sheet, place, load, keep: write } = game;
     let table = null; // die Regeln, nur allein und beim Spielleiter
     let sight = null; // was du siehst, null außerhalb des Spiels
     let stage = { hands: [[], [], [], [], []], middle: [], stock: [] }; // Karten auf der Bühne nach Plätzen
@@ -28,13 +28,25 @@ globalThis.BJ = globalThis.BJ || {};
     let room = null;
     let rounds = 0; // gespielte Runden dieser Partie am gemeinsamen Tisch
     const guest = () => !!room && !room.isHost;
+    // Wer gerade ausgeschieden ist, darf am gemeinsamen Tisch einmal wieder einsteigen.
+    let asks = []; // beim Spielleiter: wer das noch entscheiden muss
+    let back = []; // beim Spielleiter: wer nach dieser Runde wieder eingestiegen ist
+    let askAll = null; // fragt beim Spielleiter alle, die noch antworten müssen
+    let answer = null; // nimmt beim Spielleiter deine eigene Antwort an
+    let asking = false; // du wirst gerade gefragt
+    // Ist kein Mensch mehr dabei, spielen die Gegner den Rest schneller aus.
+    const watching = () => !!sight && !sight.over && !(sight.asks || []).length && lives.every((n, seat) => n < 0 || (seat && !game.who(seat).name));
+    let skip = false; // Du willst gleich das Ergebnis sehen
+    const pace = () => (!watching() ? 1 : skip ? 0.01 : 0.4);
+    const tween = (obj, to, ms) => game.tween(obj, to, ms * pace());
+    const wait = (ms) => game.wait(ms * pace());
 
     // --- Spielstand ---
     // lives ist null, solange keine Partie läuft.
-    const fresh = () => ({ lives: null, dealer: -1, streak: 0, round: null });
+    const fresh = () => ({ lives: null, dealer: -1, streak: 0, round: null, fallen: [] });
     const stored = load(KEY);
     const save = { ...fresh(), best: 0, ...stored };
-    const okLives = (list) => Array.isArray(list) && list.length === 5 && list.every((n) => whole(n, -1, RULES.lives)) && list[0] >= 0 && list.filter((n) => n >= 0).length > 1;
+    const okLives = (list) => Array.isArray(list) && list.length === 5 && list.every((n) => whole(n, -1, RULES.lives)) && list.filter((n) => n >= 0).length > 1;
     let damaged = !stored || (save.lives !== null && !okLives(save.lives)) || !whole(save.dealer, -1, 4); // beim Öffnen einmal sagen, dass die Partie neu beginnt
     if (damaged) Object.assign(save, { lives: null, dealer: -1, round: null });
     if (!whole(save.streak)) save.streak = 0;
@@ -42,8 +54,8 @@ globalThis.BJ = globalThis.BJ || {};
     const store = () => write(KEY, save);
     // Die laufende Runde steht nach jedem Zug im Spielstand, noch bevor sich etwas bewegt.
     function keepRound() {
-      const state = { lives: [...table.lives], dealer: table.dealer, round: table.pack() };
-      if (room) { room.keep({ ...state, rounds }); return; }
+      const state = { lives: [...table.lives], dealer: table.dealer, fallen: table.fallen, round: table.pack() };
+      if (room) { room.keep({ ...state, rounds, returns: table.returns }); return; }
       Object.assign(save, state);
       store();
     }
@@ -107,8 +119,6 @@ globalThis.BJ = globalThis.BJ || {};
     }
     const home = (ms = 220) => { scene.hand.pose = 'rest'; return tween(scene.hand, park(), ms); };
     const grip = ({ x, y }) => ({ x: x + CARD_W - 4, y: y + CARD_H - 8 });
-    // Bist du raus, läuft der Rest schneller.
-    const pause = (ms) => wait(lives[0] < 0 ? ms * 0.4 : ms);
 
     // --- Anzeige ---
     const name = (seat) => (seat ? game.called(seat) : T('du'));
@@ -117,6 +127,8 @@ globalThis.BJ = globalThis.BJ || {};
     const verb = (list, du, er, ihr, sie) => (list.length === 1 ? (list[0] ? er : du) : list.includes(0) ? ihr : sie);
     function lifeSigns(seat) {
       const n = lives[seat];
+      const place = sight.places && !(sight.asks || []).includes(seat) ? sight.places[seat] : 0;
+      if (place && (n < 0 || sight.over)) return [T`${place}. Platz`];
       if (!(n > 0)) return [n < 0 ? T('raus') : T('schwimmt')];
       const box = Object.assign(document.createElement('i'), { className: 'lives' });
       box.setAttribute('role', 'img');
@@ -161,6 +173,8 @@ globalThis.BJ = globalThis.BJ || {};
     function showControls() {
       const choose = sight.phase === 'choose';
       $('kTurn').hidden = !mine;
+      $('kReturn').hidden = !asking;
+      $('kRest').hidden = !!room || skip || !watching() || !$('kAfter').hidden;
       $('kCards').hidden = !mine || choose;
       stage.hands[0].forEach((c, i) => { c.lift = mine && i === own ? LIFT : 0; });
       stage.middle.forEach((c, i) => { c.lift = mine && i === mid ? LIFT : 0; });
@@ -202,6 +216,7 @@ globalThis.BJ = globalThis.BJ || {};
     async function play(ev, next) {
       const { what, seat } = ev;
       $('kMessage').hidden = true;
+      asking = false;
       if (what === 'start') { await deal(next); return; }
       sight = next;
       acting = seat;
@@ -262,7 +277,7 @@ globalThis.BJ = globalThis.BJ || {};
         await game.quake(2, 200);
       }
       if (ev.fresh) {
-        await pause(500);
+        await wait(500);
         await drop(stage.middle);
         notes = {};
         stage.stock = stockNow();
@@ -273,7 +288,7 @@ globalThis.BJ = globalThis.BJ || {};
         await flow(260);
         await reveal([]);
       }
-      if (sight.phase !== 'done') await pause(seat ? 420 : 160);
+      if (sight.phase !== 'done') await wait(seat ? 420 : 160);
       acting = -1;
       show();
     }
@@ -299,13 +314,15 @@ globalThis.BJ = globalThis.BJ || {};
       await reveal();
       acting = -1;
       show();
-      await pause(sight.dealer ? 500 : 100);
+      await wait(sight.dealer ? 500 : 100);
     }
 
     // --- Runde: allein und beim Spielleiter ---
     async function startRound() {
       game.setBusy(true);
       if (!table || over()) { table = new Knack({ dealer: table ? table.dealer : save.dealer }); rounds = 0; }
+      asks = [];
+      back = [];
       table.start();
       keepRound();
       tell({ what: 'start', seat: table.dealer });
@@ -322,11 +339,12 @@ globalThis.BJ = globalThis.BJ || {};
     async function proceed() {
       while (table.phase !== 'done') {
         if (room && room.over) { game.setBusy(false); return; }
+        if (skip) { toEnd(); break; }
         const seat = table.turn;
         if (seat === 0) { yourTurn(); return; }
         const act = (room && room.human(seat) && await humanAct(seat)) || null;
         if (room && room.over) continue;
-        if (!act) await pause(650 + Math.random() * 450);
+        if (!act) await wait(650 + Math.random() * 450);
         await perform(seat, act || decideKnack(table.view(seat), KNACK_TEMPERS[seat - 1]));
       }
       await finish();
@@ -352,22 +370,47 @@ globalThis.BJ = globalThis.BJ || {};
       await perform(0, move);
       await proceed();
     }
-    // Die Partie ist vorbei, wenn einer übrig ist oder kein Mensch mehr mitspielt.
-    const over = () => table.winner >= 0 || !table.active.some((s) => s === 0 || (room && room.seated(s)));
-    function conclude() {
+    // Spielt ohne Bewegung bis zum Ende der Partie. Das geht nur, wenn du raus bist.
+    function toEnd() {
+      for (;;) {
+        while (table.phase !== 'done') table.act(decideKnack(table.view(table.turn), KNACK_TEMPERS[table.turn - 1]));
+        conclude();
+        if (over()) break;
+        table.start();
+      }
+      skip = false;
+      jump(sightFor(0));
+    }
+    // Die Partie ist vorbei, wenn einer übrig ist und niemand mehr einsteigen kann.
+    const over = () => table.winner >= 0 && !asks.length;
+    // Stand des gemeinsamen Tischs zwischen zwei Runden
+    function keepBetween() {
       const end = over();
-      const { losers, draw } = table.result;
+      room.keep({ lives: end ? null : [...table.lives], dealer: table.dealer, round: null, fallen: table.fallen, returns: table.returns, asks: [...asks], rounds: end ? 0 : rounds });
+    }
+    function conclude() {
+      const { losers, draw, out } = table.result;
+      if (room) asks = out.filter((s) => table.canReturn(s) && (!s || room.seated(s)));
       record = false;
       rounds++;
-      const state = { lives: end ? null : [...table.lives], dealer: table.dealer, round: null };
-      if (room) { room.keep({ ...state, rounds: end ? 0 : rounds }); return; }
-      const now = losers.includes(0) ? 0 : save.streak + (draw ? 0 : 1);
+      if (room) { keepBetween(); return; }
+      const state = { lives: over() ? null : [...table.lives], dealer: table.dealer, fallen: table.fallen, round: null };
+      const now = losers.includes(0) ? 0 : save.streak + (draw || !table.hands[0].length ? 0 : 1); // Runden, in denen du zuschaust, zählen nicht.
       record = now > save.best && now > 1;
       Object.assign(save, state, { streak: now, best: max(save.best, now) });
       store();
     }
 
-    function resultText({ result: { kind, seat, scores, losers, out, swims, draw }, winner, over: end, lives: left }) {
+    function resultText({ result, winner, places, asks: open, back: again }) {
+      const parts = result ? roundText(result) : []; // Nach dem Neuladen beim Spielleiter fehlt die Runde, gefragt wird trotzdem.
+      for (const s of again) parts.push(s ? T`${upper(name(s))} steigt mit einem Herz wieder ein.` : T('Du steigst mit einem Herz wieder ein.'));
+      if (open.includes(0)) parts.push(T('Möchtest du einmal mit einem Herz wieder einsteigen?'));
+      else if (open.length) parts.push(open.length > 1 ? T`${upper(people(open))} überlegen noch, ob sie wieder einsteigen.` : T`${upper(people(open))} überlegt noch wegen des Wiedereinstiegs.`);
+      if (winner > 0) parts.push(T`${upper(name(winner))} gewinnt die Partie!`, T`Du hast den ${places[0]}. Platz.`);
+      else if (!winner) parts.push(T('Du gewinnst die Partie!'));
+      return parts.join(' ');
+    }
+    function roundText({ kind, seat, scores, losers, out, swims, draw }) {
       const parts = [];
       const hit = [...losers].sort((a, b) => a - b);
       if (kind !== 'shown') parts.push(T`${kind === 'fire' ? T('Feuer') : 'Knack'}! ${upper(name(seat))} ${seat ? T('hat') : T('hast')} ${kind === 'fire' ? T('drei Asse') : scoreText(RULES.knack)}.`);
@@ -385,22 +428,19 @@ globalThis.BJ = globalThis.BJ || {};
         if (swim.length) parts.push(`${upper(people(swim))} ${swimText(swim)}.`);
         if (gone.length) parts.push(`${upper(people(gone))} ${goneText(gone)}.`);
       }
-      if (winner >= 0) parts.push(winner ? T`${upper(name(winner))} gewinnt die Partie!` : T('Du gewinnst die Partie!'));
-      else if (end) parts.push(room ? T('Die Partie ist vorbei.') : T`Die Partie ist vorbei, du wirst ${T(['', '', 'Zweiter', 'Dritter', 'Vierter', 'Fünfter'][left.filter((n) => n >= 0).length + 1])}.`);
-      return parts.join(' ');
+      return parts;
     }
     async function finish() {
-      const last = sight; // Der Text wird nach einem Stilwechsel neu gebaut, auch wenn der Tisch schon zu ist.
-      const { result, over: end } = last;
-      const beaten = record;
+      const { result } = sight;
       acting = -1;
+      if (!result) { sum(); await ending(); return; }
       await wait(250);
       await reveal();
       for (const s of RIVALS) notes[s] = stage.hands[s].length ? BJ.scoreText(result.scores[s]) : '';
       const before = lives;
       lives = sight.lives;
       show();
-      say(() => `${resultText(last)}${beaten ? T(' Neuer Rekord!') : ''}${guest() ? (end ? T` ${room.hostName} startet die nächste Partie.` : T` ${room.hostName} startet die nächste Runde.`) : ''}`);
+      sum();
       const in0 = before[0] >= 0;
       const best = result.scores.indexOf(max(...result.scores));
       const lines = game.style().knack;
@@ -412,12 +452,108 @@ globalThis.BJ = globalThis.BJ || {};
       if (in0 && best === 0 && result.losers.length && !result.losers.includes(0)) talk(result.losers[0], 'lose', lines);
       await wait(600);
       home();
-      if (!guest()) {
-        live('kNext', end ? 'Neue Partie' : 'Nächste Runde');
-        $('kAfter').hidden = false;
-        $('kNext').focus({ preventScroll: true });
-      }
+      await ending();
+    }
+    // Schauen alle Menschen schon länger nur noch zu, geht es von selbst weiter.
+    const alone = ({ result }) => watching() && !(result && result.out.some((s) => !s || game.who(s).name));
+    // Die Meldung am Ende der Runde
+    function sum() {
+      const last = sight; // Der Text wird nach einem Stilwechsel neu gebaut, auch wenn der Tisch schon zu ist.
+      const beaten = record;
+      const host = guest() && !last.asks.length && !alone(last) ? room.hostName : '';
+      say(() => `${resultText(last)}${beaten ? T(' Neuer Rekord!') : ''}${host ? (last.over ? T` ${host} startet die nächste Partie.` : T` ${host} startet die nächste Runde.`) : ''}`);
+    }
+    // Nach der Abrechnung: erst fragen, wer wieder einsteigt, dann weiter.
+    async function ending() {
+      const here = table;
       game.setBusy(false);
+      if (!sight) return;
+      asking = sight.asks.includes(0);
+      show();
+      if (asking) $('kIn').focus({ preventScroll: true });
+      if (guest()) return;
+      if (asks.length) {
+        await questions();
+        if (!sight || table !== here || room.over) return;
+        keepBetween();
+        tell({ what: 'asked', seat: -1 });
+        asked(sightFor(0));
+      }
+      const last = sight;
+      if (last.over) skip = false;
+      if (alone(last)) {
+        for (let i = 0; i < 12 && !skip; i++) { await game.wait(200); if (sight !== last) return; }
+        nextRound();
+        return;
+      }
+      live('kNext', last.over ? 'Neue Partie' : 'Nächste Runde');
+      $('kEnd').hidden = !!room || !watching();
+      $('kAfter').hidden = false;
+      show();
+      $('kNext').focus({ preventScroll: true });
+    }
+    function nextRound() {
+      if (!skip) { startRound(); return; }
+      table.start();
+      toEnd();
+      finish();
+    }
+    // Alle haben geantwortet: neue Leben und, falls die Partie damit vorbei ist, das Ergebnis.
+    function asked(next) {
+      sight = next;
+      lives = next.lives;
+      asking = false;
+      sum();
+      show();
+      if (next.over) sound[next.winner ? 'push' : 'victory'](); else if (next.back.length) sound.win();
+    }
+    // Spielleiter: fragt alle zugleich, dich und die Mitspieler. Wer weg ist, schaut zu.
+    async function questions() {
+      const [here, net] = [table, room];
+      const open = new Map(); // Platz -> läuft, bis die Antwort da ist oder der Mitspieler weg
+      const decide = (seat, yes) => {
+        asks = asks.filter((s) => s !== seat);
+        if (yes) { table.comeback(seat); back.push(seat); }
+        keepBetween();
+        sight = { ...sight, asks: [...asks] };
+        sum();
+        show();
+      };
+      const ask = async (seat) => {
+        for (;;) {
+          const act = await net.wait(seat);
+          if (!act || table !== here) return;
+          if (typeof act.back === 'boolean') { decide(seat, act.back); return; }
+          net.refuse(seat);
+        }
+      };
+      askAll = () => {
+        for (const s of asks) {
+          if (!s || open.has(s) || !net.human(s)) continue;
+          open.set(s, null); // Das Fragen selbst kann wieder hierher führen.
+          open.set(s, ask(s).then(() => { open.delete(s); }));
+        }
+      };
+      askAll();
+      if (asks.includes(0)) {
+        const yes = await new Promise((done) => { answer = done; });
+        answer = null;
+        if (table !== here) return;
+        asking = false;
+        decide(0, yes);
+      }
+      while (open.size) await Promise.all(open.values());
+      askAll = null;
+      if (table === here) asks = [];
+    }
+    function reply(yes) {
+      if (!asking) return;
+      asking = false;
+      sound.tap();
+      if (!guest()) { answer(yes); return; }
+      sight = { ...sight, asks: sight.asks.filter((s) => s) };
+      show();
+      room.act({ back: yes });
     }
 
     // --- Gemeinsamer Tisch ---
@@ -432,15 +568,18 @@ globalThis.BJ = globalThis.BJ || {};
     // Was der Mitspieler auf Platz me sehen darf, mit ihm selbst auf Platz 0. Verdeckte Karten sind leer.
     function sightFor(me) {
       const { seat, list, by } = turner(me);
-      const { phase, turn: now, dealer, closer, open, hands, middle, deck, result, winner } = table;
+      const { turn: now, dealer, closer, open, hands, middle, deck, result, winner } = table;
+      const phase = table.phase === 'idle' ? 'done' : table.phase; // Nach dem Neuladen zwischen zwei Runden wird nur noch gefragt.
       const done = phase === 'done';
+      const end = done && over();
       return {
         phase, rounds, turn: seat(now), dealer: seat(dealer), closer: seat(closer), lives: by(table.lives), stock: deck.length,
         hands: by(hands.map((h, s) => (s === me || done || open.includes(s) ? packCards(h) : h.map(() => '')))),
         middle: phase === 'choose' ? ['', '', ''] : packCards(middle),
         noClose: phase === 'play' && closer < 0 && !table.can({ kind: 'close' }), // im ersten Zug
-        result: done ? { ...result, seat: seat(result.seat), scores: by(result.scores), losers: list(result.losers), out: list(result.out), swims: list(result.swims) } : null,
-        winner: seat(winner), over: done && over(),
+        asks: done ? list(asks) : [], back: done ? list(back) : [], places: by(table.lives.map((_, s) => table.place(s))),
+        result: done && result ? { ...result, seat: seat(result.seat), scores: by(result.scores), losers: list(result.losers), out: list(result.out), swims: list(result.swims) } : null,
+        winner: end ? seat(winner) : -1, over: end,
       };
     }
     function tell(ev) {
@@ -454,6 +593,7 @@ globalThis.BJ = globalThis.BJ || {};
       acting = -1;
       notes = next.closer > 0 ? { [next.closer]: 'Macht zu' } : {};
       $('kMessage').hidden = $('kAfter').hidden = true;
+      asking = false;
       build();
       Object.assign(scene.hand, park());
       show();
@@ -468,6 +608,7 @@ globalThis.BJ = globalThis.BJ || {};
         mine = false;
         own = mid = -1;
         const { ev, snap, view } = msg;
+        if (!snap && ev.what === 'asked' && sight.phase === 'done') { asked(view); game.setBusy(false); continue; }
         if (snap || (!sight.hands.length && ev.what !== 'start')) jump(view);
         else await play(ev, view);
         if (sight.phase === 'done') await finish();
@@ -485,13 +626,15 @@ globalThis.BJ = globalThis.BJ || {};
       Object.assign(scene.hand, { pose: 'rest', card: null }, park());
       const from = room ? (!guest() && room.state) || {} : save;
       const ready = from.lives && (room || okLives(from.lives));
-      mine = false;
+      mine = asking = skip = record = false;
+      asks = [];
+      back = [];
       own = mid = -1;
       rounds = (room && from.rounds) || 0;
-      table = guest() ? null : new Knack({ lives: ready ? from.lives : null, dealer: from.dealer ?? -1 });
+      table = guest() ? null : new Knack({ lives: ready ? from.lives : null, dealer: from.dealer ?? -1, fallen: from.fallen, returns: from.returns });
       lives = table ? [...table.lives] : Array(5).fill(RULES.lives);
       // Ein leerer Tisch, bis die erste Runde beginnt
-      sight = { phase: 'idle', rounds, turn: -1, dealer: -1, closer: -1, lives, stock: 0, hands: [], middle: [], result: null, winner: -1, over: false };
+      sight = { phase: 'idle', rounds, turn: -1, dealer: -1, closer: -1, lives, stock: 0, hands: [], middle: [], asks: [], back: [], places: null, result: null, winner: -1, over: false };
       notes = {};
       acting = -1;
       build();
@@ -502,12 +645,14 @@ globalThis.BJ = globalThis.BJ || {};
       if (room) room.snapshot = (me) => ({ view: sightFor(me) });
       const again = from.round && table.revive(from.round);
       if (!room && (damaged || (from.round && !again))) { recover(); return; }
-      if (!again) { startRound(); return; }
-      // Die Runde, die beim Schließen offen war, geht weiter.
+      if (room && ready && !again) asks = (from.asks || []).filter((s) => table.canReturn(s));
+      if (!again && !asks.length) { startRound(); return; }
+      // Was beim Schließen offen war, geht weiter: die Runde oder die Frage, wer wieder einsteigt.
       game.setBusy(true);
       jump(sightFor(0));
-      tell({ what: 'back', seat: -1 });
-      proceed();
+      const on = () => { tell({ what: 'back', seat: -1 }); if (again) proceed(); else finish(); };
+      if (!room) { on(); return; }
+      room.ready.then(() => { if (room === net) on(); });
     }
     // Der Spielstand passte nicht zusammen: Es geht mit dem weiter, was noch stimmt.
     function recover() {
@@ -524,18 +669,23 @@ globalThis.BJ = globalThis.BJ || {};
     // Gibt zurück, ob der Tisch offen war. Die offene Runde steht im Spielstand.
     function close() {
       if (!sight) return false;
-      mine = false;
-      room = table = sight = null;
+      mine = asking = skip = false;
+      room = table = sight = askAll = answer = null;
       Object.assign(scene, { cards: [], guests: null, deckCount: 52 });
       return true;
     }
 
     for (const [id, kind] of Object.entries({ kKeep: 'keep', kOther: 'other', kSwap: 'swap', kAll: 'all', kPush: 'push', kClose: 'close' })) $(id).onclick = () => act(kind);
+    $('kIn').onclick = () => reply(true);
+    $('kWatch').onclick = () => reply(false);
+    $('kSkip').onclick = () => { skip = true; sound.tap(); show(); };
+    $('kEnd').onclick = () => { if (!$('kAfter').hidden) { $('kAfter').hidden = true; skip = true; nextRound(); } };
     $('kNext').onclick = () => { if (!$('kAfter').hidden) { $('kAfter').hidden = true; startRound(); } };
 
     // Nach Stilwechsel oder neuer Fenstergröße
     function refresh(moved) {
       if (!sight) return;
+      if (askAll) askAll(); // Wer wieder da ist, darf noch antworten.
       if (moved) {
         seatGuests();
         settle();

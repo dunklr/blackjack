@@ -340,10 +340,12 @@ test('Knack: eine ganze Partie mit Neuladen, alle sehen dieselben Leben, fremde 
   let over = false;
   let rounds = 0;
   for (; rounds < 40 && !over; rounds++) {
-    await until(all, async () => { for (const g of all) await tap(g, PAGES.knack.play); return ends(); }, 2500);
+    // Eva und Max steigen wieder ein, Tom schaut zu.
+    await until(all, async () => { for (const g of all) await tap(g, g === b ? [...PAGES.knack.play, 'kWatch'] : [...PAGES.knack.play, 'kIn']); return ends(); }, 2500);
     over = await h.text('kNext') === 'Neue Partie';
-    const { lives } = await state(h, 'knack');
-    if (!over) assert.deepEqual(await Promise.all(all.map(mine)), [0, 1, 2].map((s) => (lives[s] < 0 ? 'raus' : lives[s] ? String(lives[s]) : 'schwimmt')));
+    const { lives, fallen } = await state(h, 'knack');
+    const place = (s) => 6 - fallen.slice(0, fallen.findIndex((l) => l.includes(s)) + 1).flat().length;
+    if (!over) assert.deepEqual(await Promise.all(all.map(mine)), [0, 1, 2].map((s) => (lives[s] < 0 ? `${place(s)}. Platz` : lives[s] ? String(lives[s]) : 'schwimmt')));
     else assert.equal(lives, null);
     assert.equal(await a.text('kBest'), await h.text('kBest'));
     assert.match(await say(a, PAGES.knack), over ? /Max startet die nächste Partie/ : /Max startet die nächste Runde/);
@@ -370,6 +372,74 @@ test('Knack: eine ganze Partie mit Neuladen, alle sehen dieselben Leben, fremde 
     assert.equal(typeof v.stock, 'number');
   }
   assert.equal(await h.saved('knack'), null, 'Der eigene Spielstand bleibt unberührt');
+  await clean(all);
+});
+
+test('Knack: Wer ausscheidet, wird einmal gefragt, ob er mit einem Herz wieder einsteigt', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'Eva', [h]);
+  const b = await guest(wires, code, 'Tom', [h, a]);
+  const all = [h, a, b];
+  await pickGame(h, 'knack');
+  await h.press('fGo');
+  await until(all, async () => (await Promise.all(all.map(look))).every((s) => s.view === 'knack'));
+  // Setzt beim Spielleiter eine Lage: Ein Computer hat zugemacht, alle anderen haben noch einen Zug.
+  const deck = ['7', '8', '9', '10', 'B', 'D', 'K', 'A'].flatMap((r) => ['schellen', 'herz', 'laub', 'eichel'].map((s) => s + r));
+  const back = async () => { await h.reload(); await h.press('withFriends'); await h.press('fBack'); await until(all, async () => /fortsetzen/.test(await h.text('fGo'))); await h.press('fGo'); };
+  const craft = async (lives, hands, closer, returns = [0, 0, 0, 0, 0], turn = 0) => {
+    const middle = ['schellen7', 'laub9', 'eichel8'];
+    const full = hands.map((t) => (t ? t.split(' ') : []));
+    const round = { phase: 'play', turn, pushes: 0, turns: 9, closer, open: [], hands: full, known: [[], [], [], [], []], middle, other: [], gone: [], deck: deck.filter((c) => !middle.includes(c) && !full.flat().includes(c)) };
+    await h.page.evaluate((k) => {
+      const t = window.__peek('siebzehn-und-vier-tisch');
+      t.states.knack = k;
+      localStorage.setItem('siebzehn-und-vier-tisch', JSON.stringify(t));
+      Storage.prototype.setItem = () => {};
+    }, { lives, dealer: lives.findLastIndex((n) => n >= 0), round, rounds: 5, fallen: [lives.flatMap((n, s) => (n < 0 ? [s] : []))], returns });
+    await back();
+  };
+  const push = (done) => until(all, async () => { for (const g of all) await tap(g, ['kPush']); return done(); });
+  const shown = async (g, text) => text.test(await say(g, PAGES.knack)) && g.shown('kMessage');
+  const LAST = 'schellenA schellenK schellen9';
+
+  // Max und Eva scheiden zugleich aus. Max steigt wieder ein, Eva nicht, Tom wird nicht gefragt.
+  await craft([0, 0, 2, -1, 3], ['herz7 laub8 eichel9', 'herz9 laub7 eichel7', 'herzA herzK laub10', '', LAST], 4);
+  await push(async () => await h.shown('kIn') && await a.shown('kIn'));
+  assert.equal(await b.shown('kIn'), false);
+  assert.match(await say(b, PAGES.knack), /überlegen noch, ob sie wieder einsteigen/);
+  assert.equal(await h.shown('kAfter'), false, 'erst antworten alle');
+  await a.press('kWatch');
+  await until(all, () => shown(h, /wieder einsteigen\?$/));
+  await back(); // Der Spielleiter lädt neu: Die offene Frage kommt wieder.
+  await until(all, () => h.shown('kIn'));
+  await until(all, async () => { if (await a.shown('kWatch')) await a.press('kWatch'); return !(await a.shown('kWatch')); });
+  await h.press('kIn');
+  await until(all, () => h.shown('kAfter'));
+  await until(all, async () => await shown(a, /Max steigt mit einem Herz wieder ein\./) && await shown(b, /Max steigt/));
+  assert.deepEqual((await state(h, 'knack')).lives, [1, -1, 2, -1, 3]);
+  assert.deepEqual([await a.text('kLives'), await h.page.evaluate(() => document.querySelectorAll('#kLives .heart:not(.empty)').length)], ['4. Platz', 1]);
+
+  // Nur Max bleibt übrig: Eva wird erst gefragt, dann geht es weiter.
+  const two = ['herzA herzK laub10', 'herz9 laub7 eichel7', '', '', ''];
+  await craft([3, 0, -1, -1, -1], two, 0, undefined, 1);
+  await push(() => a.shown('kIn'));
+  await until(all, () => shown(h, /Eva überlegt noch wegen des Wiedereinstiegs\.$/));
+  assert.doesNotMatch(await say(h, PAGES.knack), /gewinn/);
+  await a.press('kIn');
+  await until(all, () => h.shown('kAfter'));
+  assert.deepEqual([(await state(h, 'knack')).lives, await h.text('kNext')], [[3, 1, -1, -1, -1], 'Nächste Runde']);
+  // Lehnt Eva ab oder war sie schon einmal wieder dabei, ist die Partie vorbei.
+  for (const returns of [undefined, [0, 1, 0, 0, 0]]) {
+    await craft([3, 0, -1, -1, -1], two, 0, returns, 1);
+    await push(async () => await a.shown('kWatch') || await h.shown('kAfter'));
+    assert.equal(await a.shown('kWatch'), !returns);
+    if (!returns) await a.press('kWatch');
+    await until(all, () => h.shown('kAfter'));
+    await until(all, () => shown(a, /Max gewinnt die Partie! Du hast den 2\. Platz\. Max startet die nächste Partie\.$/));
+    assert.match(await say(h, PAGES.knack), /Du gewinnst die Partie!$/);
+    assert.deepEqual([(await state(h, 'knack')).lives, await h.text('kNext')], [null, 'Neue Partie']);
+  }
   await clean(all);
 });
 
