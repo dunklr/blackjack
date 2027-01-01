@@ -86,13 +86,13 @@ Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner be
 
 ### Mau Mau
 
-Mit 52 Karten gegen alle vier Gegner, nach Hausregeln, jeder bekommt fünf. Es passt gleiche Farbe oder gleicher Wert, wer zuerst keine Karten mehr hat, gewinnt die Runde. Wer nicht legen kann oder will, zieht eine Karte und darf danach noch legen, was passt. Gezählt wird die Serie von Runden, die du nicht verlierst, die längste ist der Rekord.
+Mit 52 Karten gegen alle vier Gegner, nach Hausregeln, jeder bekommt fünf. Es passt gleiche Farbe oder gleicher Wert, wer zuerst keine Karten mehr hat, gewinnt die Runde, die anderen spielen weiter, bis nur noch einer Karten hat. Wer nicht legen kann oder will, zieht eine Karte und darf danach noch legen, was passt. Gezählt wird die Serie von Runden, die du nicht verlierst, die längste ist der Rekord.
 
 - **7:** Der Nächste zieht zwei. Legt er eine 7 darauf, zieht der Übernächste vier und so weiter. Ein Bube geht auf eine offene 7 nicht.
 - **8:** Der Nächste setzt aus.
 - **Bube:** passt sonst immer, auch auf einen Buben. Man wünscht sich eine Farbe oder wechselt die Richtung, dann zählt die Farbe des Buben.
 - **Mau:** Knopf **Mau!** vor der vorletzten Karte oder bis zu drei Sekunden danach. Wer es vergisst, zieht eine Karte. Auch die Gegner vergessen es, je nach Figur bei 3 bis 14 Prozent (`forget` in `js/maumau.js`).
-- **Ende:** Übrige Karten zählen Punkte (Bube 20, Ass 11, König, Dame und 10 je 10, sonst der Wert). Wer die meisten hat, verliert die Runde und beginnt die nächste.
+- **Ende:** Wer als Letzter Karten hat, verliert die Runde und beginnt die nächste. Die letzte Karte wirkt auf den Nächsten, der noch mitspielt, auch ein Farbwunsch. Zu zweit ist man nach der eigenen 8 gleich wieder dran. Bist du fertig, spielen die Gegner den Rest schneller aus.
 
 Die Hausregeln stehen gesammelt in `MAU_RULES` in `js/maumau.js`. Auch hier bekommen die Gegner nur `view()`.
 
@@ -149,7 +149,7 @@ Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim
 | `js/poker.js` | Poker: Blattwert, Setzrunden, Nebentöpfe und Gegner, ohne Grafik |
 | `js/arsch.js` | Arschloch: Hausregeln, Tausch, Plätze und Gegner, ohne Grafik |
 | `js/arschtable.js` | Arschloch: Ablauf, Bedienung, Serie und Rekord |
-| `js/maumau.js` | Mau Mau: Hausregeln, Punkte und Gegner, ohne Grafik |
+| `js/maumau.js` | Mau Mau: Hausregeln, Reihenfolge und Gegner, ohne Grafik |
 | `js/maumautable.js` | Mau Mau: Ablauf, Bedienung, Serie und Rekord |
 | `js/luegen.js` | Lügen: Regeln und Gegner, ohne Grafik |
 | `js/luegentable.js` | Lügen: Ablauf, Bedienung, Serie und Rekord |

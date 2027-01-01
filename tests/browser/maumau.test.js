@@ -129,17 +129,53 @@ test('Bube: Farbe wünschen oder Richtung wechseln', async () => {
   await clean(b);
 });
 
-test('Gewinnen mit zweimal Tippen: Serie und Rekord, der mit den meisten Punkten beginnt', async () => {
-  const g = await begin(save(['herzB'], 'laubK'));
-  await tap(g, 'Herz Bube');
-  await tap(g, 'Herz Bube');
+test('Fertig mit zweimal Tippen: Die Gegner spielen zu Ende, der Letzte verliert und beginnt', async () => {
+  const g = await begin(save(['herz9'], 'laub9'));
+  await tap(g, 'Herz Neun');
+  await tap(g, 'Herz Neun');
+  await g.until(() => g.shown('mRest'));
+  await g.until(async () => (await g.text('mMessage')) === 'Du bist fertig: 1. Platz.');
+  assert.equal(await g.text('mRole'), '1. Platz');
+  // Mittendrin neu laden: Der Platz bleibt.
+  await g.reload();
+  await g.open('mau');
+  await g.until(() => g.shown('mRest'));
+  assert.deepEqual((await g.saved('mau')).round.out.slice(0, 1), [0]);
+  await g.press('mSkip');
+  assert.ok(!(await g.shown('mRest')));
   await g.until(() => g.shown('mAfter'));
-  assert.equal(await g.text('mMessage'), 'Mau Mau! Du gewinnst. Anselm und der Tod verlieren mit 19 Punkten. Neuer Rekord!');
+  assert.match(await g.text('mMessage'), /^Du gewinnst\. .+ verliert\. Neuer Rekord!$/);
   const s = await g.saved('mau');
-  assert.deepEqual([s.streak, s.best, s.starter, s.round], [3, 3, 2, null]);
+  assert.deepEqual([s.streak, s.best, s.round], [3, 3, null]);
+  assert.ok(s.starter > 0);
   await g.press('mNext');
   await ready(g);
+  assert.ok(!(await g.shown('mRest')));
   assert.equal((await g.saved('mau')).rounds, 4);
+  await clean(g);
+});
+
+test('Wer als Letzter Karten hat, verliert, auch wenn er schon fast fertig war', async () => {
+  const g = await begin(save(['herz8', 'herz9', 'laubK'], 'herzK', { others: [[], ['herz3'], [], []], out: [3, 1, 4] }));
+  await g.press('mMau');
+  await lay(g, 'Herz Acht'); // Zu zweit ist man danach wieder dran.
+  await ready(g);
+  assert.equal((await g.saved('mau')).round.turn, 0);
+  await g.press('mDraw');
+  for (let i = 0; i < 60 && !(await g.shown('mAfter')); i++) { await ready(g); if (!(await g.shown('mAfter'))) await g.press('mDraw'); }
+  assert.match(await g.text('mMessage'), /gewinnt\. Du verlierst\.$/);
+  const s = await g.saved('mau');
+  assert.deepEqual([s.streak, s.starter], [0, 0]);
+  await clean(g);
+});
+
+test('Der letzte Bube braucht noch eine Wahl, solange andere spielen', async () => {
+  const g = await begin(save(['herzB'], 'laubK'));
+  await tap(g, 'Herz Bube');
+  assert.ok(await g.shown('mSuits'));
+  await g.page.evaluate(() => document.querySelector('#mSuits [data-suit=laub]').click());
+  await g.until(async () => (await g.saved('mau')).round.out.includes(0));
+  assert.equal((await g.saved('mau')).round.wish, 'laub');
   await clean(g);
 });
 
@@ -199,6 +235,33 @@ test('Beschädigter Spielstand: Hinweis, Serie und Rekord bleiben', async () => 
     assert.deepEqual([s.streak, s.best], [2, 2]);
     await clean(g);
   }
+});
+
+test('Viele Karten: am Handy ab zehn in zwei Reihen, jede bleibt lesbar und antippbar, am PC eine Reihe', async () => {
+  const many = ['laubB', ...deck.filter((c) => !dull.flat().includes(c) && c !== 'laubB')];
+  const look = (g) => g.page.evaluate(() => {
+    const list = [...document.querySelectorAll('#mCards .pick')].map((b) => b.getBoundingClientRect());
+    const u = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || parseFloat(getComputedStyle(document.body).getPropertyValue('--u'));
+    const hit = [...document.querySelectorAll('#mCards .pick')].filter((b) => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + Math.min(r.width / 2, 8 * u), r.top + 16 * u); return e !== b; }).length;
+    const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width ? [r.left, r.top, r.right, r.bottom] : null; };
+    return { u, hit, rows: [...new Set(list.map((r) => Math.round(r.top)))].length, off: list.filter((r) => r.left < 0 || r.right > innerWidth || r.top + 24 * u > innerHeight).length, thin: Math.min(...list.map((r) => r.width)) / u, cards: [Math.min(...list.map((r) => r.left)), Math.min(...list.map((r) => r.top)), Math.max(...list.map((r) => r.right)), Math.max(...list.map((r) => r.bottom))], buttons: box('mTurn'), info: box('mInfo') };
+  });
+  for (const size of [{ width: 360, height: 640 }, phone, { width: 874, height: 402 }, { width: 667, height: 375 }]) {
+    for (const n of [9, 10, 15, 20]) {
+      const g = await begin(save(many.slice(0, n), 'eichelA'), { size, scale: 3, touch: true });
+      const s = await look(g);
+      const what = `${size.width}x${size.height}, ${n} Karten ${JSON.stringify(s)}`;
+      assert.equal(s.rows, n < 10 ? 1 : 2, what);
+      assert.deepEqual([s.off, s.hit], [0, 0], what);
+      if (n >= 10) assert.ok(s.thin >= 14, what);
+      const [[l, t, r, b], [L, T, R, B]] = [s.cards, s.buttons];
+      assert.ok(r <= L || b <= T || l >= R || t >= B, `Knöpfe frei, ${what}`);
+      await clean(g);
+    }
+  }
+  const pc = await begin(save(many.slice(0, 15), 'eichelA'), { size: { width: 1280, height: 800 } });
+  assert.equal((await look(pc)).rows, 1);
+  await clean(pc);
 });
 
 test('Zwanzig Karten auf der Hand passen in jedem Format nebeneinander', async () => {

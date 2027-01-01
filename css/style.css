@@ -170,11 +170,11 @@ footer > * { pointer-events: auto; }
 body:not(.narrow) .message { position: fixed; left: 50%; bottom: calc(100% - var(--horizon) * var(--u)); transform: translateX(-50%); width: max-content; max-width: min(92vw, calc(100vw - 2 * max(var(--clear-left), var(--clear-right)))); }
 .narrow #bets .btn { padding-inline: calc(4 * var(--u)); }
 /* Im Querformat stehen die Knöpfe unten rechts übereinander, damit sie die Karten in der Mitte nicht verdecken. */
-body:not(.narrow) :is(#moves, #bets, #pTurn, #pAfter, #sTurn, #sAfter, #aTurn, #aAfter, #mTurn, #mAfter, #lTurn, #lAfter, #kTurn, #kAfter) {
+body:not(.narrow) :is(#moves, #bets, #pTurn, #pAfter, #sTurn, #sAfter, #aTurn, #aAfter, #mTurn, #mRest, #mAfter, #lTurn, #lAfter, #kTurn, #kAfter) {
   position: fixed; right: var(--clear-right); bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom, 0px));
   display: flex; flex-flow: column; align-items: stretch; justify-content: flex-end; gap: calc(4 * var(--u));
 }
-body:not(.narrow) :is(#moves, #bets, #sTurn, #sAfter, #aTurn, #aAfter, #mTurn, #mAfter, #lTurn, #lAfter, #kTurn, #kAfter, #pAfter) .btn { padding-inline: calc(5 * var(--u)); }
+body:not(.narrow) :is(#moves, #bets, #sTurn, #sAfter, #aTurn, #aAfter, #mTurn, #mRest, #mAfter, #lTurn, #lAfter, #kTurn, #kAfter, #pAfter) .btn { padding-inline: calc(5 * var(--u)); }
 /* Die Meldung unten in der Mitte lässt auf beiden Seiten so viel Platz, wie „Nächste Runde“ braucht. */
 body:not(.narrow) :is(#sMessage, #aMessage, #mMessage, #lMessage, #kMessage) { max-width: calc(100vw - 2 * (max(66 * var(--u), 112px) + 6 * var(--u) + var(--clear-right))); }
 /* Drei übereinander reichen am PC bis an die Schrift unter den Deckeln, darum steht „6 zur 1“ links daneben. */
@@ -310,6 +310,7 @@ body:not(.narrow) #pRaises { grid-template-columns: 1fr 1fr; }
 /* Arschloch */
 #aInfo, #mInfo { position: absolute; transform: translateX(-50%); width: max-content; max-width: calc(180 * var(--u)); line-height: 1; text-align: center; color: #f7d777; pointer-events: none; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
 body:not(.narrow) :is(#aInfo, #mInfo) { max-width: calc(72 * var(--u)); }
+#mInfo.beside { max-width: calc(50 * var(--u)); } /* zwei Kartenreihen im Hochformat: links neben den Stapeln */
 #aInfo.warn, #mInfo.warn { color: #ff8a70; }
 #aRole, #aStreak, #aBest, #mRole, #mStreak, #mBest { line-height: 1; }
 .pick { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }

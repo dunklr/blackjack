@@ -7,6 +7,7 @@ globalThis.BJ = globalThis.BJ || {};
   const KEY = 'siebzehn-und-vier-maumau';
   const NAMES = { 2: 'Zwei', 3: 'Drei', 4: 'Vier', 5: 'Fünf', 6: 'Sechs', 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', B: 'Bube', D: 'Dame', K: 'König', A: 'Ass' };
   const LIFT = 8;
+  const TWO_ROWS = 10; // ab so vielen Karten liegen sie am Handy in zwei Reihen
   const HEAP = 4; // so viele abgelegte Karten sind zu sehen
   const LATE = 3000; // So lange kannst du Mau noch nachholen.
   const TRIP = 1500; // Zuschlag für Mitspieler: Bewegung und Weg durchs Netz
@@ -17,7 +18,13 @@ globalThis.BJ = globalThis.BJ || {};
 
   // game liefert Bühne, Bewegung und Anzeigen aus main.js.
   function mauTable(game) {
-    const { scene, tween, wait, hush, live, sheet, place, load, keep: write } = game;
+    const { scene, hush, live, sheet, place, load, keep: write } = game;
+    // Haben alle Menschen am Tisch ihre Karten los, spielen die Gegner den Rest schneller aus.
+    const among = () => !!sight && sight.phase === 'play' && sight.counts.every((n, seat) => !n || (seat && !game.who(seat).name));
+    let skip = false; // Du willst gleich das Ergebnis sehen
+    const pace = () => (!among() ? 1 : skip ? 0.01 : 0.4);
+    const tween = (obj, to, ms) => game.tween(obj, to, ms * pace());
+    const wait = (ms) => game.wait(ms * pace());
     let active = false;
     let table = null; // die Regeln, null bei einem Gast
     let sight = null; // was du gerade siehst
@@ -60,29 +67,52 @@ globalThis.BJ = globalThis.BJ || {};
       record = false;
       if (room) {
         shared = { rounds: shared.rounds + 1 };
-        room.keep({ ...shared, starter: last[0], round: null });
+        room.keep({ ...shared, starter: last, round: null });
         return;
       }
-      const streak = last.includes(0) ? 0 : save.streak + 1;
+      const streak = last === 0 ? 0 : save.streak + 1;
       record = streak > save.best && streak > 1;
-      Object.assign(save, { starter: last[0], rounds: save.rounds + 1, round: null, streak, best: Math.max(save.best, streak) });
+      Object.assign(save, { starter: last, rounds: save.rounds + 1, round: null, streak, best: Math.max(save.best, streak) });
       store();
     }
 
     // Was Platz me sehen darf, mit ihm selbst auf Platz 0
     function sightFor(me) {
       const t = turner(me);
-      const { phase, turn, dir, wish, due, drew, owed, hands, stock: left, pile, result } = table;
+      const { phase, turn, dir, wish, due, drew, owed, out, hands, stock: left, pile, result } = table;
       return {
-        phase, dir, wish, due, drew, turn: t.seat(turn), owed: t.seat(owed), rounds: room ? shared.rounds : save.rounds,
+        phase, dir, wish, due, drew, turn: t.seat(turn), owed: t.seat(owed), out: t.list(out), rounds: room ? shared.rounds : save.rounds,
         hand: packCards(hands[me]), counts: t.by(hands.map((h) => h.length)), pile: packCards(pile.slice(-HEAP)), stock: left.length,
-        open: result && t.by(hands.map(packCards)), result: result && { winner: t.seat(result.winner), points: t.by(result.points), last: t.list(result.last) },
+        open: result && t.by(hands.map(packCards)), result: result && { winner: t.seat(result.winner), last: t.seat(result.last) },
       };
     }
 
     // --- Plätze auf dem Tisch ---
     const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'mSeats', plateId: 'mSeat', noteId: 'mNote' });
-    const { rowY, stepOf, handSpot, rivalSpot, park } = cardRow(scene, 116); // Die Knöpfe beim Buben sind breiter.
+    const row = cardRow(scene, 116); // Die Knöpfe beim Buben sind breiter.
+    const { rivalSpot } = row;
+    // Am Handy liegen viele Karten in zwei Reihen. Die untere verdeckt die obere, Zahl und Farbe schauen aber immer heraus.
+    const phone = () => matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 600;
+    const split = (n) => n >= TWO_ROWS && phone();
+    const perRow = (n) => (split(n) ? Math.ceil(n / 2) : n);
+    // Hochkant rücken zwei Reihen bis an den Stapel heran, der Hinweis steht dann links neben den Stapeln.
+    const rowY = (n) => {
+      const { L } = scene;
+      if (!split(n) || L.wide) return row.rowY();
+      // Auf kleinen Handys noch etwas höher, damit die Farbwahl beim Buben Zahl und Farbe der unteren Reihe frei lässt.
+      return Math.min(row.rowY(), L.boardY + CARD_H + 3, Math.max(L.boardY + 36, L.H - Math.ceil(162 / L.u) - 50));
+    };
+    const rowGap = (n) => { const { L } = scene; return Math.max(24, Math.min(30, L.H - (L.wide ? 4 : L.foot + 8) - CARD_H - rowY(n))); };
+    const stepOf = (n) => row.stepOf(perRow(n));
+    const inFront = (i, n) => i >= perRow(n);
+    const handSpot = (i, n) => {
+      const per = perRow(n);
+      return { x: row.handSpot(i % per, per).x, y: rowY(n) + (inFront(i, n) ? rowGap(n) : 0) };
+    };
+    const park = (n) => {
+      const at = row.park(perRow(n));
+      return split(n) && !scene.L.wide ? { x: at.x, y: at.y + rowY(n) + rowGap(n) - row.rowY() } : at;
+    };
     const stockSpot = (i) => ({ x: scene.L.cx - 36, y: scene.L.boardY - i });
     // Jede Karte liegt etwas versetzt auf der vorigen.
     const heapSpot = (c) => ({ x: scene.L.cx + 5 + [0, 2, -2, 1, -1][c.at % 5], y: scene.L.boardY + [0, 1, 2, 0, 1][c.at % 5] });
@@ -124,7 +154,10 @@ globalThis.BJ = globalThis.BJ || {};
     const rules = () => ({ top: topCard(), wish: sight.wish, due: sight.due });
     const cardOf = (key) => readCards([key])[0];
     const usable = (key) => mauFits(RULES, cardOf(key), rules());
-    const asks = (key) => !!key && cardOf(key).rank === RULES.wild && sight.hand.length > 1;
+    const asks = (key) => !!key && cardOf(key).rank === RULES.wild && (sight.hand.length > 1 || sight.counts.filter((n) => n).length > 2);
+    // Wer übrig bleibt, hat den letzten Platz.
+    const placed = (seat) => sight.phase === 'done' || sight.out.includes(seat);
+    const placeText = (seat) => T`${(sight.out.indexOf(seat) + 1) || 5}. Platz`;
     // Farbzeichen wie auf den Karten im jetzigen Stil. Die Zeichen sind verschieden groß,
     // darum zählt beim Mitten nur, was wirklich gezeichnet ist. Doppelt so fein, damit auch halbe Punkte aufgehen.
     const FIELD = 23;
@@ -151,15 +184,15 @@ globalThis.BJ = globalThis.BJ || {};
     }
     function show() {
       const { L } = scene;
-      const { phase, result, counts } = sight;
+      const { phase, counts, out } = sight;
       const done = phase === 'done';
-      $('mRole').textContent = done ? T`${result.points[0]} Punkte` : cardsText(own.length);
+      $('mRole').textContent = placed(0) ? placeText(0) : cardsText(own.length);
       $('mStreak').textContent = room ? T`Tisch ${room.code}` : T`Serie ${save.streak}`;
       $('mBest').textContent = room ? T`Runde ${sight.rounds + (done ? 0 : 1)}` : T`Rekord ${save.best}`;
       for (const seat of RIVALS) {
         showPlate(seat, {
-          hidden: false, parts: [done ? (result.winner === seat ? T('gewinnt') : T`${result.points[seat]} Punkte`) : cardsText(counts[seat])],
-          active: sight.turn === seat, folded: false,
+          hidden: false, parts: [placed(seat) ? placeText(seat) : cardsText(counts[seat])],
+          active: sight.turn === seat, folded: !done && out.includes(seat),
         });
         showNote(seat, notes[seat], Math.min(L.boardY - 13, L.dealerY + CARD_H - 9));
       }
@@ -168,7 +201,9 @@ globalThis.BJ = globalThis.BJ || {};
       $('mInfo').textContent = info;
       $('mInfo').classList.toggle('warn', mine && sight.due > 0);
       if (L.wide) place($('mInfo'), L.cx + 104, L.boardY + 12);
-      else place($('mInfo'), L.cx, rowY() - 13);
+      else if (split(own.length)) place($('mInfo'), (L.cx - 38) / 2, Math.max(L.boardY + 4, L.dealerY + CARD_H + 3));
+      else place($('mInfo'), L.cx, rowY(own.length) - 13);
+      $('mInfo').classList.toggle('beside', !L.wide && split(own.length));
       const sign = $('mSign');
       sign.hidden = done || !heap.length;
       if (!sign.hidden) {
@@ -184,6 +219,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
     function showControls() {
       const open = mine || sent;
+      $('mRest').hidden = !!room || skip || !among();
       $('mTurn').hidden = !open;
       $('mCards').hidden = !mine;
       for (const c of own) Object.assign(c, { dim: mine && !usable(c.key), lift: mine && picked === c.key ? LIFT : 0 });
@@ -212,10 +248,14 @@ globalThis.BJ = globalThis.BJ || {};
         b.setAttribute('aria-label', T`${T(suitName(cardOf(key).suit))} ${T(NAMES[cardOf(key).rank])}`);
         b.setAttribute('aria-pressed', picked === key);
         b.onclick = () => pick(key);
-        const s = handSpot(i, own.length);
-        place(b, s.x, s.y - LIFT);
-        b.style.width = `${(i < own.length - 1 ? stepOf(own.length) : CARD_W) * u}px`;
-        b.style.height = `${(CARD_H + LIFT) * u}px`;
+        const n = own.length;
+        const s = handSpot(i, n);
+        // In zwei Reihen gehört jeder Reihe nur, was von ihr zu sehen ist.
+        const front = inFront(i, n);
+        const top = front && picked !== key ? 0 : LIFT;
+        place(b, s.x, s.y - top);
+        b.style.width = `${(i < n - 1 && i !== perRow(n) - 1 ? stepOf(n) : CARD_W) * u}px`;
+        b.style.height = `${((split(n) && !front ? rowGap(n) : CARD_H) + top) * u}px`;
         return b;
       }));
     }
@@ -347,7 +387,7 @@ globalThis.BJ = globalThis.BJ || {};
     async function play(ev, next) {
       const { what, seat } = ev;
       notes = {};
-      if (what !== 'start') note('');
+      if (what !== 'start') quiet();
       if (seat > 0) { scene.speaker = game.who(seat).figure; if (what !== 'pass') scene.talkUntil = performance.now() + 300; }
       if (what === 'start') { await deal(next); return; }
       if (what === 'play') await toHeap(ev, next);
@@ -362,6 +402,8 @@ globalThis.BJ = globalThis.BJ || {};
       }
       if (what === 'forgot' || (what === 'mau' && !seat)) { sent = false; showControls(); }
     }
+    // Ohne Ansage steht dort nichts, oder dass du schon fertig bist.
+    const quiet = () => note(sight && sight.out.includes(0) ? () => T`Du bist fertig: ${placeText(0)}.` : '');
     function shout(seat, text) {
       if (!seat) { note(() => T`Du: „${text}“`); return; }
       notes[seat] = text;
@@ -414,10 +456,12 @@ globalThis.BJ = globalThis.BJ || {};
       if (!left) shout(seat, 'Mau Mau!');
       else if (loud) shout(seat, 'Mau!');
       if (!seat && (loud || !left)) sent = false;
+      if (!seat) skip = false;
+      if (!seat && !left && sight.phase === 'play') { if (sight.out[0] === 0) { sound.blackjack(); scene.hand.pose = 'fist'; } else sound.push(); }
       if (skipped > 0) notes[skipped] = 'Setzt aus';
       if (skipped === 0) { note('Du setzt aus.'); sound.push(); }
       show();
-      await wait(skipped >= 0 || turned || sight.wish || loud ? 550 : 160);
+      await wait(skipped >= 0 || turned || sight.wish || loud || !left ? 550 : 160);
     }
     async function fromStock({ seat, n, mixed, what }, next) {
       if (mixed) { // Der Ablagestapel wandert neu gemischt zurück.
@@ -450,7 +494,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     async function finish() {
-      const { winner, points, last } = sight.result;
+      const { winner, last } = sight.result;
       // Alle zeigen, was sie noch haben.
       for (const seat of RIVALS) theirs[seat].forEach((c, i) => { c.key = sight.open[seat][i]; });
       await turnUp(theirs.flat());
@@ -459,15 +503,13 @@ globalThis.BJ = globalThis.BJ || {};
       const beaten = record;
       const name = (seat) => (seat ? game.called(seat) : T('du'));
       note(() => {
-        const first = winner ? T`${upper(name(winner))} gewinnt.` : T('Mau Mau! Du gewinnst.');
-        const loser = last.includes(0) ? T` Du verlierst mit ${points[0]} Punkten.` : ` ${last.length > 1 ? T`${upper(last.map(name).join(T(' und ')))} verlieren mit ${points[last[0]]} Punkten.` : T`${upper(name(last[0]))} verliert mit ${points[last[0]]} Punkten.`}`;
-        return `${first}${loser}${beaten ? T(' Neuer Rekord!') : ''}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
+        const first = winner ? T`${upper(name(winner))} gewinnt.` : T('Du gewinnst.');
+        const you = winner && last ? T` Du hast den ${sight.out.indexOf(0) + 1}. Platz.` : '';
+        const loser = last ? ` ${T`${upper(name(last))} verliert.`}` : T(' Du verlierst.');
+        return `${first}${you}${loser}${beaten ? T(' Neuer Rekord!') : ''}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
       });
-      if (!winner) { sound.blackjack(); scene.hand.pose = 'fist'; talk(last[0], 'lose', game.style().mau); }
-      else {
-        if (last.includes(0)) { sound.lose(); game.quake(2, 240); } else sound.push();
-        talk(winner, 'win', game.style().mau);
-      }
+      if (!last) { sound.lose(); game.quake(2, 240); } else sound.push();
+      if (winner) talk(winner, 'win', game.style().mau); else { scene.hand.pose = 'fist'; talk(last, 'lose', game.style().mau); }
       await wait(600);
       home();
       if (!guest()) {
@@ -494,7 +536,7 @@ globalThis.BJ = globalThis.BJ || {};
           sent = false;
           notes = {};
           $('mAfter').hidden = true;
-          note('');
+          quiet();
           lay();
           refresh(true);
         } else await play(ev, view);
@@ -514,13 +556,13 @@ globalThis.BJ = globalThis.BJ || {};
     function open(net = null) {
       room = net;
       active = true;
-      mine = said = sent = false;
+      mine = said = sent = skip = false;
       late = null;
       picked = '';
       notes = {};
       sight = null;
       [own, theirs, heap, stock] = [[], [[], [], [], [], []], [], []];
-      for (const id of ['mAfter', 'mTurn', 'mCards', 'mSign', 'mInfo']) $(id).hidden = true;
+      for (const id of ['mAfter', 'mRest', 'mTurn', 'mCards', 'mSign', 'mInfo']) $(id).hidden = true;
       note('');
       for (const id of ['mRole', 'mStreak', 'mBest']) $(id).textContent = '';
       Object.assign(scene, { coins: [], cards: [], deckCount: 0 });
@@ -542,6 +584,7 @@ globalThis.BJ = globalThis.BJ || {};
       sight = sightFor(0);
       lay();
       refresh(true);
+      quiet();
       tell('back');
       proceed();
     }
@@ -581,6 +624,7 @@ globalThis.BJ = globalThis.BJ || {};
     $('mDraw').onclick = () => act('draw');
     $('mTurnRound').onclick = () => act('play', { turn: true });
     $('mMau').onclick = mau;
+    $('mSkip').onclick = () => { skip = true; sound.tap(); showControls(); };
     $('mNext').onclick = () => { if (!$('mAfter').hidden) startRound(); };
 
     return {

@@ -246,9 +246,10 @@ for (const [game, rounds] of [['schock', 7], ['poker', 5], ['jack', 5], ['mau', 
       await until(all, async () => String(await seen()) === String(real), 60).catch(() => {});
       assert.deepEqual(await seen(), real, `Runde ${round}`);
       if (game === 'mau') {
-        // Alle drei nennen denselben Sieger und dieselben Punkte.
-        const points = await Promise.all(all.map((g) => g.page.evaluate(() => [0, 1, 2, 3, 4].map((x) => (x ? document.querySelector(`#mSeat${x} span`) : document.getElementById('mRole')).textContent.replace('gewinnt', '0 Punkte')))));
-        for (const i of [1, 2]) assert.deepEqual(points[i], points[0].map((_, x) => points[0][(x + i) % 5]), `Runde ${round}`);
+        // Alle drei nennen dieselben Plätze.
+        const places = await Promise.all(all.map((g) => g.page.evaluate(() => [0, 1, 2, 3, 4].map((x) => (x ? document.querySelector(`#mSeat${x} span`) : document.getElementById('mRole')).textContent))));
+        assert.deepEqual([...places[0]].sort(), [1, 2, 3, 4, 5].map((n) => `${n}. Platz`));
+        for (const i of [1, 2]) assert.deepEqual(places[i], places[0].map((_, x) => places[0][(x + i) % 5]), `Runde ${round}`);
         assert.equal(await a.text('mBest'), `Runde ${round}`);
       }
       if (game === 'schock') assert.equal(list.reduce((x, y) => x + y, s.pile), 13);

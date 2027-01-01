@@ -100,12 +100,54 @@ test('Mau: gesagt, nachgeholt oder vergessen', () => {
   assert.deepEqual([lost.owed, lost.hands[0].length, lost.turn], [-1, 2, 1]);
 });
 
-test('Letzte Karte: Runde vorbei, Punkte, wer die meisten hat, beginnt', () => {
-  const t = setup({ hands: [['laubB'], ['herzA', 'herz2'], ['laubB', 'herzB'].slice(1), ['laubK', 'laubD'], ['eichel3']], top: 'herzK' });
-  lay(t, 'laubB'); // als letzte Karte ohne Wunsch
-  assert.deepEqual([t.phase, t.result], ['done', { winner: 0, points: [0, 13, 20, 20, 3], last: [2, 3] }]);
-  t.start();
-  assert.equal(t.turn, 2);
+test('Wer fertig ist, ist raus, und gespielt wird, bis nur noch einer Karten hat', () => {
+  const t = setup({ hands: [['herz9'], ['herz2', 'herz3'], ['herz4'], ['laub5', 'laubK'], ['eichel3', 'eichel9']], top: 'herzK' });
+  lay(t, 'herz9');
+  assert.deepEqual([t.phase, t.out, t.turn], ['play', [0], 1]);
+  lay(t, 'herz2', {}, true);
+  lay(t, 'herz4');
+  assert.deepEqual([t.out, t.turn], [[0, 2], 3]);
+  t.draw(); if (t.turn === 3) t.pass();
+  assert.equal(t.turn, 4);
+  const end = setup({ hands: [[], ['herz2'], [], ['laub5', 'laubK'], []], out: [4, 0, 2], turn: 1, top: 'herzK' });
+  lay(end, 'herz2');
+  assert.deepEqual([end.phase, end.result], ['done', { winner: 4, last: 3 }]);
+  end.start();
+  assert.deepEqual([end.turn, end.out], [3, []]);
+});
+
+test('Die letzte Karte wirkt auf den Nächsten, der noch mitspielt', () => {
+  const hands = (mine) => [[mine], [], ['laub3', 'laub4'], ['eichel3', 'eichel4'], []];
+  const more = { out: [1, 4], top: 'herzK' };
+  const seven = setup({ hands: hands('herz7'), ...more });
+  lay(seven, 'herz7');
+  assert.deepEqual([seven.turn, seven.due, seven.draw().n], [2, 2, 2]);
+  const eight = setup({ hands: hands('herz8'), ...more });
+  assert.deepEqual([lay(eight, 'herz8'), eight.turn], [2, 3]);
+  const wish = setup({ hands: hands('herzB'), ...more });
+  assert.throws(() => lay(wish, 'herzB'), 'auch der letzte Bube braucht eine Wahl');
+  lay(wish, 'herzB', { wish: 'eichel' });
+  assert.deepEqual([wish.turn, wish.suit], [2, 'eichel']);
+  const back = setup({ hands: hands('herzB'), ...more });
+  lay(back, 'herzB', { turn: true });
+  assert.deepEqual([back.turn, back.dir, back.suit], [3, -1, 'herz']);
+});
+
+test('Zu zweit: Nach der eigenen Acht ist man gleich wieder dran, der allerletzte Bube braucht keine Wahl', () => {
+  const two = (mine) => setup({ hands: [mine, [], [], ['eichel3', 'eichel4'], []], out: [1, 2, 4], top: 'herzK' });
+  const t = two(['herz8', 'herz9']);
+  assert.deepEqual([lay(t, 'herz8'), t.turn, t.owed], [3, 0, 0]);
+  const copy = new Mau();
+  assert.ok(copy.revive(t.pack()), 'auch mit offenem Mau gültig');
+  t.say();
+  lay(t, 'herz9');
+  assert.deepEqual(t.result, { winner: 1, last: 3 });
+  const jack = two(['laubB']);
+  lay(jack, 'laubB');
+  assert.equal(jack.phase, 'done');
+  const round = two(['laubB', 'herz2', 'herz3']);
+  lay(round, 'laubB', { turn: true });
+  assert.deepEqual([round.turn, round.dir], [3, -1]);
 });
 
 test('Leerer Stapel: Die abgelegten Karten werden neu gemischt, die oberste bleibt', () => {
@@ -126,6 +168,7 @@ test('Gegner sehen nur ihre Karten, und 3000 Runden gehen sauber zu Ende', () =>
   const wins = [0, 0, 0, 0, 0];
   let turns = 0;
   let longest = 0;
+  let tail = 0;
   for (let i = 0; i < 3000; i++) {
     t.start();
     let n = 0;
@@ -133,6 +176,7 @@ test('Gegner sehen nur ihre Karten, und 3000 Runden gehen sauber zu Ende', () =>
       assert.ok(++n < 2000, 'Runde endet nicht');
       if (t.owed >= 0) { t.forget(); continue; }
       const seat = t.turn;
+      if (t.out.includes(0)) tail++;
       const view = t.view(seat);
       if (i < 20) assert.deepEqual(Object.keys(view).sort(), ['before', 'drew', 'due', 'hand', 'next', 'rules', 'top', 'wish']);
       const temper = MAU_TEMPERS[(seat + 3) % 4];
@@ -146,10 +190,11 @@ test('Gegner sehen nur ihre Karten, und 3000 Runden gehen sauber zu Ende', () =>
       }
     }
     wins[t.result.winner]++;
+    assert.deepEqual([...t.out, t.result.last].sort(), [0, 1, 2, 3, 4]);
     turns += n;
     longest = Math.max(longest, n);
   }
-  if (process.env.ZAHLEN) console.log({ wins, turns: turns / 3000, longest });
+  if (process.env.ZAHLEN) console.log({ wins, turns: turns / 3000, longest, tail: tail / 3000 });
   assert.ok(wins.every((w) => w > 400), wins.join());
 });
 
@@ -158,7 +203,7 @@ test('Beschädigte Spielstände werden abgelehnt', () => {
   t.start();
   const good = t.pack();
   assert.ok(new Mau().revive(good));
-  for (const bad of [{ turn: 7 }, { dir: 0 }, { wish: 'pik' }, { wish: 'herz', pile: ['herz2'] }, { due: 3 }, { owed: 1 }, { hands: good.hands.slice(1) }, { stock: good.stock.slice(1) }, { stock: [good.hands[0][0], ...good.stock.slice(1)] }, { drew: 1 }, { phase: 'done' }]) {
+  for (const bad of [{ turn: 7 }, { dir: 0 }, { wish: 'pik' }, { wish: 'herz', pile: ['herz2'] }, { due: 3 }, { owed: 1 }, { out: [2] }, { out: 3 }, { hands: [[], ...good.hands.slice(1)], stock: [...good.stock, ...good.hands[0]] }, { hands: good.hands.slice(1) }, { stock: good.stock.slice(1) }, { stock: [good.hands[0][0], ...good.stock.slice(1)] }, { drew: 1 }, { phase: 'done' }]) {
     assert.equal(new Mau().revive({ ...good, ...bad }), false, JSON.stringify(bad).slice(0, 60));
   }
   assert.equal(new Mau().revive(null), false);
