@@ -21,7 +21,7 @@
       <p id="best" hidden></p>
       <div id="modes">
         <div class="mode">
-          <button id="pickGame" class="btn" aria-haspopup="dialog"><span id="gameName"></span><svg viewBox="0 0 9 5" aria-hidden="true"><path d="M0 0h9v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/></svg></button>
+          <button id="pickGame" class="btn picker" aria-haspopup="dialog"><span id="gameName"></span><svg viewBox="0 0 9 5" aria-hidden="true"><path d="M0 0h9v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/></svg></button>
           <button id="play" class="btn gold">Spielen</button>
           <button id="restart" class="btn" hidden>Neu</button>
         </div>
@@ -332,7 +332,7 @@
       <p class="code"><span>Tisch</span> <b id="fShow"></b></p>
       <ul id="fSeats"></ul>
       <p id="fState" role="status"></p>
-      <div id="fGames" role="group" aria-label="Spiel"></div>
+      <button id="fPick" class="btn picker" aria-haspopup="dialog"><span id="fGame"></span><svg viewBox="0 0 9 5" aria-hidden="true"><path d="M0 0h9v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/></svg></button>
       <div class="row"><button id="fShare" class="btn">Einladen</button><button id="fGo" class="btn gold"></button></div>
       <button id="fLeave" class="small"></button>
     </div>
@@ -342,6 +342,7 @@
 
   <dialog id="styles" class="panel choice" aria-label="Stil wählen"></dialog>
   <dialog id="games" class="panel choice" aria-label="Spiel wählen"></dialog>
+  <dialog id="fGames" class="panel choice" aria-label="Spiel für alle wählen"></dialog>
 
   <dialog id="ranks" class="panel" aria-labelledby="ranksTitle">
     <h2 id="ranksTitle">Pokerblätter</h2>

@@ -70,3 +70,15 @@ test('Ein unbekanntes gemerktes Spiel fällt auf Blackjack zurück', async () =>
   assert.deepEqual(g.errors, []);
   await g.done();
 });
+
+for (const [format, size] of Object.entries({ ...SIZES, 'iPhone quer': { width: 844, height: 390 } })) {
+  test(`Auch sieben Spiele passen ganz ins Bild (${format})`, async () => {
+    const g = await start({ size, touch: size.width < 850 });
+    await g.page.evaluate(() => { const box = document.getElementById('games'); for (let i = 0; i < 2; i++) box.append(box.lastElementChild.cloneNode(true)); });
+    await g.page.click('#pickGame');
+    const [r, more, W, H] = await g.page.evaluate(() => { const box = document.getElementById('games'); return [box.getBoundingClientRect().toJSON(), box.scrollHeight - box.clientHeight + box.scrollWidth - box.clientWidth, innerWidth, innerHeight]; });
+    assert.ok(r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H && more <= 0, JSON.stringify([r, more, W, H]));
+    assert.deepEqual(g.errors, []);
+    await g.done();
+  });
+}

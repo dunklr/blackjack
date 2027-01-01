@@ -91,12 +91,13 @@ body:not(.narrow) #best[hidden] + #modes { margin-top: calc(18 * var(--u)); }
 .mode { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(6 * var(--u)); }
 .narrow #modes { width: min(100%, calc(150 * var(--u))); margin-inline: auto; align-items: stretch; }
 .narrow .mode .btn { flex: 1 1 auto; }
-/* Das gewählte Spiel: ein helles Feld mit Pfeil, öffnet das Untermenü */
-#pickGame { --face: var(--parchment); --hi: #a88f68; --lo: #fffbea; color: #2b0f14; position: relative; min-width: calc(4 * var(--text) + 42 * var(--u)); }
+/* Das gewählte Spiel: ein helles Feld mit Pfeil, öffnet das Untermenü. Im Hauptmenü und am gemeinsamen Tisch */
+button.btn.picker { --face: var(--parchment); --hi: #a88f68; --lo: #fffbea; color: #2b0f14; position: relative; min-width: calc(4 * var(--text) + 42 * var(--u)); }
 .narrow #pickGame { flex-basis: 100%; }
-#pickGame svg { position: absolute; right: calc(8 * var(--u)); top: calc(50% - 2.5 * var(--u)); width: calc(9 * var(--u)); fill: currentColor; shape-rendering: crispEdges; }
+button.btn.picker svg { position: absolute; right: calc(8 * var(--u)); top: calc(50% - 2.5 * var(--u)); width: calc(9 * var(--u)); fill: currentColor; shape-rendering: crispEdges; }
 /* Spielnamen so groß wie auf den übrigen Knöpfen und mittig, Pfeil und „läuft“ stehen rechts daneben. */
-#games .btn { position: relative; font-size: var(--text); padding-inline: calc(2.1 * var(--text) + 8 * var(--u)); }
+#games { font-size: var(--text); }
+dialog:is(#games, #fGames) .btn { position: relative; padding-inline: calc(2.1em + 8 * var(--u)); }
 #games .running::after { content: 'läuft'; position: absolute; right: calc(6 * var(--u)); top: 50%; transform: translateY(-50%); opacity: 0.75; }
 
 /* Kopfzeile */
@@ -340,9 +341,6 @@ body:not(.narrow) #aInfo { max-width: calc(72 * var(--u)); }
 #fSeats .free { opacity: 0.65; }
 #fNote { color: #a51a2a; margin-top: calc(4 * var(--u)) !important; }
 
-#fGames { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(4 * var(--u)); }
-#fGames .btn { padding-inline: calc(4 * var(--u)); min-height: 40px; }
-#fGames [aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 #rOthers { width: fit-content; max-width: 100%; margin-inline: auto; padding: calc(2 * var(--u)) calc(4 * var(--u)); text-align: center; line-height: 1.1; background: var(--ink); color: #f7d777; }
 
 /* Blackjack mit Freunden */
@@ -391,6 +389,7 @@ dialog form { text-align: center; }
 /* Untermenü: Den Platz am Knopf rechnet main.js aus. Dahinter bleibt es hell, damit man den Wechsel sieht. */
 dialog.choice { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 0; max-width: calc(100vw - 24px); padding: calc(5 * var(--u)); }
 .choice[open] { display: flex; flex-direction: column; gap: calc(4 * var(--u)); }
+.choice.two[open] { display: grid; grid-template-columns: 1fr 1fr; } /* quer, wenn eine Spalte nicht unter den Knopf passt */
 .choice::backdrop { background: none; }
 .choice .btn { flex: none; }
 .choice .btn[aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
