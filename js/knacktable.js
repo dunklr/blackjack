@@ -70,8 +70,8 @@ globalThis.BJ = globalThis.BJ || {};
     };
     // Jede Karte auf der Bühne mit ihrem Platz. Was später kommt, liegt oben.
     const slots = () => [
-      ...stage.stock.map((c, i) => [c, stockSpot(i)]),
       ...stage.hands.flatMap((h, seat) => h.map((c, i) => [c, spotOf(seat, i)])),
+      ...stage.stock.map((c, i) => [c, stockSpot(i)]),
       ...stage.middle.map((c, i) => [c, midSpot(i)]),
     ];
     const stack = () => { scene.cards = slots().map(([c]) => c); };
@@ -147,7 +147,7 @@ globalThis.BJ = globalThis.BJ || {};
       const info = infoText();
       $('kInfo').hidden = !info;
       $('kInfo').textContent = info;
-      if (L.wide) place($('kInfo'), L.cx + 90, L.boardY + 10);
+      if (L.wide) place($('kInfo'), L.cx + 90, L.infoY);
       else place($('kInfo'), L.cx, rowY() - 13);
       const open = stage.hands[0].length === 3 && stage.hands[0].every((c) => c.faceUp && c.key);
       $('kSum').hidden = !open;

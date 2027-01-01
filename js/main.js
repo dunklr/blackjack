@@ -838,7 +838,7 @@
 
   function startSchock(link = null) {
     clearTable('schock');
-    scene.shape = 'rows';
+    scene.shape = 'dice';
     resize();
     schock.open(link);
   }

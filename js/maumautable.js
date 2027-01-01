@@ -131,7 +131,7 @@ globalThis.BJ = globalThis.BJ || {};
       return map;
     }
     const blank = (key = '', faceUp = false) => ({ key, faceUp, flip: 1, lift: 0, dim: false, ...stockSpot(0) });
-    const pileUp = () => { scene.cards = [...stock, ...theirs.flat(), ...heap, ...own]; };
+    const pileUp = () => { scene.cards = [...theirs.flat(), ...stock, ...heap, ...own]; };
     const flow = (ms = 200) => Promise.all([...spotOf()].map(([c, to]) => (c.x === to.x && c.y === to.y ? null : tween(c, to, ms))));
     const stockLayers = (n) => Array.from({ length: Math.min(4, Math.ceil(n / 8)) }, () => blank());
     // Legt alles ohne Bewegung so hin, wie sight es sagt.

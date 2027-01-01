@@ -7,7 +7,7 @@ globalThis.BJ = globalThis.BJ || {};
   const BEAT = 110; // ms je Bild von Flammen, Mündern und Zittern
 
   // clear: Streifen am oberen Rand in CSS-Pixeln, der frei bleiben muss (Statusleiste, siehe --clear-top)
-  // shape: '' für Duell und Roulette, 'rows' für die drei Reihen beim Poker, 'arc' für den Halbkreis beim Blackjack mit Freunden
+  // shape: '' für Duell und Roulette, 'rows' für drei Reihen Karten wie beim Poker, 'dice' für Schocken, 'arc' für den Halbkreis beim Blackjack mit Freunden
   function layout(vw, vh, dpr, clear, shape) {
     const dw = vw * dpr;
     const dh = vh * dpr;
@@ -20,7 +20,7 @@ globalThis.BJ = globalThis.BJ || {};
     // Hochformat: Zwischen Herzleiste und Gegner muss die Sprechblase passen, der Tisch behält mindestens 185.
     if (!wide) horizon = Math.max(horizon, Math.min(Math.max(5, Math.ceil((clear * dpr) / scale)) + 149, H - 185));
     const u = scale / dpr;
-    if (shape) return (shape === 'arc' ? arcLayout : pokerLayout)({ W, H, cx, wide, u, horizon, head: Math.max(5, Math.ceil(clear / u)) });
+    if (shape) return (shape === 'arc' ? arcLayout : pokerLayout)({ W, H, cx, wide, u, horizon, head: Math.max(5, Math.ceil(clear / u)), cards: shape === 'rows' });
     const slack = Math.max(0, H - horizon - 132);
     const dealerY = horizon + 5 + Math.min(14, Math.round(slack * 0.12));
     const playerY = dealerY + CARD_H + 5 + Math.min(46, Math.round(slack * 0.3));
@@ -35,7 +35,7 @@ globalThis.BJ = globalThis.BJ || {};
 
   // Poker braucht drei Reihen Karten: Gegner (dealerY), Tischmitte (boardY) und deine.
   // Wird es eng, schieben sich die unteren Reihen über die oberen. Zahl und Farbe stehen oben und bleiben lesbar.
-  function pokerLayout({ W, H, cx, wide, u, horizon: usual, head }) {
+  function pokerLayout({ W, H, cx, wide, u, horizon: usual, head, cards }) {
     const foot = Math.ceil((wide ? 62 : 146) / u);
     const rows = 4 + CARD_H * 3 + (wide ? 12 : 24);
     const low = Math.min(head + 106, H - 175);
@@ -43,13 +43,28 @@ globalThis.BJ = globalThis.BJ || {};
     const spare = H - foot - horizon - rows;
     const gap = Math.max(0, Math.min(14, Math.floor(spare / 3)));
     const seen = Math.max(27, Math.min(CARD_H, CARD_H + spare));
-    const dealerY = horizon + 4;
-    const boardY = dealerY + seen + 6 + gap;
-    const playerY = Math.min(boardY + CARD_H + (wide ? 6 : 18) + gap, H - foot - 18);
+    let dealerY = horizon + 4;
+    let boardY = dealerY + seen + 6 + gap;
+    let playerY = Math.min(boardY + CARD_H + (wide ? 6 : 18) + gap, H - foot - 18);
+    const lampY = boardY + 32;
+    let infoY = boardY + 12; // Hinweis rechts neben der Tischmitte im Querformat
+    // Im Querformat stehen die Knöpfe rechts, deine Karten dürfen also bis an den unteren Rand. So liegt die Mitte frei.
+    // Reicht es trotzdem nicht, ragen deine Karten unten etwas hinaus, und die Mitte liegt auf dem unteren Rand der Gegnerkarten.
+    if (wide && cards && spare < 0) {
+      const room = H - horizon - CARD_H * 3 - 9; // 4 oben, 1 zwischen den Reihen, 3 unten
+      const less = Math.max(0, -room);
+      const up = Math.min(4, less);
+      const out = Math.min(7, less - up) + Math.max(0, Math.ceil((less - up - 7) / 2));
+      const air = Math.min(6, Math.max(0, room >> 1));
+      dealerY = horizon + 4 - up;
+      playerY = H - CARD_H - 3 + out - Math.max(0, room - air * 2);
+      boardY = playerY - CARD_H - 1 - air;
+      infoY = Math.max(dealerY + CARD_H + 2, boardY + 4);
+    }
     return {
       W, H, cx, wide, horizon, dealerY, boardY, playerY, handX: wide ? cx : cx - 12, u,
       seatStep: wide ? 78 : Math.min(52, Math.floor((W - 44) / 3)),
-      foot, lampY: boardY + 32, propX: 205, deckX: cx, deckY: boardY,
+      foot, infoY, lampY, propX: 205, deckX: cx, deckY: boardY,
       runner: wide ? 146 : 92, // breit genug für die Karten der äußeren Gegner
     };
   }
