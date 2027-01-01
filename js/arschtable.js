@@ -47,15 +47,20 @@ globalThis.BJ = globalThis.BJ || {};
     };
 
     // --- Plätze auf dem Tisch ---
-    const { round, min, max, floor } = Math;
+    const { round, min, max, floor, ceil } = Math;
     const { seatX, showPlate, showNote, talk } = rivalSeats(game, { box: 'aSeats', plateId: 'aSeat', noteId: 'aNote' });
-    // Deine Reihe. Im Querformat rückt sie hoch, damit die Knöpfe die Karten nicht verdecken.
+    // Deine Reihe. Im Querformat stehen die Knöpfe rechts davon, siehe style.css.
     const rowY = () => { const { L } = scene; return L.wide ? min(L.playerY, L.H - L.foot + 8) : L.playerY; };
     const stepOf = (n) => { const { L } = scene; return n > 1 ? min(CARD_W + 2, floor(((L.wide ? min(250, L.W - 100) : L.W - 10) - CARD_W) / (n - 1))) : 0; };
-    function handSpot(i, n) {
-      const step = stepOf(n);
-      return { x: round(scene.L.cx - (step * (n - 1) + CARD_W) / 2) + i * step, y: rowY() };
+    const widthOf = (n) => stepOf(n) * (n - 1) + CARD_W;
+    // Im Querformat liegt deine Hand zwischen Karten und Knöpfen. Ist es eng, rücken die Karten dafür nach links, aber nicht unter das Menü.
+    const handLeft = () => { const { L } = scene; return min(L.cx + 140, L.W - 6 - max(57, ceil(99 / L.u)) - 52); };
+    function rowX(n) {
+      const { L } = scene;
+      const mid = L.cx - widthOf(n) / 2;
+      return round(L.wide ? max(40, min(mid, handLeft() - 3 - widthOf(n))) : mid);
     }
+    const handSpot = (i, n) => ({ x: rowX(n) + i * stepOf(n), y: rowY() });
     function rivalSpot(seat, i, n) {
       const { L } = scene;
       const step = n > 1 ? min(L.wide ? 6 : 4, floor((L.seatStep - 2 - CARD_W) / (n - 1))) : 0;
@@ -67,7 +72,8 @@ globalThis.BJ = globalThis.BJ || {};
     const deck = () => ({ x: scene.L.cx - 15, y: scene.L.boardY });
     const park = () => {
       const { L } = scene;
-      return L.wide ? { x: min(L.W - 40, L.cx + 158), y: rowY() + 26 } : { x: L.cx + 62, y: rowY() + CARD_H + 10 };
+      const n = max(1, seen.hands[0].length);
+      return L.wide ? { x: max(handLeft(), rowX(n) + widthOf(n) + 3), y: rowY() + 26 } : { x: L.cx + 62, y: rowY() + CARD_H + 10 };
     };
     // Ziel jeder sichtbaren Karte
     function spots() {

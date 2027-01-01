@@ -159,6 +159,22 @@ footer > * { pointer-events: auto; }
 /* Im Querformat steht die Meldung an der Tischkante, damit unten Platz für die Einsätze bleibt. */
 body:not(.narrow) .message { position: fixed; left: 50%; bottom: calc(100% - var(--horizon) * var(--u)); transform: translateX(-50%); width: max-content; max-width: 92vw; }
 .narrow #bets .btn { padding-inline: calc(4 * var(--u)); }
+/* Im Querformat stehen die Knöpfe unten rechts übereinander, damit sie die Karten in der Mitte nicht verdecken.
+   Rechts liegt am iPhone die Kamera (Inset 59px), sie reicht aber nicht bis in die Ecke. */
+body:not(.narrow) :is(#moves, #bets, #pTurn, #pAfter, #sTurn, #sAfter, #aTurn, #aAfter) {
+  position: fixed; right: max(calc(6 * var(--u)), env(safe-area-inset-right, 0px) - 30px); bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom, 0px));
+  display: flex; flex-flow: column; align-items: stretch; justify-content: flex-end; gap: calc(4 * var(--u));
+}
+body:not(.narrow) :is(#moves, #bets, #sTurn, #sAfter, #aTurn, #aAfter, #pAfter) .btn { padding-inline: calc(5 * var(--u)); }
+/* Die Meldung unten in der Mitte lässt auf beiden Seiten so viel Platz, wie „Nächste Runde“ braucht. */
+body:not(.narrow) :is(#sMessage, #aMessage) { max-width: calc(100vw - 2 * (max(66 * var(--u), 112px) + 12 * var(--u) + max(0px, env(safe-area-inset-right, 0px) - 30px))); }
+/* Drei übereinander reichen am PC bis an die Schrift unter den Deckeln, darum steht „6 zur 1“ links daneben. */
+body:not(.narrow) #sTurn:has(#sSix:not([hidden])) { display: grid; }
+body:not(.narrow) #sSix { grid-area: 2 / 1; }
+body:not(.narrow) #sSix:not([hidden]) ~ :is(#sStay, #sRoll) { grid-column: 2; }
+body:not(.narrow) #pTurn .btn { padding-block: calc(2 * var(--u)) calc(3 * var(--u)); }
+body:not(.narrow) #bets { display: grid; grid-template-columns: 1fr 1fr; }
+body:not(.narrow) #bets [data-bet='all'] { grid-column: span 2; }
 nav { position: fixed; left: calc(6 * var(--u)); bottom: calc(4 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; }
 .small { min-height: 32px; padding: calc(1 * var(--u)) 0; background: none; color: #d8bf98; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink); }
 /* Hochformat: in jedem Spiel eine Leiste ganz unten */
@@ -236,9 +252,16 @@ body:not(.narrow) #pHand { transform: translateX(-100%); }
 #pRaises .btn { min-width: 40px; padding-inline: calc(3 * var(--u)); }
 #pRaises [aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 .narrow #pTurn { flex-direction: column; align-items: center; }
+/* Im Querformat links die Höhe in zwei Spalten, rechts daneben die Züge */
+body:not(.narrow) #pTurn { flex-direction: row; gap: calc(5 * var(--u)); }
+body:not(.narrow) #pTurn .row { display: grid; grid-auto-rows: 1fr; gap: calc(3 * var(--u)); }
+/* Beim Aufdecken zählen auch deine Karten: Meldung und Knopf stehen rechts davon. */
+body:not(.narrow) #pokerPage footer { flex-flow: column; align-items: flex-end; padding-right: max(calc(6 * var(--u)), env(safe-area-inset-right, 0px) - 30px); }
+body:not(.narrow) #pMessage { max-width: max(calc(104 * var(--u)), 205px); }
+body:not(.narrow) #pAfter { position: static; }
+body:not(.narrow) #pRaises { grid-template-columns: 1fr 1fr; }
 
-/* Übersicht der Pokerblätter: am PC unten rechts, im Hochformat in der Leiste */
-body:not(.narrow) #showRanks { position: fixed; right: calc(6 * var(--u)); bottom: calc(4 * var(--u)); }
+/* Übersicht der Pokerblätter, der Knopf steht in der Leiste */
 #rankList { list-style: none; padding: 0; margin: 0 0 calc(6 * var(--u)); display: grid; gap: calc(2 * var(--u)) calc(8 * var(--u)); }
 #ranks > p { margin: calc(3 * var(--u)) 0 calc(4 * var(--u)); }
 #rankList li { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 4px; }
