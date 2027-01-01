@@ -396,6 +396,8 @@ dialog#styles { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 
 [data-style='piraten'] :is(.panel h2, dialog b) { color: #1a4a6c; }
 [data-style='piraten'] .black { background: #161a28; } [data-style='piraten'] .green { background: #1f7a6c; } [data-style='piraten'] .plain { background: #143a58; }
 [data-style='piraten'] .small { color: #d2c49c; }
+/* Der gestreifte Ärmel liegt im Hochformat hinter dem Ton-Knopf */
+[data-style='piraten'].narrow .mute { background: linear-gradient(#0a0c14, #0a0c14) center / 100% calc(14 * var(--u)) no-repeat; }
 /* Kleine Handys: Mit fünf Spielen wird es im Hochformat eng, der Stil steht dann in einer Zeile ganz unten. */
 @media (orientation: portrait) and (max-height: 700px) {
   .narrow #title h1 { margin-bottom: calc(3 * var(--u)); }
