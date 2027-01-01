@@ -392,6 +392,7 @@ globalThis.BJ = globalThis.BJ || {};
     },
     mau: {
       emblem, ground: (suit) => SUIT[suit].shield[0], // Farbzeichen wie auf der Karte und der Grund dahinter, für die Farbwahl
+      peek: 21, // So viel der Karte braucht es, um Zahl und Farbzeichen zu sehen.
       win: ['Mau Mau! Noch eine Runde, Blechmann?', 'Mit der Panzerhand legt es sich schlecht, was?', 'Mau Mau! Das war die letzte.'],
       lose: ['Flinke Finger für eine Panzerhand.', 'Das Glück ist mit den Blechernen.', 'Noch mal! Ich war abgelenkt.'],
     },

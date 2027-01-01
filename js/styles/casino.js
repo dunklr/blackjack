@@ -427,6 +427,7 @@ globalThis.BJ = globalThis.BJ || {};
     },
     mau: {
       emblem, ground: () => PAPER, // Farbzeichen wie auf der Karte und der Grund dahinter, für die Farbwahl
+      peek: 19, // So viel der Karte braucht es, um Zahl und Farbzeichen zu sehen.
       win: ['Mau Mau. Ganz ohne doppelten Boden.', 'Sie hätten passen sollen. Ach nein, geht ja nicht.', 'Mau Mau. Der Abend gehört mir.'],
       lose: ['Elegant abgelegt.', 'Diesmal hatten Sie die besseren Karten.', 'Ich verlange eine Revanche.'],
     },
