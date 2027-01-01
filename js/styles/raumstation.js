@@ -379,6 +379,7 @@ globalThis.BJ = globalThis.BJ || {};
     },
     mau: {
       emblem, ground: () => '#eef4f6', // Farbzeichen wie auf der Karte und der Grund dahinter, für die Farbwahl
+      peek: 24, // So viel der Karte braucht es, um Zahl und Farbzeichen zu sehen.
       win: ['Mau Mau! Alle Karten von Bord.', 'Meine Hand ist leer wie das All.', 'Mau Mau! Landung geglückt.'],
       lose: ['Sauber angedockt.', 'Diese Runde funke ich lieber nicht nach Hause.', 'Noch ein Start, dann hab ich dich.'],
     },

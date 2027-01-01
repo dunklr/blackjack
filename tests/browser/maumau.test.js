@@ -237,6 +237,28 @@ test('Beschädigter Spielstand: Hinweis, Serie und Rekord bleiben', async () => 
   }
 });
 
+test('Farbwahl im Hochformat verdeckt weder Zahl noch Farbzeichen der eigenen Karten', async () => {
+  const many = ['laubB', ...deck.filter((c) => !dull.flat().includes(c) && c !== 'laubB')];
+  for (const size of [{ width: 360, height: 640 }, { width: 375, height: 667 }, phone]) {
+    for (const n of [6, 15]) {
+      const g = await begin(save(many.slice(0, n), 'eichelA'), { size, scale: 2, touch: true });
+      await tap(g, 'Laub Bube');
+      for (let i = 0; i < 4; i++) {
+        const free = await g.page.evaluate(() => {
+          const u = parseFloat(document.documentElement.style.getPropertyValue('--u'));
+          const bottom = Math.max(...[...document.querySelectorAll('#mCards .pick')].map((b) => b.getBoundingClientRect().bottom));
+          return 43 - (bottom - document.getElementById('mSuits').getBoundingClientRect().top) / u;
+        });
+        assert.ok(free >= 21, `${size.width}, ${n} Karten, Stil ${i}: ${free}`);
+        await g.nextStyle();
+        await g.run(100);
+      }
+      await tap(g, 'Laub Bube'); // zurück
+      await clean(g);
+    }
+  }
+});
+
 test('Viele Karten: am Handy ab zehn in zwei Reihen, jede bleibt lesbar und antippbar, am PC eine Reihe', async () => {
   const many = ['laubB', ...deck.filter((c) => !dull.flat().includes(c) && c !== 'laubB')];
   const look = (g) => g.page.evaluate(() => {
@@ -244,7 +266,7 @@ test('Viele Karten: am Handy ab zehn in zwei Reihen, jede bleibt lesbar und anti
     const u = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || parseFloat(getComputedStyle(document.body).getPropertyValue('--u'));
     const hit = [...document.querySelectorAll('#mCards .pick')].filter((b) => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + Math.min(r.width / 2, 8 * u), r.top + 16 * u); return e !== b; }).length;
     const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width ? [r.left, r.top, r.right, r.bottom] : null; };
-    return { u, hit, rows: [...new Set(list.map((r) => Math.round(r.top)))].length, off: list.filter((r) => r.left < 0 || r.right > innerWidth || r.top + 24 * u > innerHeight).length, thin: Math.min(...list.map((r) => r.width)) / u, cards: [Math.min(...list.map((r) => r.left)), Math.min(...list.map((r) => r.top)), Math.max(...list.map((r) => r.right)), Math.max(...list.map((r) => r.bottom))], buttons: box('mTurn'), info: box('mInfo') };
+    return { u, hit, rows: [...new Set(list.map((r) => Math.round(r.top)))].length, off: list.filter((r) => r.left < 0 || r.right > innerWidth || r.bottom - 43 * u + 24 * u > innerHeight && r.height > 40 * u).length, thin: Math.min(...list.map((r) => r.width)) / u, cards: [Math.min(...list.map((r) => r.left)), Math.min(...list.map((r) => r.top)), Math.max(...list.map((r) => r.right)), Math.max(...list.map((r) => r.bottom))], buttons: box('mTurn'), info: box('mInfo') };
   });
   for (const size of [{ width: 360, height: 640 }, phone, { width: 874, height: 402 }, { width: 667, height: 375 }]) {
     for (const n of [9, 10, 15, 20]) {

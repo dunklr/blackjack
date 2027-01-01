@@ -95,27 +95,33 @@ globalThis.BJ = globalThis.BJ || {};
     const phone = () => matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 600;
     const split = (n) => n >= TWO_ROWS && phone();
     const perRow = (n) => (split(n) ? Math.ceil(n / 2) : n);
-    // Hochkant rücken zwei Reihen bis an den Stapel heran, der Hinweis steht dann links neben den Stapeln.
+    // Am Handy rückt die Mitte so weit herunter, dass die Karten der Gegner sie nicht verdecken.
+    const boardY = () => { const { L } = scene; return phone() ? Math.max(L.boardY, L.dealerY + CARD_H + 2) : L.boardY; };
+    const rowGap = () => game.style().mau.peek; // Von der oberen Reihe schauen nur Zahl und Farbzeichen heraus.
+    // Deine Karten liegen unter der Mitte. Reicht die Höhe nicht, rücken sie über deren unteren Rand.
+    // Quer bleibt von der unteren Reihe genug im Bild. Hochkant halten sie Abstand zu den Knöpfen, bei der Farbwahl bleiben Zahl und Farbe frei.
     const rowY = (n) => {
       const { L } = scene;
-      if (!split(n) || L.wide) return row.rowY();
-      // Auf kleinen Handys noch etwas höher, damit die Farbwahl beim Buben Zahl und Farbe der unteren Reihe frei lässt.
-      return Math.min(row.rowY(), L.boardY + CARD_H + 3, Math.max(L.boardY + 36, L.H - Math.ceil(162 / L.u) - 50));
+      if (!phone()) return row.rowY();
+      const free = boardY() + CARD_H + 3;
+      const choice = L.H - Math.ceil(162 / L.u) - 23; // tiefer verdecken die vier Farben Zahl und Zeichen
+      if (split(n)) return Math.min(free, L.H - rowGap() - (L.wide ? 30 : Math.ceil(96 / L.u) + CARD_H), L.wide || !asks(picked) ? Infinity : choice - rowGap());
+      if (L.wide) return Math.min(Math.max(row.rowY(), free), L.H - CARD_H - 3);
+      return Math.min(Math.max(row.rowY(), free + 12), asks(picked) ? choice : Infinity); // dazwischen steht der Hinweis
     };
-    const rowGap = (n) => { const { L } = scene; return Math.max(24, Math.min(30, L.H - (L.wide ? 4 : L.foot + 8) - CARD_H - rowY(n))); };
     const stepOf = (n) => row.stepOf(perRow(n));
     const inFront = (i, n) => i >= perRow(n);
     const handSpot = (i, n) => {
       const per = perRow(n);
-      return { x: row.handSpot(i % per, per).x, y: rowY(n) + (inFront(i, n) ? rowGap(n) : 0) };
+      return { x: row.handSpot(i % per, per).x, y: rowY(n) + (inFront(i, n) ? rowGap() : 0) };
     };
     const park = (n) => {
       const at = row.park(perRow(n));
-      return split(n) && !scene.L.wide ? { x: at.x, y: at.y + rowY(n) + rowGap(n) - row.rowY() } : at;
+      return { x: at.x, y: at.y - row.rowY() + rowY(n) + (split(n) && !scene.L.wide ? rowGap() : 0) };
     };
-    const stockSpot = (i) => ({ x: scene.L.cx - 36, y: scene.L.boardY - i });
+    const stockSpot = (i) => ({ x: scene.L.cx - 36, y: boardY() - i });
     // Jede Karte liegt etwas versetzt auf der vorigen.
-    const heapSpot = (c) => ({ x: scene.L.cx + 5 + [0, 2, -2, 1, -1][c.at % 5], y: scene.L.boardY + [0, 1, 2, 0, 1][c.at % 5] });
+    const heapSpot = (c) => ({ x: scene.L.cx + 5 + [0, 2, -2, 1, -1][c.at % 5], y: boardY() + [0, 1, 2, 0, 1][c.at % 5] });
     function spotOf() {
       const map = new Map();
       stock.forEach((c, i) => map.set(c, stockSpot(i)));
@@ -194,14 +200,14 @@ globalThis.BJ = globalThis.BJ || {};
           hidden: false, parts: [placed(seat) ? placeText(seat) : cardsText(counts[seat])],
           active: sight.turn === seat, folded: !done && out.includes(seat),
         });
-        showNote(seat, notes[seat], Math.min(L.boardY - 13, L.dealerY + CARD_H - 9));
+        showNote(seat, notes[seat], Math.min(boardY() - 13, L.dealerY + CARD_H - 9));
       }
       const info = infoText();
-      $('mInfo').hidden = !info;
+      $('mInfo').hidden = !info || (!L.wide && asks(picked) && rowY(own.length) < boardY() + CARD_H + 13); // auf kurzen Handys braucht die Farbwahl den Platz
       $('mInfo').textContent = info;
       $('mInfo').classList.toggle('warn', mine && sight.due > 0);
-      if (L.wide) place($('mInfo'), L.cx + 104, L.boardY + 12);
-      else if (split(own.length)) place($('mInfo'), (L.cx - 38) / 2, Math.max(L.boardY + 4, L.dealerY + CARD_H + 3));
+      if (L.wide) place($('mInfo'), L.cx + 104, boardY() + 12);
+      else if (split(own.length)) place($('mInfo'), (L.cx - 38) / 2, Math.max(boardY() + 4, L.dealerY + CARD_H + 3));
       else place($('mInfo'), L.cx, rowY(own.length) - 13);
       $('mInfo').classList.toggle('beside', !L.wide && split(own.length));
       const sign = $('mSign');
@@ -213,7 +219,7 @@ globalThis.BJ = globalThis.BJ || {};
         const wild = topCard().rank === RULES.wild;
         if (wild) sign.append(pip(sight.wish || topCard().suit));
         sign.setAttribute('aria-label', T`Es geht nach ${sight.dir < 0 ? T('links') : T('rechts')} herum`);
-        place(sign, L.cx + 42, L.boardY + (L.wide ? (wild ? 9 : 15) : 6)); // mit Farbzeichen höher, sonst läge es auf den eigenen Karten
+        place(sign, L.cx + 42, boardY() + (L.wide ? (wild ? 9 : 15) : 6)); // mit Farbzeichen höher, sonst läge es auf den eigenen Karten
       }
       showControls();
     }
@@ -255,7 +261,7 @@ globalThis.BJ = globalThis.BJ || {};
         const top = front && picked !== key ? 0 : LIFT;
         place(b, s.x, s.y - top);
         b.style.width = `${(i < n - 1 && i !== perRow(n) - 1 ? stepOf(n) : CARD_W) * u}px`;
-        b.style.height = `${((split(n) && !front ? rowGap(n) : CARD_H) + top) * u}px`;
+        b.style.height = `${((split(n) && !front ? rowGap() : CARD_H) + top) * u}px`;
         return b;
       }));
     }
@@ -268,6 +274,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (picked === key) { if (!asks(key)) { act('play'); return; } picked = ''; } else picked = key;
       const keys = document.activeElement && document.activeElement.classList.contains('pick');
       sound.tap();
+      settleDown(); // Auf kurzen Handys machen zwei Reihen der Farbwahl Platz.
       show();
       if (keys) $('mCards').children[own.findIndex((c) => c.key === key)].focus({ preventScroll: true });
     }
@@ -444,7 +451,7 @@ globalThis.BJ = globalThis.BJ || {};
         const { hand, L } = scene;
         hand.pose = 'pinch';
         await tween(hand, { x: c.x + CARD_W - 4, y: c.y + CARD_H - 8 }, 130);
-        await Promise.all([flow(220), tween(hand, { x: L.cx + 32, y: L.boardY + CARD_H }, 220)]);
+        await Promise.all([flow(220), tween(hand, { x: L.cx + 32, y: boardY() + CARD_H }, 220)]);
         sound.tap();
         home();
       }
@@ -613,7 +620,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (moved) seatGuests();
       if (!sight) return;
       // Nur zurechtrücken, nicht neu hinlegen: Es kann sich gerade etwas bewegen.
-      if (moved) {
+      if (moved || split(own.length)) { // Wie eng die Reihen liegen, hängt vom Stil ab.
         settleDown();
         Object.assign(scene.hand, park(Math.max(1, own.length)));
       }
