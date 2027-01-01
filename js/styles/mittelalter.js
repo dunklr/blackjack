@@ -385,6 +385,11 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Knie nieder, Arschloch!', 'Deine besten Karten nehme ich gern.', 'Hol mir einen Krug, Arschloch!'],
       lose: ['Genieß die Krone. Nicht lange.', 'Das zahle ich dir heim, Majestät.', 'Ein König aus Blech.'],
     },
+    mau: {
+      pip: [1, 10, 10, 10], // Ausschnitt der Karte mit dem kleinen Farbzeichen: x, y, Breite, Höhe
+      win: ['Mau Mau! Noch eine Runde, Blechmann?', 'Mit der Panzerhand legt es sich schlecht, was?', 'Mau Mau! Das war die letzte.'],
+      lose: ['Flinke Finger für eine Panzerhand.', 'Das Glück ist mit den Blechernen.', 'Noch mal! Ich war abgelenkt.'],
+    },
     schock: {
       dark: ['Dunkel im Ersten!', 'Dunkel. Traust du dich?', 'Augen zu, Becher hoch: Dunkel!'],
       win: ['Der Deckel steht dir gut.', 'Noch einer für deine Sammlung.', 'Prost, Blechmann!', 'Die Runde geht auf dich.'],

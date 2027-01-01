@@ -436,6 +436,11 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Schrubb das Deck, Arschloch!', 'Deine besten Karten in meine Kiste.', 'Ab in die Bilge mit dir, Arschloch!'],
       lose: ['Genieß die Koje. Bis zur Meuterei.', 'Ay, Majestät. Vorerst.', 'Das wird dir noch heimgezahlt.'],
     },
+    mau: {
+      pip: [2, 11, 8, 8], // Ausschnitt der Karte mit dem kleinen Farbzeichen: x, y, Breite, Höhe
+      win: ['Mau Mau! Alle Karten über Bord.', 'Leere Hände, volles Herz.', 'Mau Mau! Das nenn ich klar Schiff.'],
+      lose: ['Du hast Wind in den Segeln.', 'Beim Klabautermann, schon fertig?', 'Nächste Runde dreht der Wind.'],
+    },
     schock: {
       dark: ['Dunkel im Ersten!', 'Dunkel wie im Laderaum!', 'Becher drauf: Dunkel!'],
       win: ['Der Deckel geht über Bord zu dir.', 'Noch ein Leck in deinem Boot.', 'Prost, Matrose!', 'Die nächste Buddel zahlst du.'],

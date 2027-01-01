@@ -78,6 +78,18 @@ Das Kartenspiel mit 32 Karten gegen alle vier Gegner, nach Hausregeln. Jeder bek
 
 Die Hausregeln stehen gesammelt in `ARSCH_RULES` in `js/arsch.js`. Die Gegner bekommen auch hier nur `view()`, ein Test prüft das.
 
+### Mau Mau
+
+Mit 52 Karten gegen alle vier Gegner, nach Hausregeln, jeder bekommt fünf. Es passt gleiche Farbe oder gleicher Wert, wer zuerst keine Karten mehr hat, gewinnt die Runde. Wer nicht legen kann oder will, zieht eine Karte und darf danach noch legen, was passt. Gezählt wird die Serie von Runden, die du nicht verlierst, die längste ist der Rekord.
+
+- **7:** Der Nächste zieht zwei. Legt er eine 7 darauf, zieht der Übernächste vier und so weiter. Ein Bube geht auf eine offene 7 nicht.
+- **8:** Der Nächste setzt aus.
+- **Bube:** passt sonst immer, auch auf einen Buben. Man wünscht sich eine Farbe oder wechselt die Richtung, dann zählt die Farbe des Buben.
+- **Mau:** Knopf **Mau!** vor der vorletzten Karte oder bis zu drei Sekunden danach. Wer es vergisst, zieht eine Karte. Auch die Gegner vergessen es, je nach Figur bei 3 bis 14 Prozent (`forget` in `js/maumau.js`).
+- **Ende:** Übrige Karten zählen Punkte (Bube 20, Ass 11, König, Dame und 10 je 10, sonst der Wert). Wer die meisten hat, verliert die Runde und beginnt die nächste.
+
+Die Hausregeln stehen gesammelt in `MAU_RULES` in `js/maumau.js`. Auch hier bekommen die Gegner nur `view()`.
+
 ### Mit Freunden
 
 Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter **Mit Freunden** einen Tisch, die anderen treten mit dem fünfstelligen Code oder über den Einladungslink bei, auch mitten in der Runde. Wer den Tisch geöffnet hat, startet jede Runde und kann unter **Tisch** das Spiel wechseln, ohne dass jemand neu beitreten muss. Das gewählte Spiel beginnt dann für alle von vorn. Jeder Gast spielt mit der Hand der Figur, als die ihn die anderen sehen. Freie Plätze spielt der Computer, ebenso für alle, die länger als 15 Sekunden weg sind (beim Roulette spielt er nicht mit). Blackjack läuft gemeinsam nicht als Duell, sondern alle gegen die Bank, nach Kasinoregeln. Wer dabei pleite geht, entscheidet vor der nächsten Runde, ob er mit 100 wieder mitspielt oder zuschaut, bis ein anderes Spiel drankommt. Serien, Rekorde und die Spielstände von allein bleiben unberührt.
@@ -95,7 +107,7 @@ Läuft im gewählten Spiel schon eine Partie, heißt der Knopf auf dem Startbild
 
 ### Ohne Internet
 
-Wer das Spiel einmal mit Internet über die Webadresse geöffnet hat, kann es danach ohne spielen. Alle fünf Spiele gehen allein, nur **Mit Freunden** braucht eine Verbindung. Auf dem iPhone hat das Symbol auf dem Homescreen einen eigenen Speicher und muss deshalb selbst einmal mit Internet geöffnet werden.
+Wer das Spiel einmal mit Internet über die Webadresse geöffnet hat, kann es danach ohne spielen. Alle sechs Spiele gehen allein, nur **Mit Freunden** braucht eine Verbindung. Auf dem iPhone hat das Symbol auf dem Homescreen einen eigenen Speicher und muss deshalb selbst einmal mit Internet geöffnet werden.
 
 Dafür sorgt `offline.js` (Service Worker). Das Spiel startet immer vom Gerät und vergleicht danach im Hintergrund jede Datei mit dem Netz. Eine neue Fassung wird als Ganzes geladen und gilt **ab dem nächsten Start**. Es gibt weder Versionsnummer noch Dateiliste zu pflegen: Was in `index.html` als `<script>` oder `<link>` und in den Stylesheets als `url(…)` steht, kommt mit. Dateien, die erst ein Skript nachlädt, fehlen ohne Internet.
 
@@ -112,8 +124,10 @@ Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim
 | `js/poker.js` | Poker: Blattwert, Setzrunden, Nebentöpfe und Gegner, ohne Grafik |
 | `js/arsch.js` | Arschloch: Hausregeln, Tausch, Plätze und Gegner, ohne Grafik |
 | `js/arschtable.js` | Arschloch: Ablauf, Bedienung, Serie und Rekord |
+| `js/maumau.js` | Mau Mau: Hausregeln, Punkte und Gegner, ohne Grafik |
+| `js/maumautable.js` | Mau Mau: Ablauf, Bedienung, Serie und Rekord |
 | `js/pokertable.js` | Poker: Ablauf, Bedienung, Kasse und Rekord |
-| `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner, für Poker und Schocken |
+| `js/seats.js` | Namensschilder, Ansagen, Marken und Sprechblase der vier Gegner und deine Kartenreihe |
 | `js/schock.js` | Schocken: Wurfwerte, Deckel, Hälften und Gegner, ohne Grafik |
 | `js/schocktable.js` | Schocken: Ablauf, Bedienung, Serie und Rekord |
 | `js/dice.js` | Zeichnet Würfel, Becher und Deckel |
@@ -146,7 +160,7 @@ Zum Spielen brauchst du davon nichts. Für die Tests muss Node 22 oder neuer ins
 npm test
 ```
 
-prüft die Regeln und Spielstände aller fünf Spiele, ohne weitere Installation. Die Fälle aus dem Prüfbericht stehen in `tests/pruefbericht.test.js`.
+prüft die Regeln und Spielstände aller sechs Spiele, ohne weitere Installation. Die Fälle aus dem Prüfbericht stehen in `tests/pruefbericht.test.js`.
 
 ```
 npm install --no-save playwright

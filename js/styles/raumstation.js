@@ -372,6 +372,11 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Ab in den Frachtraum, Arschloch!', 'Deine besten Karten schweben zu mir.', 'Putz die Luftschleuse, Arschloch.'],
       lose: ['Genieß die Umlaufbahn da oben.', 'Kapitän auf Zeit, mehr nicht.', 'Der Absturz kommt noch.'],
     },
+    mau: {
+      pip: [1, 15, 8, 8], // Ausschnitt der Karte mit dem kleinen Farbzeichen: x, y, Breite, Höhe
+      win: ['Mau Mau! Alle Karten von Bord.', 'Meine Hand ist leer wie das All.', 'Mau Mau! Landung geglückt.'],
+      lose: ['Sauber angedockt.', 'Diese Runde funke ich lieber nicht nach Hause.', 'Noch ein Start, dann hab ich dich.'],
+    },
     schock: {
       dark: ['Dunkel im Ersten!', 'Dunkel wie da draußen.', 'Licht aus: Dunkel!'],
       win: ['Der Deckel ist in deine Umlaufbahn geraten.', 'Die Runde geht auf dich, Raumfahrer.', 'Prost! Schwerelos trinkt es sich leichter.', 'Noch einer für deine Sammlung.'],

@@ -402,7 +402,7 @@ test('Jeder Stil bringt alles mit, was die Spiele brauchen, und nur gültige Far
     // Aufbau eines Stils als Liste von Pfaden. Listen zählen nur als gefüllt oder leer.
     const paths = (o, at = '') => (Array.isArray(o) ? [`${at}[${o.length ? 'voll' : 'leer'}]`] : o && typeof o === 'object' ? Object.keys(o).flatMap((k) => paths(o[k], `${at}.${k}`)) : [at]);
     return {
-      shapes: BJ.STYLES.map((s) => ({ id: s.id, music: typeof BJ.studio()[s.id], paths: ['text', 'arsch', 'schock', 'roulette'].flatMap((k) => paths(s[k], k)).concat(s.rivals.flatMap((r, i) => paths(r.lines, i))) })),
+      shapes: BJ.STYLES.map((s) => ({ id: s.id, music: typeof BJ.studio()[s.id], paths: ['text', 'arsch', 'mau', 'schock', 'roulette'].flatMap((k) => paths(s[k], k)).concat(s.rivals.flatMap((r, i) => paths(r.lines, i))) })),
       known: BJ.RAMPS,
       tones: Object.entries(BJ.RAMPS).filter(([, r]) => r.length !== 6 || r.some((c) => !/^#[0-9a-f]{6}$/.test(c))).map(([k]) => k),
     };
@@ -424,7 +424,7 @@ test('Jeder Stil bringt alles mit, was die Spiele brauchen, und nur gültige Far
 // --- Abnahme: schnelle Klicks, Menü, Neuladen, alle Stile, alle Formate ---
 const SIZES = { quer: { width: 1280, height: 800 }, hoch: { width: 390, height: 780 }, 'Handy quer': { width: 844, height: 390 } };
 for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (const [format, size] of Object.entries(SIZES)) {
-  test(`Alle fünf Spiele: Klickgewitter, Menü und Neuladen (${style}, ${format})`, async () => {
+  test(`Alle sechs Spiele: Klickgewitter, Menü und Neuladen (${style}, ${format})`, async () => {
     const g = await start({ size, saves: { blackjack: { style } } });
     const buttons = {
       blackjack: ['hit', 'stand', 'double', 'split', 'sheetPrimary'],
@@ -432,6 +432,7 @@ for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (co
       poker: ['pCall', 'pRaise', 'pFold', 'pNext', 'sheetPrimary'],
       schock: ['sRoll', 'sStay', 'sSix', 'sDark', 'sNext', 'sheetPrimary'],
       arsch: ['aPlay', 'aPass', 'aTake', 'aNext', 'sheetPrimary'],
+      mau: ['mMau', 'mDraw', 'mPlay', 'mTurnRound', 'mNext', 'sheetPrimary'],
     };
     for (const [game, ids] of Object.entries(buttons)) {
       await g.open(game);
@@ -454,6 +455,8 @@ for (const style of ['mittelalter', 'casino', 'raumstation', 'piraten']) for (co
         if (s && s.lids) assert.equal(s.lids.reduce((a, b) => a + b, s.pile), 13);
         const a = await g.saved('arsch');
         if (a && a.round) assert.equal(new Set([...a.round.hands.flat(), ...a.round.rest, ...a.round.gone, ...a.round.pile.flatMap((x) => x.cards)]).size, 32);
+        const m = await g.saved('mau');
+        if (m && m.round) assert.equal(new Set([...m.round.hands.flat(), ...m.round.stock, ...m.round.pile]).size, 52);
         const p = await g.saved('poker');
         if (p && p.round) assert.equal(p.round.players.reduce((a, x) => a + x.stack + x.total, 0), p.stacks.reduce((a, b) => a + b, 0));
       }

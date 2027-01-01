@@ -420,6 +420,11 @@ globalThis.BJ = globalThis.BJ || {};
       win: ['Ihre besten Karten, bitte.', 'Unten ist es kühl, nicht wahr?', 'Holen Sie mir einen Drink, Arschloch.'],
       lose: ['Lange sitzen Sie da oben nicht.', 'Eure Majestät. Vorläufig.', 'Das merke ich mir.'],
     },
+    mau: {
+      pip: [1, 11, 8, 8], // Ausschnitt der Karte mit dem kleinen Farbzeichen: x, y, Breite, Höhe
+      win: ['Mau Mau. Ganz ohne doppelten Boden.', 'Sie hätten passen sollen. Ach nein, geht ja nicht.', 'Mau Mau. Der Abend gehört mir.'],
+      lose: ['Elegant abgelegt.', 'Diesmal hatten Sie die besseren Karten.', 'Ich verlange eine Revanche.'],
+    },
     schock: {
       dark: ['Dunkel im Ersten.', 'Dunkel. Verdeckt arbeite ich am besten.', 'Dunkel. Nervös?'],
       win: ['Der Deckel geht an Sie.', 'Setzen Sie es auf die Spesen.', 'Auf Ihr Wohl. Und Ihre Rechnung.', 'Wie gewonnen, so zerronnen.'],

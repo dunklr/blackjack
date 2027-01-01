@@ -1,4 +1,4 @@
-// Die vier Gegner am Tisch, gemeinsam für Poker, Schocken und Arschloch: Namensschild, Ansage, Marken und Sprechblase.
+// Die vier Gegner am Tisch, gemeinsam für Poker, Schocken, Arschloch und Mau Mau: Namensschild, Ansage, Marken und Sprechblase.
 // Am gemeinsamen Tisch sitzen auf manchen Plätzen Mitspieler, game.who(platz) sagt, wer dort zu sehen ist.
 // Regeln, Ablauf und Plätze der Karten oder Würfel bleiben bei den Tischen.
 globalThis.BJ = globalThis.BJ || {};
@@ -56,8 +56,40 @@ globalThis.BJ = globalThis.BJ || {};
     };
   }
 
+  // Deine Kartenreihe beim Arschloch und Mau Mau. Im Querformat stehen die Knöpfe rechts davon, siehe style.css.
+  const { CARD_W, CARD_H } = BJ;
+  // spare: so viel Breite bleibt im Querformat für Menü und Knöpfe frei.
+  function cardRow(scene, spare = 100) {
+    const { round, min, max, floor, ceil } = Math;
+    const rowY = () => { const { L } = scene; return L.wide ? min(L.playerY, L.H - L.foot + 8) : L.playerY; };
+    const stepOf = (n) => { const { L } = scene; return n > 1 ? min(CARD_W + 2, floor(((L.wide ? min(250, L.W - spare) : L.W - 10) - CARD_W) / (n - 1))) : 0; };
+    const widthOf = (n) => stepOf(n) * (n - 1) + CARD_W;
+    // Im Querformat liegt deine Hand zwischen Karten und Knöpfen. Ist es eng, rücken die Karten dafür nach links, aber nicht unter das Menü.
+    const handLeft = () => { const { L } = scene; return min(L.cx + 128, L.W - 6 - max(57, ceil(99 / L.u)) - 52); };
+    function rowX(n) {
+      const { L } = scene;
+      const mid = L.cx - widthOf(n) / 2;
+      return round(L.wide ? max(40, min(mid, handLeft() - 3 - widthOf(n))) : mid);
+    }
+    return {
+      rowY, stepOf,
+      handSpot: (i, n) => ({ x: rowX(n) + i * stepOf(n), y: rowY() }),
+      // Karte i von n eines Gegners, der bei x sitzt
+      rivalSpot(x, i, n) {
+        const { L } = scene;
+        const step = n > 1 ? min(L.wide ? 6 : 4, floor((L.seatStep - 2 - CARD_W) / (n - 1) * 4) / 4) : 0;
+        return { x: round(x - (step * (n - 1) + CARD_W) / 2 + i * step), y: L.dealerY };
+      },
+      // Wo deine Hand ruht, wenn n Karten daliegen
+      park(n) {
+        const { L } = scene;
+        return L.wide ? { x: max(handLeft(), rowX(n) + widthOf(n) + 3), y: rowY() + 26 } : { x: L.cx + 62, y: rowY() + CARD_H + 10 };
+      },
+    };
+  }
+
   // Kleine Marke am Platz, etwa D, SB, BB oder 1/2
   const seatMark = (kind, text, title) => Object.assign(document.createElement('i'), { className: `mark ${kind}`, textContent: text, title });
 
-  Object.assign(BJ, { RIVAL_SEATS: RIVALS, rivalSeats, seatMark });
+  Object.assign(BJ, { RIVAL_SEATS: RIVALS, rivalSeats, cardRow, seatMark });
 }

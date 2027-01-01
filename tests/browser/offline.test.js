@@ -75,11 +75,11 @@ async function visit() {
   return v;
 }
 
-test('Nach einem Besuch starten ohne Internet alle fünf Spiele in allen Stilen', async () => {
+test('Nach einem Besuch starten ohne Internet alle sechs Spiele in allen Stilen', async () => {
   await first();
   s.down = true;
   const page = await open();
-  for (const id of ['blackjack', 'roulette', 'poker', 'schock', 'arsch']) {
+  for (const id of ['blackjack', 'roulette', 'poker', 'schock', 'arsch', 'mau']) {
     await page.click('#pickGame');
     await page.click(`#games [data-id=${id}]`);
     await page.click('#play');
