@@ -117,6 +117,9 @@ test('Freund werden, einladen, Mitteilung antippen, am Tisch sitzen', async () =
   const found = new Promise((ok) => cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations: [r] }) => r && ok(r.registrationId)));
   await cdp.send('ServiceWorker.enable');
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(url).origin, registrationId: await found, data: JSON.stringify(note) });
+  // Mitten in der Runde geht kein Fenster auf, aber die Einladung liegt sofort im Postfach.
+  await eva.page.waitForFunction(() => document.getElementById('withNew').textContent === ' (1)', null, { timeout: 3000 });
+  assert.equal(await eva.page.isVisible('#sheet'), false);
   const shown = await worker.evaluate(async () => {
     for (let i = 0; i < 50 && !self.shown; i++) await new Promise((r) => setTimeout(r, 50));
     const tap = Object.assign(new Event('notificationclick'), { notification: self.shown, waitUntil() {} });
@@ -156,7 +159,7 @@ test('Ohne Mitteilungen wartet die Einladung auf dem Startbild, entfernte Freund
   await eva.sees('#fState', 'Du sitzt am Tisch');
   assert.equal(await eva.text('#fShow'), code);
   await eva.tap('#fLeave');
-  await eva.tap('#fPals');
+  await eva.tap('[data-tab=pals]');
   await eva.shot('6-liste');
   await eva.tap('#palList [aria-label="Max entfernen"]');
   await eva.tap('#palList button:has-text("Entfernen")');
@@ -170,7 +173,7 @@ test('Ohne Mitteilungen wartet die Einladung auf dem Startbild, entfernte Freund
 test('iPhone im Browser: keine Freundesliste, aber der Hinweis auf den Homescreen', async () => {
   const g = await phone('Tom', { agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1' });
   await g.tap('#withFriends');
-  assert.equal(await g.page.isVisible('#fPals'), false);
+  assert.equal(await g.page.isVisible('#fTabs'), false);
   assert.ok(await g.page.isVisible('#fHint'));
   await g.shot('7-safari');
   clean(g);
@@ -180,7 +183,7 @@ test('Lämpchen: grün, solange das Spiel beim Freund offen ist, und Tippen klap
   const [max, eva] = [await phone('Max'), await phone('Eva')];
   await befriend(max, eva);
   await max.tap('#withFriends');
-  await max.tap('#fPals');
+  await max.tap('[data-tab=pals]');
   const lamps = () => max.page.$$eval('#palList .lamp', (l) => l.map((i) => i.getAttribute('aria-label')).join());
   const wait = (want) => max.page.waitForFunction((w) => [...document.querySelectorAll('#palList .lamp')].map((i) => i.getAttribute('aria-label')).join() === w, want, { timeout: 20000 });
   await wait('online,online');
@@ -195,7 +198,7 @@ test('Lämpchen: grün, solange das Spiel beim Freund offen ist, und Tippen klap
   clean(max, eva);
 });
 
-const friends = async (g) => { await g.tap('#withFriends'); await g.tap('#fPals'); await g.page.waitForFunction(() => /^\d{5}$/.test(document.getElementById('palId').textContent)); };
+const friends = async (g) => { await g.tap('#withFriends'); await g.tap('[data-tab=pals]'); await g.page.waitForFunction(() => /^\d{5}$/.test(document.getElementById('palId').textContent)); };
 const askFor = async (g, code) => { await g.page.fill('#palCode', code); await g.tap('#palAsk'); };
 
 test('Per Freundescode: anfragen, auf dem Startbild annehmen, danach stehen beide in der Liste', async () => {
@@ -210,11 +213,11 @@ test('Per Freundescode: anfragen, auf dem Startbild annehmen, danach stehen beid
   await max.sees('#palNote', 'dein eigener Code');
   await askFor(max, code);
   await max.sees('#palNote', 'Anfrage ist raus');
-  await max.tap('#palClose'); // Die Zusage kommt auch an, wenn das Fenster zu ist.
+  await max.tap('[data-tab=fPlay]'); // Die Zusage kommt auch an, wenn das Fenster zu ist.
   await max.tap('#fOpen');
   await max.tap('#fShare');
   await max.sees('#palNone', 'Noch keine Freunde');
-  await max.tap('#palClose');
+  await max.tap('[data-tab=fPlay]');
   await eva.open();
   await eva.sees('#sheetText', 'Max möchte mit dir befreundet sein.');
   await eva.shot('11-anfrage');
@@ -237,10 +240,10 @@ test('Anfrage aus der Mitteilung: Der Link öffnet die Liste, Ablehnen macht sie
   await askFor(max, code);
   await max.sees('#palNote', 'Anfrage ist raus');
   await eva.open('#freunde');
-  await eva.sees('#palList li', 'Annehmen');
+  await eva.sees('#mailAsks li', 'Max');
   await eva.shot('12-in-der-liste');
-  await eva.tap('#palList button:has-text("Ablehnen")');
-  await eva.sees('#palNone', 'Noch keine Freunde');
+  await eva.tap('#mailAsks button:has-text("Ablehnen")');
+  await eva.sees('#mailNone', 'Nichts Neues');
   assert.equal(box.DB.raw.prepare('SELECT COUNT(*) AS n FROM asks').get().n, 0);
   clean(max, eva);
 });
@@ -251,9 +254,9 @@ test('Beim Öffnen der Fenster geht keine Tastatur auf, auch nicht beim Zurück'
   await g.tap('#withFriends');
   assert.notEqual(await focus(), 'INPUT');
   await g.page.focus('#fName');
-  await g.page.evaluate(() => document.getElementById('fPals').click()); // Am iPhone nimmt ein Tipp auf einen Knopf dem Feld den Fokus nicht weg.
+  await g.page.evaluate(() => document.querySelector('[data-tab=pals]').click()); // Am iPhone nimmt ein Tipp auf einen Knopf dem Feld den Fokus nicht weg.
   assert.notEqual(await focus(), 'INPUT');
-  await g.tap('#palClose');
+  await g.tap('[data-tab=fPlay]');
   assert.notEqual(await focus(), 'INPUT');
   clean(g);
 });
@@ -279,13 +282,84 @@ test('Profil: Zahlen eines Freundes und die eigenen, allein und mit Freunden get
   assert.deepEqual(await see(max), ['Blackjack|21|9|185 Gold', 'Poker|14|5|340 Gold', 'Schock|3|2|2 in Folge', 'Arschloch|9|3|4 in Folge']);
   assert.equal(await max.text('#profileTables'), 'Ganze Pokertische gewonnen: 2');
   assert.equal(await max.page.evaluate(() => { const b = document.getElementById('profile'); return b.scrollWidth > b.clientWidth; }), false);
-  await max.shot('13-profil');
+  await max.shot('20-profil');
   await max.tap('#profile-solo');
   assert.deepEqual(await see(max), ['Roulette|12|4|–', 'Knack|0|0|7 in Folge']);
-  await max.shot('14-profil-allein');
+  await max.shot('21-profil-allein');
   await max.tap('#profileClose');
-  await max.shot('15-liste');
+  await max.shot('22-liste');
   await max.tap('#palList [aria-label="Dein Profil"]');
   await max.sees('#profileTitle', 'Max');
   clean(max, eva);
+});
+
+test('Eingeladene stehen ausgegraut auf einem freien Platz, im Postfach lässt sich absagen oder mitspielen', async () => {
+  const [max, eva] = [await phone('Max'), await phone('Eva')];
+  await befriend(max, eva);
+  await inviteEva(max);
+  await max.sees('#palList li', 'eingeladen');
+  await max.tap('[data-tab=fPlay]');
+  await max.sees('#fSeats .free', 'Evaeingeladen, wartet auf Antwort');
+  assert.ok(await max.page.isVisible('#fSeats .free:has-text("Eva") button')); // Der Platz bleibt frei für einen Computer.
+  await max.shot('13-wartet');
+  // „Später“ verliert nichts: Die Einladung liegt im Postfach.
+  await eva.page.waitForFunction(() => /Max lädt dich/.test(document.getElementById('sheetText').textContent), null, { timeout: 25000 }); // kommt auch ohne Mitteilung von selbst
+  await eva.tap('#sheetSecondary');
+  await eva.sees('#withNew', '(1)');
+  await eva.shot('14-startbild');
+  await eva.tap('#withFriends');
+  await eva.shot('15-spielen');
+  await eva.tap('[data-tab=mail]');
+  await eva.sees('#mailInvites li', 'Max');
+  await eva.shot('16-postfach');
+  await eva.tap('#mailInvites button:has-text("Absagen")');
+  await eva.sees('#mailNone', 'Nichts Neues');
+  await max.sees('#palNote', 'Eva hat abgesagt').catch(() => max.page.waitForFunction(() => /Eva hat abgesagt/.test(document.getElementById('palNote').textContent), null, { timeout: 15000 }));
+  assert.equal(await max.page.locator('#fSeats li', { hasText: 'Eva' }).count(), 0);
+  // Noch einmal, diesmal sagt sie zu.
+  box.DB.raw.exec('DELETE FROM invites');
+  await max.tap('[data-tab=pals]');
+  await max.page.click('#palList .gold', { timeout: 25000 });
+  await eva.page.waitForFunction(() => document.querySelector('#mailInvites li'), null, { timeout: 20000 });
+  await eva.tap('#mailInvites .gold');
+  await eva.sees('#fState', 'Du sitzt am Tisch');
+  await max.tap('[data-tab=fPlay]');
+  await max.sees('#fSeats li:not(.free)', 'Eva');
+  assert.equal(await max.page.locator('#fSeats li', { hasText: 'eingeladen' }).count(), 0);
+  await eva.page.waitForTimeout(300);
+  assert.equal(box.DB.raw.prepare('SELECT COUNT(*) AS n FROM invites').get().n, 0);
+  clean(max, eva);
+});
+
+test('Lange Freundesliste: Nur die Liste scrollt, wer da ist, steht oben, und voll heißt voll', async () => {
+  const g = await phone('Max');
+  await g.page.evaluate(() => {
+    const key = 'siebzehn-und-vier-freunde';
+    const me = JSON.parse(localStorage.getItem(key));
+    me.list = Array.from({ length: 50 }, (_, i) => ({ id: i.toString(16).padStart(32, '0'), name: `Freund ${i}` }));
+    localStorage.setItem(key, JSON.stringify(me));
+  });
+  const last = '31'.padStart(32, '0');
+  box.DB.raw.prepare("INSERT INTO devices (id, friends, seen) SELECT ?, json_array(id), seen FROM devices").run(last);
+  box.DB.raw.prepare('INSERT INTO presence (id, at) VALUES (?, ?)').run(last, Date.now());
+  await g.page.reload();
+  await g.tap('#withFriends');
+  await g.tap('[data-tab=pals]');
+  await g.page.waitForFunction(() => document.querySelectorAll('#palList li')[1]?.innerText.includes('Freund 49'), null, { timeout: 20000 });
+  const fits = () => g.page.evaluate(() => { const [d, l] = ['friends', 'palList'].map((id) => document.getElementById(id)); return [d.scrollHeight <= d.clientHeight, l.scrollHeight > l.clientHeight]; });
+  assert.deepEqual(await fits(), [true, true]);
+  await g.shot('17-voll');
+  await askFor(g, '12345');
+  await g.sees('#palNote', 'Freundesliste ist voll');
+  await g.page.setViewportSize({ width: 812, height: 375 });
+  await g.shot('18-quer');
+  // Schmalstes Handy, auf Englisch, mit Zahl am Postfach
+  await g.page.setViewportSize({ width: 320, height: 568 });
+  await g.page.evaluate(() => { document.querySelector('#langs [data-id=en]').click(); document.getElementById('mailNew').textContent = ' (12)'; });
+  for (const tab of ['fPlay', 'pals', 'mail']) {
+    await g.tap(`[data-tab=${tab}]`);
+    await g.shot(`19-schmal-${tab}`);
+    assert.deepEqual(await g.page.evaluate(() => [...document.querySelectorAll('#friends, #friends *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.id || e.tagName)), [], tab);
+  }
+  clean(g);
 });

@@ -982,3 +982,29 @@ test('Blackjack: Wer pleite ist und weggeht, für den steigt der Computer wieder
   assert.equal((await state(h, 'jack')).round.out[1], false);
   await clean([h]);
 });
+
+test('Der Name des Spiels steht oben in der Mitte, auch nach dem Wechsel und auf Englisch, allein nicht', async () => {
+  const wires = new Broker();
+  const [h, code] = await host(wires);
+  const a = await guest(wires, code, 'Eva', [h]);
+  const all = [h, a];
+  const title = (g) => g.page.evaluate(() => { const e = document.getElementById('gameTitle'); const b = e.getBoundingClientRect(); return b.width ? { text: e.textContent, lit: e.classList.contains('new'), middle: Math.abs(b.left + b.right - innerWidth) < 3 } : null; });
+  const named = (text) => until(all, async () => (await Promise.all(all.map(title))).every((t) => t && t.text === text && t.lit && t.middle));
+  assert.equal(await title(h), null, 'vor dem Start noch nicht');
+  await h.press('fGo');
+  await named('Arschloch');
+  await h.press('showTable');
+  await h.page.evaluate(() => document.querySelector('#fGames [data-id=luegen]').click());
+  assert.equal((await title(h)).text, 'Arschloch', 'erst beim Starten wechselt der Name');
+  await h.press('fGo');
+  await named('Lügen');
+  await a.press('menu');
+  await a.press('sheetSecondary');
+  await until(all, async () => (await look(a)).view === 'title');
+  assert.equal(await title(a), null, 'wer aufsteht, sieht ihn nicht mehr');
+  await a.page.evaluate(() => document.querySelector('#langs [data-id=en]').click());
+  await a.open('luegen');
+  await a.run(500);
+  assert.equal(await title(a), null, 'allein steht er nicht da');
+  await clean(all);
+});

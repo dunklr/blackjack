@@ -363,35 +363,54 @@ body:not(.narrow) #kTurn .btn { padding-block: calc(2 * var(--u)) calc(3 * var(-
 .narrow #kTurn .btn { min-height: 40px; padding-block: calc(2 * var(--u)) calc(3 * var(--u)); }
 
 /* Mit Freunden */
+/* Welches Spiel läuft: oben in der Mitte zwischen „Du“ und der Tischnummer */
+#gameTitle { position: fixed; left: 50%; top: max(calc(5 * var(--u)), var(--clear-top)); transform: translateX(-50%); white-space: nowrap; line-height: 1; color: #f7d777; pointer-events: none; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
+#gameTitle.new { animation: newGame 2.4s steps(24); transform-origin: top; }
+.narrow #gameTitle { --big: 1.5; }
+@keyframes newGame { 0% { transform: translateX(-50%) scale(1); } 15%, 75% { transform: translateX(-50%) scale(var(--big, 2)); color: #fffbea; } 100% { transform: translateX(-50%) scale(1); } }
 #link { position: fixed; z-index: 1; left: 50%; top: max(calc(24 * var(--u)), calc(var(--clear-top) + 24 * var(--u))); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding: 4px 10px 6px; line-height: 1; text-align: center; background: #75182a; color: #fff6dc; box-shadow: 0 0 0 var(--u) var(--ink); }
 #link.calm { background: #2c2418; }
 .seat.human b { color: #9fe0a0; }
-#friends, #pals { text-align: center; width: min(calc(100vw - 24px), max(460px, calc(170 * var(--u)))); }
-#friends form, #fTable { display: flex; flex-direction: column; align-items: stretch; gap: calc(5 * var(--u)); margin-top: calc(5 * var(--u)); }
-#friends form[hidden], #fTable[hidden] { display: none; }
-#friendsTitle, #palsTitle { outline: none; } /* bekommt beim Öffnen den Fokus, sonst klappt am iPhone die Tastatur fürs erste Feld auf */
-#friends p, #pals p { margin: 0; }
-#pals[open] { display: flex; flex-direction: column; align-items: stretch; gap: calc(5 * var(--u)); }
-#pals > [hidden] { display: none !important; }
-#friends label, #pals label { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 1; min-width: 0; white-space: nowrap; }
-#friends input, #pals input { min-width: 0; width: 8em; flex: 1; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 0; font: inherit; background: #fffaf0; color: #2a1a22; box-shadow: inset 0 0 0 2px #8a4f22; user-select: text; -webkit-user-select: text; }
+#friends { text-align: center; width: min(calc(100vw - 24px), max(460px, calc(170 * var(--u)))); }
+/* Mit Reitern bleibt das Fenster beim Umschalten gleich hoch. Unter Freunde und Postfach scrollt nur die Liste. */
+#friends { --tall: min(max(600px, calc(240 * var(--u))), 100dvh - 24px - var(--clear-top) - env(safe-area-inset-bottom, 0px)); }
+#friends[open] { display: flex; flex-direction: column; }
+#friends > * { flex: none; }
+#friends.tabbed { min-height: var(--tall); }
+#friends:is(.pals, .mail) { height: var(--tall); }
+#fTabs { display: flex; gap: calc(3 * var(--u)); margin-top: calc(4 * var(--u)); }
+#fTabs .btn { flex: 1 1 auto; min-height: 40px; padding: calc(2 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u)); }
+#fClose { margin-top: auto; }
+:is(#pals, #mail):not([hidden]) { flex: 1 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: calc(5 * var(--u)); margin: calc(5 * var(--u)) 0; }
+#palList, #mailAll { flex: 1 1 0; min-height: 132px; overflow: hidden auto; overscroll-behavior: contain; }
+#mailAll h3 { margin: 0 0 4px; text-align: left; }
+#mailInvites { margin-bottom: 12px; }
+#fStart, #fTable { display: flex; flex-direction: column; align-items: stretch; gap: calc(5 * var(--u)); margin-top: calc(5 * var(--u)); }
+#fTabs[hidden], #fStart[hidden], #fTable[hidden] { display: none; }
+#friendsTitle { outline: none; } /* bekommt beim Öffnen den Fokus, sonst klappt am iPhone die Tastatur fürs erste Feld auf */
+#friends p { margin: 0; }
+:is(#pals, #mail, #mailAll) > [hidden] { display: none !important; }
+#friends label { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 1; min-width: 0; white-space: nowrap; }
+#friends input { min-width: 0; width: 8em; flex: 1; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 0; font: inherit; background: #fffaf0; color: #2a1a22; box-shadow: inset 0 0 0 2px #8a4f22; user-select: text; -webkit-user-select: text; }
 #fCode { text-transform: uppercase; letter-spacing: 0.12em; }
 .lamp { flex: none; width: 12px; height: 12px; background: #b9a888; box-shadow: 0 0 0 2px #6d5a44; }
 .lamp.on { background: #3fae3a; box-shadow: 0 0 0 2px #1d5a1e, inset 3px 3px 0 #a5ec8f; }
 #palMine { justify-content: space-between; }
 #palId { font-size: 1.5em; letter-spacing: 0.1em; color: #75182a; user-select: text; -webkit-user-select: text; }
 #palForm { margin: 0; }
-#friends .join, #pals .join { display: flex; gap: 10px; align-items: center; }
-#friends .fine, #pals .fine { font-size: 0.9em; line-height: 1.15; }
+#friends .join { display: flex; gap: 10px; align-items: center; }
+#friends .fine { font-size: 0.9em; line-height: 1.15; }
 #friends .code b { font-size: 2.4em; letter-spacing: 0.15em; line-height: 1; user-select: text; -webkit-user-select: text; }
-#friends .small, #pals .small { align-self: center; color: inherit; text-shadow: none; text-decoration: underline; text-underline-offset: 0.2em; min-height: 40px; }
-:is(#fSeats, #palList) { list-style: none; padding: 0; margin: 0; text-align: left; }
-:is(#fSeats, #palList) li { display: flex; align-items: center; gap: 10px; min-height: max(38px, 1.9em); padding: 3px 8px 5px; margin: 0; }
-:is(#fSeats, #palList) span:first-child, .lamp + span { flex: 1; }
-:is(#fSeats, #palList) .btn { min-height: 30px; min-width: 44px; padding: 0 9px 3px; line-height: 1; position: relative; }
-:is(#fSeats, #palList) .btn::after { content: ''; position: absolute; inset: -4px 0; } /* größere Fläche für den Finger */
-:is(#fSeats, #palList) li:nth-child(odd) { background: rgb(120 70 30 / 0.14); }
-:is(#fSeats, #palList) .free span { opacity: 0.65; }
+#friends .small { align-self: center; color: inherit; text-shadow: none; text-decoration: underline; text-underline-offset: 0.2em; min-height: 40px; }
+:is(#fSeats, #palList, #mail ul) { list-style: none; padding: 0; margin: 0; text-align: left; }
+:is(#fSeats, #palList, #mail ul) li { display: flex; align-items: center; gap: 10px; min-height: max(38px, 1.9em); padding: 3px 8px 5px; margin: 0; }
+:is(#fSeats, #palList, #mail ul) span:first-child, .lamp + span { flex: 1; }
+:is(#fSeats, #palList, #mail ul) .btn { min-height: 30px; min-width: 44px; padding: 0 9px 3px; line-height: 1; position: relative; }
+:is(#fSeats, #palList, #mail ul) .btn::after { content: ''; position: absolute; inset: -4px 0; } /* größere Fläche für den Finger */
+:is(#fSeats, #palList, #mail ul) li:nth-child(odd) { background: rgb(120 70 30 / 0.14); }
+:is(#fSeats, #palList, #mail ul) .free span { opacity: 0.65; }
+#fSeats small { display: block; font-size: 0.8em; line-height: 1; }
+#friends summary { cursor: pointer; min-height: 32px; }
 #fNote { color: #a51a2a; margin-top: calc(4 * var(--u)) !important; }
 
 #rOthers { width: fit-content; max-width: 100%; margin-inline: auto; padding: calc(2 * var(--u)) calc(4 * var(--u)); text-align: center; line-height: 1.1; background: var(--ink); color: #f7d777; }
@@ -466,7 +485,7 @@ dialog form { text-align: center; }
 .close .btn { display: grid; place-items: center; position: relative; width: 34px; min-height: 34px; padding: 0 0 var(--u); }
 .close .btn::after { content: ''; position: absolute; inset: -8px; }
 .close svg { width: 14px; fill: currentColor; shape-rendering: crispEdges; }
-@media (prefers-reduced-motion: reduce) { .heart:is(.lost, .won, .gone) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .heart:is(.lost, .won, .gone), #gameTitle { animation: none; } }
 
 /* Stilwahl */
 #titleSet, #title .mute { position: absolute; bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom)); }
@@ -481,7 +500,7 @@ dialog.choice { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 
 .choice.two[open] { display: grid; grid-template-columns: 1fr 1fr; } /* quer, wenn eine Spalte nicht unter den Knopf passt */
 .choice::backdrop { background: none; }
 .choice .btn { flex: none; }
-:is(.choice, #rulesTabs) .btn[aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
+:is(.choice, #rulesTabs, #fTabs) .btn[aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 
 /* Agenten-Casino */
 @font-face { font-family: 'Jersey Titel'; src: url(../fonts/jersey-25-latin-400-normal.woff2) format('woff2'); }
@@ -526,8 +545,8 @@ dialog.choice { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 
 [data-style='piraten'] :is(.panel h2, dialog b) { color: #1a4a6c; }
 [data-style='piraten'] .black { background: #161a28; } [data-style='piraten'] .green { background: #1f7a6c; } [data-style='piraten'] .plain { background: #143a58; }
 [data-style='piraten'] .small { color: #d2c49c; }
-/* Im Hochformat liegt „Ton“ auf dem hellen Ärmel: Schrift heller, Umriss auch über die Ecken */
-:is([data-style='raumstation'], [data-style='piraten']).narrow .mute { color: #ffffff; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink); }
+/* Im Hochformat liegt „Ton“ auf dem hellen Ärmel: Umriss deshalb auch über die Ecken */
+:is([data-style='raumstation'], [data-style='piraten']).narrow .mute { text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink); }
 /* Kleine Handys: Im Hochformat wird es eng, der Stil steht dann in einer Zeile ganz unten. */
 @media (orientation: portrait) and (max-height: 700px) {
   .narrow #title h1 { margin-bottom: calc(3 * var(--u)); }

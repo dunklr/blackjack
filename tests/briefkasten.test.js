@@ -44,10 +44,11 @@ test('Freund bekommt die Einladung als lesbare Nachricht mit gültigem Ausweis',
   const check = await crypto.subtle.importKey('raw', unb64(k), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
   assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, check, unb64(sign), new TextEncoder().encode(`${head}.${claims}`)));
   assert.equal(JSON.parse(Buffer.from(claims, 'base64url')).aud, 'https://web.push.apple.com');
-  // Und sie liegt einmal im Briefkasten.
+  // Und sie liegt im Briefkasten, bis Eva am Tisch sitzt.
   const again = { act: 'sync', secret: B, sub: eva.sub, friends: [idOf(A)], lang: 'en' };
-  assert.deepEqual((await box.say(again)).invite, { name: 'Max', code: 'ABCDE' });
-  assert.equal((await box.say(again)).invite, null);
+  for (let i = 0; i < 2; i++) assert.deepEqual((await box.say(again)).invites, [{ id: idOf(A), name: 'Max', code: 'ABCDE' }]);
+  await box.say({ act: 'reply', secret: B, code: 'ABCDE', yes: true });
+  assert.deepEqual((await box.say(again)).invites, []);
   await invite();
   assert.equal((await eva.read(sent[1].body)).notification.body, 'Max invites you to the table.');
 });
@@ -70,7 +71,8 @@ test('Ohne oder mit abgelaufener Push-Adresse: stumm, die Einladung wartet trotz
   await box.say({ act: 'sync', secret: A, friends: [] });
   await box.say({ act: 'sync', secret: B, friends: [idOf(A)] });
   assert.equal((await invite()).result, 'stumm');
-  assert.equal((await box.say({ act: 'sync', secret: B, sub: eva.sub, friends: [idOf(A)] })).invite.code, 'ABCDE');
+  assert.equal((await box.say({ act: 'sync', secret: B, sub: eva.sub, friends: [idOf(A)] })).invites[0].code, 'ABCDE');
+  box.DB.raw.exec('DELETE FROM invites');
   status = 410;
   assert.equal((await invite()).result, 'stumm');
   assert.equal(box.DB.raw.prepare('SELECT sub FROM devices WHERE id = ?').get(idOf(B)).sub, null);
@@ -81,7 +83,8 @@ test('Bremse: nicht zweimal kurz hintereinander, höchstens 40 in der Stunde', a
   await box.say({ act: 'sync', secret: B, friends: [idOf(A)] });
   assert.equal((await invite()).result, 'stumm');
   assert.equal((await invite()).result, 'langsam');
-  box.DB.raw.prepare('UPDATE devices SET invite = NULL, sent = ?').run(JSON.stringify(Array(40).fill(Date.now())));
+  box.DB.raw.exec('DELETE FROM invites');
+  box.DB.raw.prepare('UPDATE devices SET sent = ?').run(JSON.stringify(Array(40).fill(Date.now())));
   assert.equal((await invite()).result, 'langsam');
   box.DB.raw.prepare('UPDATE devices SET sent = ?').run(JSON.stringify(Array(40).fill(Date.now() - 3700000)));
   assert.equal((await invite()).result, 'stumm');
@@ -158,4 +161,29 @@ test('Ablehnen bleibt still, und Durchprobieren wird gebremst', async () => {
   box.DB.raw.exec('UPDATE tries SET at = at - 3700000');
   assert.equal(await ask(A, codeB), 'da');
   assert.equal((await box.ask({ act: 'ask', secret: A, code: 'ABCDE', name: 'Max' })).status, 400);
+});
+
+test('Mehrere Einladungen liegen nebeneinander, eine Absage erfährt der Absender, ein geschlossener Tisch nimmt seine zurück', async () => {
+  const here = (secret) => box.say({ act: 'here', secret });
+  await box.say({ act: 'sync', secret: A, friends: [idOf(B)] });
+  await box.say({ act: 'sync', secret: C, friends: [idOf(B)] });
+  await box.say({ act: 'sync', secret: B, friends: [idOf(A), idOf(C)] });
+  await invite();
+  await invite({ secret: C, name: 'Tom', code: 'FGHJK' });
+  assert.deepEqual((await here(B)).invites.map((i) => i.code).sort(), ['ABCDE', 'FGHJK']);
+  await box.say({ act: 'reply', secret: B, code: 'ABCDE', yes: false });
+  assert.deepEqual((await here(B)).invites.map((i) => i.name), ['Tom']);
+  assert.deepEqual((await here(A)).sent, [{ id: idOf(B), code: 'ABCDE', no: 1 }]);
+  await box.say({ act: 'recall', secret: A, code: 'FGHJK' }); // fremder Tisch
+  assert.deepEqual((await here(C)).sent, [{ id: idOf(B), code: 'FGHJK', no: 0 }]);
+  await box.say({ act: 'recall', secret: C, code: 'FGHJK' });
+  assert.deepEqual((await here(B)).invites, []);
+  // Nach 15 Minuten ist sie weg, und wer nicht mehr befreundet ist, dessen Einladung auch.
+  box.DB.raw.exec('DELETE FROM invites');
+  await invite();
+  box.DB.raw.exec('UPDATE invites SET at = at - 901000');
+  assert.deepEqual([(await here(B)).invites, (await here(A)).sent], [[], []]);
+  await invite();
+  await box.say({ act: 'sync', secret: B, friends: [] });
+  assert.deepEqual((await here(B)).invites, []);
 });
