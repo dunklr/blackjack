@@ -26,6 +26,7 @@ globalThis.BJ = globalThis.BJ || {};
     const me = { secret: '', id: '', key: '', code: '', ...old, list: (Array.isArray(old.list) ? old.list : []).filter((p) => p && isId(p.id) && p.name) };
     const store = () => keep(KEY, me);
     const has = (id) => me.list.some((p) => p.id === id);
+    let hoping = false; // Wartet eine eigene Anfrage auf Antwort? Dann auch mit leerer Liste weiter nachfragen.
     let asks = []; // offene Anfragen an dich
     const shown = new Set(); // Anfragen, die schon auf dem Startbild standen
     let sure = ''; // diesen Freund fragt „Entfernen?“ gerade ab
@@ -83,6 +84,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (const p of open) if (has(p.id)) call({ act: 'answer', to: p.id, yes: true, name: name() }).catch(() => {}); // steht schon auf deiner Liste
       const fresh = yes.filter((p) => isId(p.id) && p.id !== me.id && !has(p.id));
       if (fresh.length) {
+        hoping = false;
         me.list = [...me.list, ...fresh].slice(-MOST);
         store();
         note(T`${fresh[0].name} und du seid jetzt Freunde.`);
@@ -123,6 +125,7 @@ globalThis.BJ = globalThis.BJ || {};
       try { await job; ({ result } = await call({ act: 'ask', code, name: name() })); } catch { /* unten steht, was los ist */ }
       $('palAsk').disabled = false;
       note(ASK[result] ? T(ASK[result]) : T('Der Dienst für Einladungen antwortet nicht. Versuch es später noch einmal.'));
+      if (result === 'da' || result === 'wartet') hoping = true;
       if (result === 'da') $('palCode').value = '';
       beat();
     }
@@ -156,7 +159,7 @@ globalThis.BJ = globalThis.BJ || {};
     let pulse = 0;
     async function beat() {
       clearTimeout(pulse);
-      if (!usable || signal.aborted || document.hidden || !(me.list.length || box.open)) return;
+      if (!usable || signal.aborted || document.hidden || !(me.list.length || box.open || hoping)) return;
       pulse = setTimeout(beat, box.open ? 15000 : 60000);
       try {
         await tail;
