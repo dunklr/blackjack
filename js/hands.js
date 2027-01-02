@@ -219,8 +219,11 @@ globalThis.BJ = globalThis.BJ || {};
   }
 
   function skinHand(st, pose, s) {
-    const nails = !st.glove;
+    const nails = !st.glove && !st.paw;
+    // Fell: kurze Strähnen Richtung Finger
+    const fur = (u, v) => ({ bias: Math.sin(u * 1.5 + Math.sin(v * 0.5) * 1.4) * Math.sin(v * 0.75 + u * 0.3) * 0.9 });
     const palm = back(st, pose, (u, v) => {
+      if (st.paw) return fur(u, v);
       if (nails) {
         // Sehnen: zarte Streifen vom Handgelenk zu den Knöcheln
         if (st.tattoo) {
@@ -242,6 +245,7 @@ globalThis.BJ = globalThis.BJ || {};
       detail(d, q, total) {
         const t = d / total;
         const end = total - d;
+        if (st.paw) return fur(d * 0.9 + 7, q * 5 + d * 0.3);
         if (st.suit) {
           for (const at of [0.42, 0.7]) { const off = d - total * at + q * q * 1.6; if (Math.abs(off) < 0.6) return { bias: -1.8 }; if (off > 0 && off < 2) return { bias: 0.7 }; }
           return null;
@@ -261,8 +265,21 @@ globalThis.BJ = globalThis.BJ || {};
         return null;
       },
     });
-    s.push(digit([THUMB_ROOT, ...pose.t], st.r + 1.3, pose.t[2][1] < 34, -0.25, 6));
-    for (let i = 3; i >= 0; i--) s.push(digit(curve(i, pose.f[i]), st.r * SIZE[i] + 0.7, pose.f[i][0] > 16));
+    // Kralle an der Fingerspitze
+    const claw = (pts) => {
+      const [[x0, y0], [x, y]] = pts.slice(-2);
+      const l = Math.hypot(x - x0, y - y0);
+      const at = (d) => [x + ((x - x0) / l) * d, y + ((y - y0) / l) * d];
+      s.push(cap(...at(1), ...at(st.r + 4.6), 2.5, 0.7, 'black', { bias: 1.2 }));
+    };
+    const thumb = [THUMB_ROOT, ...pose.t];
+    if (st.paw) claw(thumb);
+    s.push(digit(thumb, st.r + 1.3, pose.t[2][1] < 34, -0.25, 6));
+    for (let i = 3; i >= 0; i--) {
+      const pts = curve(i, pose.f[i]);
+      if (st.paw && pose.f[i][0] > 16) claw(pts);
+      s.push(digit(pts, st.r * SIZE[i] + 0.7, pose.f[i][0] > 16));
+    }
   }
 
   function gauntlet(st, pose, s) {

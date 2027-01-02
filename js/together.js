@@ -33,6 +33,8 @@ globalThis.BJ = globalThis.BJ || {};
     const box = $('friends');
     const stored = (role) => { const s = load(KEYS[role]); return s && s.code && s.pair && games[s.game || 'arsch'] && Date.now() - s.at < KEPT ? s : null; };
 
+    const looks = BJ.looks({ load, keep, signal, changed(look) { if (room) room.dress(look); } });
+
     function note(text = '') { $('fNote').textContent = text; $('fNote').hidden = !text; }
     function enter(options) {
       const name = cleanName($('fName').value);
@@ -43,7 +45,7 @@ globalThis.BJ = globalThis.BJ || {};
       const key = KEYS[options.host ? 'host' : 'guest'];
       since = Date.now();
       playing = false;
-      room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update, pal: (ids) => (pals.id ? { pal: pals.id, asks: ids.filter((id) => id && pals.has(id)) } : {}) });
+      room = new Room({ game: 'arsch', ...options, name, look: looks.look, keep: (data) => keep(key, data || {}), onchange: update, pal: (ids) => (pals.id ? { pal: pals.id, asks: ids.filter((id) => id && pals.has(id)) } : {}) });
       const mine = room;
       // Ein Gast soll nicht ewig vor „Suche“ sitzen.
       const watch = setInterval(() => { if (mine !== room || mine.over) clearInterval(watch); else if (box.open) show(); else showLink(); }, 1000);

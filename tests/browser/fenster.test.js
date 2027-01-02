@@ -59,7 +59,7 @@ test('Regeln, Kartenwerte, Stil und Rückfrage passen in die Breite', async () =
 
 test('Auf Englisch passen alle Fenster in die Breite', async () => {
   const g = await start({ saves: { blackjack: { lang: 'en' } } });
-  await everywhere(g, ['rules', 'ranks', 'styles', 'langs', 'games', 'friends', 'unsaved'], 'Englisch');
+  await everywhere(g, ['rules', 'ranks', 'styles', 'langs', 'games', 'friends', 'looks', 'unsaved'], 'Englisch');
   const tabs = await g.page.evaluate(() => document.querySelectorAll('#rulesTabs button').length);
   for (let i = 1; i < tabs; i++) await everywhere(g, ['rules'], `Englisch, Regeln, Reiter ${i + 1}`, () => g.page.evaluate((n) => document.querySelectorAll('#rulesTabs button')[n].click(), i));
   await g.done();
@@ -93,5 +93,37 @@ test('Mit Freunden: Der offene Tisch passt in die Breite', async () => {
   await everywhere(g, ['friends', 'fGames'], 'Tisch');
   await computers(g, [1, 2, 4]);
   await everywhere(g, ['friends'], 'Tisch mit Computern');
+  await g.done();
+});
+
+test('Dein Charakter: Jede Auswahl passt in die Breite, Wischen und Blättern ändern die Figur', async () => {
+  const g = await start({ saves: { look: { look: '00213101' } }, size: { width: 390, height: 780 } });
+  await g.press('withFriends');
+  await g.press('fLook');
+  const name = () => g.text('lookName');
+  assert.equal(await name(), 'Burgwache');
+  const at = await g.page.evaluate(() => { const r = document.getElementById('lookStage').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await g.page.mouse.move(at.x + 60, at.y); await g.page.mouse.down(); await g.page.mouse.move(at.x - 60, at.y); await g.page.mouse.up();
+  assert.equal(await name(), 'Blechdiener');
+  await g.press('lookBack');
+  // Jedes Teil einmal ganz durchblättern, für jede Rasse
+  const all = await g.page.evaluate(() => {
+    const names = [];
+    const next = (id) => document.querySelector(`#lookParts [data-part=${id}] button:last-child`).click();
+    for (let race = 0; race < 5; race++) {
+      for (const { id, list } of BJ.LOOK_PARTS.slice(1)) for (let i = 0; i < list({ race }).length; i++) { next(id); names.push(document.querySelector(`#lookParts [data-part=${id}] b`).textContent); }
+      next('race');
+    }
+    return names;
+  });
+  assert.ok(all.length > 200 && all.every(Boolean));
+  await everywhere(g, ['looks'], 'Charakter');
+  await g.press('lookDice');
+  await g.press('lookDone');
+  const saved = (await g.saved('look')).look;
+  assert.match(saved, /^\d{8}$/);
+  await g.reload();
+  await g.run(300);
+  assert.equal((await g.saved('look')).look, saved);
   await g.done();
 });

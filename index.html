@@ -467,6 +467,7 @@
 
   <dialog id="friends" class="panel" aria-labelledby="friendsTitle">
     <h2 id="friendsTitle" tabindex="-1" autofocus>Mit Freunden</h2>
+    <button id="fLook" class="btn" aria-haspopup="dialog"><canvas id="fFace" width="96" height="98" aria-hidden="true"></canvas><span>Dein Charakter</span></button>
     <form id="fStart" method="dialog">
       <label>Dein Name <input id="fName" maxlength="10" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
       <button id="fBack" type="button" class="btn gold" hidden></button>
@@ -500,6 +501,17 @@
     <button id="palBell" class="btn">Mitteilungen einschalten</button>
     <p class="fine">Die Liste gilt für dieses Gerät. Grün heißt: Das Spiel ist dort gerade offen. Das sehen nur Freunde, die sich gegenseitig hinzugefügt haben. Ein kleiner Server speichert dafür eine Kennung des Geräts, deinen Freundescode, die Kennungen deiner Freunde, kurz die letzte Einladung und wann dein Spiel zuletzt offen war. Dein Name liegt dort nur, solange eine Anfrage offen ist.</p>
     <button id="palClose" class="small">Zurück</button>
+  </dialog>
+
+  <dialog id="looks" class="panel" aria-labelledby="looksTitle">
+    <h2 id="looksTitle" tabindex="-1" autofocus>Dein Charakter</h2>
+    <div class="stage">
+      <div id="lookStage"><canvas id="lookFace" width="96" height="98" role="img" aria-label="So sehen dich die anderen"></canvas><canvas id="lookHand" width="60" height="98" role="img" aria-label="Deine Hand"></canvas></div>
+      <div class="row"><button id="lookBack" class="btn" aria-label="Vorige Vorlage">‹</button><span id="lookName" role="status"></span><button id="lookNext" class="btn" aria-label="Nächste Vorlage">›</button></div>
+      <p class="fine">Wisch über das Bild für fertige Vorlagen und ändere dann, was du magst.</p>
+      <div class="row"><button id="lookDice" class="btn">Zufall</button><button id="lookDone" class="btn gold">Fertig</button></div>
+    </div>
+    <ul id="lookParts"></ul>
   </dialog>
 
   <dialog id="styles" class="panel choice" aria-label="Stil wählen"></dialog>
@@ -575,6 +587,7 @@
   <script src="js/figures/casino.js"></script>
   <script src="js/figures/raumstation.js"></script>
   <script src="js/figures/piraten.js"></script>
+  <script src="js/figures/eigene.js"></script>
   <script src="js/cards.js"></script>
   <script src="js/wheel.js"></script>
   <script src="js/dice.js"></script>
@@ -594,6 +607,7 @@
   <script src="js/luegentable.js"></script>
   <script src="js/knacktable.js"></script>
   <script src="js/jacktable.js"></script>
+  <script src="js/looks.js"></script>
   <script src="js/pals.js"></script>
   <script src="js/together.js"></script>
   <script src="js/main.js"></script>

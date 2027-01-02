@@ -306,3 +306,10 @@ test('Weiter darf jeder: Der Erste zählt, Spätere und zu frühe lösen nichts 
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(count, 2);
 });
+
+test('Charaktere: Alle sehen dieselben, Unsinn zählt nicht, fremde Nummern stürzen nicht ab', () => {
+  const { Room, isLook } = globalThis.BJ;
+  assert.deepEqual(['00213101', '0021310', '002131011', '0021310x', 21310100, null].map(isLook), [true, false, false, false, false, false]);
+  const room = Object.assign(Object.create(Room.prototype), { isHost: false, me: 1, look: '21100540', lineup: null, players: [{ seat: 0, name: 'Max', on: true, look: '00213101' }, { seat: 1, name: 'Eva', on: true, look: '21100540' }, { seat: 2, name: 'Tom', on: true, look: '<b>' }, { seat: 3, name: '', on: true, bot: true, look: '00213101' }] });
+  assert.deepEqual([0, 1, 2, 4].map((s) => room.who(s).figure), ['21100540-1', 1, 2, '00213101-0']);
+});

@@ -790,7 +790,7 @@
       luegen: { label: 'Lügen', open: (link) => startLuegen(link) },
       knack: { label: 'Knack', open: (link) => startKnack(link) },
     },
-    changed: () => { for (const t of [arsch, mau, schock, poker, jack, roulette, luegen, knack]) t.refresh(); wake(); },
+    changed: () => { for (const t of [arsch, mau, schock, poker, jack, roulette, luegen, knack]) t.refresh(); dress(); wake(); },
     // Der Spielleiter wechselt das Spiel: erst zurück ins Menü, von dort gleich weiter.
     swap(open) {
       $('sheet').hidden = true;
@@ -816,9 +816,11 @@
     mau.hurry();
     if (!busy) leave();
   }
+  // Am gemeinsamen Tisch hast du die Hand deines Charakters, auch wenn du ihn mitten im Spiel änderst.
+  function dress() { const { figure } = who(0); if (together.room && figure !== scene.figure) scene.setFigure(figure); }
   function clearTable(view) {
     document.body.dataset.view = view;
-    scene.setFigure(who(0).figure); // Als Gast hast du die Hand der Figur, als die dich die anderen sehen.
+    scene.setFigure(who(0).figure);
     duel = null;
     sprites = { player: [[]], dealer: [] };
     scene.cards = [];

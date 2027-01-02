@@ -803,20 +803,22 @@ test('Roulette: Spielleiter lädt neu, während er die Einsätze einsammelt; der
   await clean(all);
 });
 
-test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem Spiel und Stil', async () => {
+test('Jeder spielt mit seinem eigenen Charakter, alle sehen ihn, in jedem Spiel und Stil', async () => {
   const wires = new Broker();
-  const [h, code] = await host(wires);
+  const [MAX, EVA, TOM] = ['00213101', '21100540', '40100210'];
+  const wearing = (look) => ({ saves: { look: { look } } });
+  const [h, code] = await host(wires, wearing(MAX));
   const watch = (g) => g.page.evaluate(() => {
     const { render } = BJ.Scene.prototype;
     BJ.Scene.prototype.render = function spied(now) {
       render.call(this, now);
-      const own = this.figure < 0 ? this.style.hand : this.style.rivals[this.figure].hand;
+      const own = this.figure < 0 ? this.style.hand : BJ.figureOf(this.style, this.figure).hand;
       const last = window.hand = { figure: this.figure, style: this.style.id, fits: this.kit.hand === this.kit.hands[this.figure], main: own.main, others: [...this.guests || [], ...this.heads].map((g) => g.index).filter((i) => i !== BJ.BANK).sort().join() };
       return last;
     };
   });
-  const a = await guest(wires, code, 'Eva', [h]);
-  const b = await guest(wires, code, 'Tom', [h, a]);
+  const a = await guest(wires, code, 'Eva', [h], wearing(EVA));
+  const b = await guest(wires, code, 'Tom', [h, a], wearing(TOM));
   const all = [h, a, b];
   for (const g of all) await watch(g);
   const figures = () => Promise.all(all.map((g) => g.page.evaluate(() => window.hand && window.hand.fits && window.hand.figure)));
@@ -824,14 +826,25 @@ test('Jeder Gast hat die Hand der Figur, als die ihn die anderen sehen, in jedem
   for (const game of ['arsch', 'schock', 'poker', 'jack', 'roulette', 'luegen', 'mau', 'knack']) {
     if (game !== 'arsch') { await h.press('showTable'); await pickGame(h, game); }
     await until(all, async () => (await Promise.all(all.map(look))).every((s) => s.view === game));
-    await until(all, async () => String(await figures()) === '-1,0,1', 30);
-    // Die Gäste sehen den Gastgeber als seine eigene Figur, niemand sitzt doppelt da.
-    if (game !== 'roulette') await until(all, async () => String(await Promise.all(all.map((g) => g.page.evaluate(() => window.hand.others.replaceAll(',', ''))))) === '0123,1235,0235', 30);
+    await until(all, async () => String(await figures()) === `${MAX}-0,${EVA}-1,${TOM}-2`, 30);
+    // Jeder sieht die Charaktere der anderen, die Computer behalten die Figuren aus dem Stil.
+    if (game !== 'roulette') await until(all, async () => String(await Promise.all(all.map((g) => g.page.evaluate(() => window.hand.others)))) === String([[EVA, 1, TOM, 2], [MAX, 0, TOM, 2], [MAX, 0, EVA, 1]].map(([p, i, q, j]) => [2, 3, `${p}-${i}`, `${q}-${j}`].sort().join())), 30);
   }
-  // Stilwechsel mitten im Spiel: dieselbe Figur, andere Hand
+  // Mitten im Spiel umgezogen: Die anderen sehen es, und die eigene Hand wechselt mit.
+  const main = await a.page.evaluate(() => window.hand.main);
+  await a.press('showTable');
+  await a.press('fLook');
+  await a.page.evaluate(() => document.querySelector('#lookParts [data-part=skin] button:last-child').click());
+  await a.press('lookDone');
+  await a.press('fClose');
+  const NEW = `22${EVA.slice(2)}`;
+  await until(all, async () => String(await figures()) === `${MAX}-0,${NEW}-1,${TOM}-2`, 100);
+  await until(all, async () => (await h.page.evaluate(() => window.hand.others)).includes(`${NEW}-1`), 100);
+  assert.notEqual(await a.page.evaluate(() => window.hand.main), main);
+  // Stilwechsel mitten im Spiel: derselbe Charakter
   await b.nextStyle();
   await until(all, async () => (await b.page.evaluate(() => window.hand.style)) !== 'mittelalter', 30);
-  assert.deepEqual(await figures(), [-1, 0, 1]);
+  assert.deepEqual(await figures(), [`${MAX}-0`, `${NEW}-1`, `${TOM}-2`]);
   // Zurück im Menü und allein ist es wieder die eigene.
   await a.press('menu');
   await a.press('sheetSecondary');

@@ -137,6 +137,7 @@ globalThis.BJ = globalThis.BJ || {};
     while (code.length < CODE) { const [n] = random(1); if (n < 248) code += LETTERS[n % 31]; } // 248 = 8 mal 31, so sind alle Zeichen gleich wahrscheinlich
     return code;
   };
+  const isLook = (s) => typeof s === 'string' && /^\d{8}$/.test(s); // ein Charakter, siehe js/figures/eigene.js
   const isPal = (s) => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s);
   const cleanCode = (s) => [...String(s).toUpperCase()].filter((c) => LETTERS.includes(c)).join('').slice(0, CODE);
   const cleanName = (s) => String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, NAME).trim();
@@ -146,9 +147,9 @@ globalThis.BJ = globalThis.BJ || {};
   // onchange: Mitspieler oder Verbindung haben sich geändert.
   // pal(kennungen): deine Kennung für die Freundesliste (js/pals.js) und asks, wen von diesen du als Freund hast. Ohne Kennung bleibt es leer.
   class Room {
-    constructor({ host, code, name, saved = null, game = '', keep = () => {}, onchange = () => {}, pal = () => ({}) }) {
+    constructor({ host, code, name, saved = null, game = '', look = '', keep = () => {}, onchange = () => {}, pal = () => ({}) }) {
       Object.assign(this, {
-        isHost: host, code: cleanCode(code || newCode()), name: cleanName(name), game: saved?.game || game, keep, onchange, pal,
+        isHost: host, code: cleanCode(code || newCode()), name: cleanName(name), game: saved?.game || game, look, keep, onchange, pal,
         pair: saved?.pair || null, hostPub: saved?.hostPub || null, states: (saved?.bots && saved.states) || {}, // ohne bots: eine Fassung, in der noch alle Plätze besetzt waren
         n: saved ? (saved.n || 0) + 1 : 0, started: !!saved?.started,
         bots: saved?.bots || [], lineup: saved?.lineup || null, // bots: Plätze, auf die der Spielleiter einen Computer gesetzt hat. lineup: Plätze, die in der laufenden Runde mitspielen, null heißt alle.
@@ -181,7 +182,7 @@ globalThis.BJ = globalThis.BJ || {};
     save() {
       if (this.over) return;
       const { code, name, pair, hostPub, states, n, started, game, isHost, bots, lineup } = this;
-      this.keep({ host: isHost, code, name, pair, hostPub, states, n, started, game, bots, lineup, guests: this.returning || this.guests.map(({ pub, name: called, seat }) => ({ pub, name: called, seat })), at: Date.now() });
+      this.keep({ host: isHost, code, name, pair, hostPub, states, n, started, game, bots, lineup, guests: this.returning || this.guests.map(({ pub, name: called, seat, look }) => ({ pub, name: called, seat, look })), at: Date.now() });
     }
     changed() { this.onchange(this); }
 
@@ -220,7 +221,7 @@ globalThis.BJ = globalThis.BJ || {};
     // Wer sitzt am Tisch? Plätze ohne Eintrag sind leer.
     get roster() {
       if (!this.isHost) return this.players;
-      return [{ seat: 0, name: this.name, on: true, ...this.pal(this.guests.map((g) => g.pal?.pal)) }, ...(this.returning || this.guests).map((g) => ({ seat: g.seat, name: g.name, on: !!this.returning || this.human(g.seat), ...g.pal })), ...this.bots.map((seat) => ({ seat, name: '', on: true, bot: true }))];
+      return [{ seat: 0, name: this.name, look: this.look, on: true, ...this.pal(this.guests.map((g) => g.pal?.pal)) }, ...(this.returning || this.guests).map((g) => ({ seat: g.seat, name: g.name, look: g.look, on: !!this.returning || this.human(g.seat), ...g.pal })), ...this.bots.map((seat) => ({ seat, name: '', on: true, bot: true }))];
     }
     // Plätze, die ab der nächsten Runde mitspielen
     get seats() { return this.roster.map((p) => p.seat).sort((a, b) => a - b); }
@@ -232,19 +233,22 @@ globalThis.BJ = globalThis.BJ || {};
       this.guests = this.guests.filter((g) => g.seat !== seat);
       this.reseated();
     }
+    // Du hast deinen Charakter geändert.
+    dress(look) { this.look = look; this.beat(); this.changed(); }
     reseated() { this.save(); this.beat(); this.changed(); }
     get hostName() { return this.roster[0]?.name || (BJ.T || String)('Der Spielleiter'); }
-    // local: Platz aus deiner Sicht, du bist 0. Jeder Platz hat seine feste Figur, alle sehen dieselbe. Der Spielleiter sitzt auf Platz 0 und ist HOST, nur er selbst hat -1, die Hand des Stils.
+    // local: Platz aus deiner Sicht, du bist 0. Jeder Platz hat seine feste Figur, alle sehen dieselbe. Mitspieler bringen ihren eigenen Charakter mit, seine Kennung ist ein Text mit dem Platz am Ende. Der Spielleiter sitzt auf Platz 0 und ist HOST, nur er selbst hat -1, die Hand des Stils.
     who(local) {
       const me = Math.max(0, this.me);
       const seat = (local + me) % SEATS;
       const p = this.roster.find((x) => x.seat === seat);
       // Wer gerade erst dazukam, gehört noch nicht zur Runde. Wer aufsteht, dessen Karten spielt der Computer zu Ende.
-      return { figure: seat || !me ? seat - 1 : BJ.HOST, name: p?.name || '', away: !!p && !p.on, empty: this.lineup ? !this.lineup.includes(seat) : !p };
+      const look = local ? !p?.bot && p?.look : this.look;
+      return { figure: isLook(look) ? `${look}-${seat}` : seat || !me ? seat - 1 : BJ.HOST, name: p?.name || '', away: !!p && !p.on, empty: this.lineup ? !this.lineup.includes(seat) : !p };
     }
 
     // --- Spielleiter ---
-    async greet({ t, v, pub, name }, from) {
+    async greet({ t, v, pub, name, look }, from) {
       if (t !== 'hello' || typeof pub !== 'string' || !/^04[0-9a-f]{128}$/.test(pub) || await idOf(pub) !== from) return;
       const answer = (data) => this.send(`${this.topic}/${from}`, 0, this.key, { t: 'welcome', v: VERSION, pub: this.pair.pub, ...data });
       if (v !== VERSION) { answer({ no: 'fassung' }); return; }
@@ -264,7 +268,7 @@ globalThis.BJ = globalThis.BJ || {};
         g = { id: from, pub, seat, key: await shared(this.pair.secret, pub) };
         this.guests.push(g);
       }
-      Object.assign(g, { name: this.unique(cleanName(name) || 'Gast', g), heard: Date.now() });
+      Object.assign(g, { name: this.unique(cleanName(name) || 'Gast', g), look: isLook(look) ? look : '', heard: Date.now() });
       answer({ seat: g.seat });
       this.save();
       this.beat();
@@ -278,7 +282,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (let i = 2; taken.includes(out); i++) out = `${name.slice(0, NAME - 2)} ${i}`;
       return out;
     }
-    fromGuest(g, { t, n, act, info, pal, asks }) {
+    fromGuest(g, { t, n, act, info, pal, asks, look }) {
       const back = !this.human(g.seat);
       g.heard = Date.now(); // Auch wer kurz das Fenster wechselt, hat noch LOST Zeit, dann spielt der Computer.
       if (t === 'bye') { this.guests = this.guests.filter((x) => x !== g); this.save(); }
@@ -296,6 +300,7 @@ globalThis.BJ = globalThis.BJ || {};
         if (g.did === n) this.toGuest(g, { t: 'ok', n });
       }
       if (t === 'ping' && JSON.stringify(info) !== JSON.stringify(g.info)) { g.info = info; this.changed(); }
+      if (t === 'ping' && isLook(look) && look !== g.look) { g.look = look; this.reseated(); }
       if (t === 'ping' && isPal(pal)) {
         const next = { pal, asks: (Array.isArray(asks) ? asks : []).filter(isPal).slice(0, SEATS) };
         if (JSON.stringify(next) !== JSON.stringify(g.pal)) { g.pal = next; this.beat(); this.changed(); }
@@ -409,8 +414,8 @@ globalThis.BJ = globalThis.BJ || {};
     beat() {
       if (this.over || globalThis.document?.hidden) return; // Ein weggelegtes Handy gilt als weg.
       if (!this.isHost) {
-        if (this.me < 0 || Date.now() - this.heard > LOST) this.send(`${this.topic}/h`, 0, this.key, { t: 'hello', v: VERSION, pub: this.pair.pub, name: this.name });
-        else this.toHost({ t: 'ping', info: this.info, ...this.pal(this.players.map((p) => p.pal)) });
+        if (this.me < 0 || Date.now() - this.heard > LOST) this.send(`${this.topic}/h`, 0, this.key, { t: 'hello', v: VERSION, pub: this.pair.pub, name: this.name, look: this.look });
+        else this.toHost({ t: 'ping', info: this.info, look: this.look, ...this.pal(this.players.map((p) => p.pal)) });
         return;
       }
       this.players = this.roster;
@@ -507,5 +512,5 @@ globalThis.BJ = globalThis.BJ || {};
     return { seat, list: (l) => l && l.map(seat), by: (l) => l && l.map((_, s) => l[(s + me) % SEATS]) };
   };
 
-  Object.assign(BJ, { Link, turner, Room, Relay, newCode, cleanCode, cleanName, CODE_LENGTH: CODE, NAME_LENGTH: NAME });
+  Object.assign(BJ, { Link, turner, Room, Relay, newCode, cleanCode, cleanName, isLook, CODE_LENGTH: CODE, NAME_LENGTH: NAME });
 }

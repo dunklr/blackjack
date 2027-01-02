@@ -190,6 +190,43 @@ nav { position: fixed; left: var(--clear-left); bottom: calc(4 * var(--u)); disp
 .narrow nav { flex-direction: row; justify-content: space-between; left: calc(8 * var(--u)); right: calc(8 * var(--u)); top: auto; bottom: max(2px, env(safe-area-inset-bottom, 0px) - 8px); }
 .narrow nav .small { position: relative; }
 .narrow nav .small::after { content: ''; position: absolute; inset: -6px -12px; } /* größere Fläche für den Finger */
+/* Dein Charakter: Knopf unter „Mit Freunden“ und das Fenster zum Erstellen */
+#fLook { display: flex; align-items: center; justify-content: center; gap: 12px; margin: calc(5 * var(--u)) auto 0; padding: 4px 18px 6px; }
+#fFace { width: 48px; height: 49px; }
+#fFace, #lookFace, #lookHand { position: static; image-rendering: pixelated; flex: none; }
+#looks { text-align: center; width: min(calc(100vw - 24px), max(460px, calc(190 * var(--u)))); }
+#looks > .stage { display: flex; flex-direction: column; gap: 8px; }
+#looks :is(p, ul) { margin: 0; padding: 0; }
+#looks .row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#looks .row .btn { min-height: 44px; }
+#lookBack, #lookNext { min-width: 52px; }
+#lookName { flex: 1; min-width: 0; }
+#lookStage { display: flex; justify-content: center; align-items: flex-end; gap: 8px; padding: 6px; background: #241a26; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#lookFace { width: max(192px, calc(48 * var(--u))); height: auto; }
+#lookHand { width: max(60px, calc(15 * var(--u))); height: auto; }
+#lookParts { list-style: none; margin-top: 8px !important; }
+#lookParts li { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 2px 4px; margin: 0; }
+#lookParts li:nth-child(odd) { background: rgb(120 70 30 / 0.14); }
+#lookParts span { flex: 1; min-width: 0; line-height: 1.05; }
+#lookParts small { display: block; font-size: 0.8em; opacity: 0.75; }
+#lookParts .btn { flex: none; min-width: 52px; min-height: 44px; padding: 0 9px 3px; }
+@media (orientation: landscape) {
+  #looks { width: min(calc(100vw - 24px), max(760px, calc(330 * var(--u)))); }
+  #looks[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; align-items: start; }
+  #looksTitle { grid-column: 1 / -1; }
+  #looks > .stage { position: sticky; top: 0; }
+  #lookParts { margin-top: 0 !important; }
+}
+@media (orientation: landscape) and (max-height: 520px), (orientation: portrait) and (max-height: 700px) {
+  #lookFace { width: 96px; }
+  #looks .fine { display: none; }
+}
+@media (orientation: portrait) { /* Das Bild bleibt beim Blättern stehen, damit man jede Änderung sieht. */
+  #looks[open] { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  #looks > .stage { display: contents; }
+  #lookStage { position: sticky; top: 0; z-index: 1; }
+}
+#looksTitle { outline: none; }
 .small:hover { color: #fff6dc; }
 .mute { display: flex; align-items: center; gap: calc(3 * var(--u)); }
 .mute svg { width: calc(12 * var(--u)); height: calc(8 * var(--u)); overflow: visible; fill: currentColor; shape-rendering: crispEdges; filter: drop-shadow(0 var(--u) 0 var(--ink)) drop-shadow(var(--u) 0 0 var(--ink)) drop-shadow(calc(-1 * var(--u)) 0 0 var(--ink)); }

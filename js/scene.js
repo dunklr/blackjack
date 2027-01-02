@@ -5,7 +5,9 @@ globalThis.BJ = globalThis.BJ || {};
 
   const BANK = 4; // Figur der Bank, nach den vier Gegnern
   const { HOST } = BJ; // Figur des Gastgebers am gemeinsamen Tisch, ihre Hand ist die des Stils
-  const figureOf = (style, index) => (index === BANK ? style.bank : index === HOST ? style.host : style.rivals[index]);
+  const phase = (index) => (typeof index === 'string' ? Number(index.slice(-1)) : index);
+  // index: Nummer im Stil oder als Text der Charakter eines Mitspielers
+  const figureOf = (style, index) => (typeof index === 'string' ? BJ.ownFigure(index) : index === BANK ? style.bank : index === HOST ? style.host : style.rivals[index]);
   const BEAT = 110; // ms je Bild von Flammen, Mündern und Zittern
 
   // clear: Streifen am oberen Rand in CSS-Pixeln, der frei bleiben muss (Statusleiste, siehe --clear-top)
@@ -169,7 +171,7 @@ globalThis.BJ = globalThis.BJ || {};
       this.lids = [];
       this.deckCount = 52;
       this.hand = { x: 0, y: 0, pose: 'rest', card: null };
-      this.figure = -1; // Wessen Hand du hast: -1 die des Stils, sonst die dieses Gegners (als Gast am gemeinsamen Tisch)
+      this.figure = -1; // Wessen Hand du hast: -1 die des Stils, sonst die dieser Figur (am gemeinsamen Tisch)
       this.rivalHand = { x: 0, y: 0, visible: false };
       this.wheel = null; // Roulette: { rot, ball, win }, ersetzt Stapel und Karten
       this.covered = false; // das Setzfeld verdeckt den Tisch
@@ -215,7 +217,7 @@ globalThis.BJ = globalThis.BJ || {};
     setFigure(figure) {
       const { style, kit } = this;
       this.figure = figure;
-      const st = figure < 0 ? style.hand : style.rivals[figure].hand;
+      const st = figure === -1 ? style.hand : figureOf(style, figure).hand;
       kit.hand = kit.hands[figure] ||= Object.fromEntries(BJ.HAND_POSES.map((pose) => [pose, BJ.makeHand(st, pose, { angle: -0.3, arm: kit.arm })]));
     }
 
@@ -278,7 +280,7 @@ globalThis.BJ = globalThis.BJ || {};
 
       for (const { index, x } of this.guests || []) {
         const { bust } = this.rivalArt(index);
-        const at = now + index * 1370; // damit nicht alle im Gleichtakt atmen und blinzeln
+        const at = now + phase(index) * 1370; // damit nicht alle im Gleichtakt atmen und blinzeln
         const breath = Math.round(Math.sin(at / 900) * 0.5 + 0.5);
         const img = index === this.speaker && now < this.talkUntil && f & 1 ? bust.talk : at % 4300 < 130 ? bust.blink : bust.open;
         g.drawImage(img, x - bust.ox, L.horizon - bust.oy + breath + 1);
@@ -305,7 +307,7 @@ globalThis.BJ = globalThis.BJ || {};
 
       for (const { index, x, y } of this.heads) {
         const art = this.headArt(index);
-        const at = now + index * 1370;
+        const at = now + phase(index) * 1370;
         const img = index === this.speaker && now < this.talkUntil && f & 1 ? art.talk : at % 4300 < 130 ? art.blink : art.open;
         g.drawImage(img, x - (img.width >> 1), y - img.height + 1);
       }
