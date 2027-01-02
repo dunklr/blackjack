@@ -125,6 +125,10 @@ BJ.ENGLISH = {
   'Du bist das Arschloch.': 'You are the Asshole.', 'Du bist das Arschloch, das Ass kam zuletzt.': 'You are the Asshole, the ace came last.', 'Du bist {0}.': 'You are {0}.',
   'Die Plätze ließen sich nicht wiederherstellen, ihr fangt ohne Tausch neu an.': 'The ranks could not be restored, so you start over without a swap.', 'Die angefangene Runde ließ sich nicht wiederherstellen und beginnt neu.': 'The round in progress could not be restored and starts over.', 'Serie ({0}) und Rekord ({1}) bleiben.': 'Streak ({0}) and record ({1}) are kept.',
 
+  // --- Emotes ---
+  Emotes: 'Emotes', 'Emotes und Spielwünsche': 'Emotes and game requests', Freuen: 'Happy', Lachen: 'Laughing', Ärgern: 'Angry', Weinen: 'Crying',
+  'Ich will spielen:': 'I want to play:', 'Ich will {0}!': 'I want {0}!',
+
   // --- Freunde und Einladungen ---
   Freunde: 'Friends', Freund: 'Friend', '+ Freund': '+ Friend', Annehmen: 'Accept', angefragt: 'asked', Entfernen: 'Remove', Behalten: 'Keep', Einladung: 'Invitation', Mitspielen: 'Join', Später: 'Later',
   online: 'online', offline: 'offline', 'nicht verbunden': 'not connected',

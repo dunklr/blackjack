@@ -776,9 +776,14 @@
   const jack = BJ.jackTable(kit); // Blackjack mit Freunden, allein spielst du das Duell
   const luegen = BJ.luegenTable(kit);
   const knack = BJ.knackTable(kit);
+  const emotes = BJ.emotes({
+    choice, who, signal: life.signal,
+    games: [['jack', 'Blackjack'], ...MODES.slice(1).map((m) => [m.id, m.label])],
+    send: (what) => { if (together.room) together.room.emote(what); },
+  });
   // Gemeinsamer Tisch per Raumcode. games: was dort gespielt werden kann.
   const together = BJ.together({
-    load, keep, signal: life.signal, choice, sheet, language: () => save.lang,
+    load, keep, signal: life.signal, choice, sheet, emotes, language: () => save.lang,
     figureName: (seat) => T(style.rivals[seat ? seat - 1 : 0].short),
     games: {
       jack: { label: 'Blackjack', alone: true, open: (link) => startJack(link) },
@@ -950,7 +955,7 @@
       if (!box.open) return;
       const r = at.getBoundingClientRect();
       const gap = 4 * scene.L.u;
-      const beside = scene.L.wide && at.id === 'showStyles';
+      const beside = scene.L.wide && !!at.closest('nav');
       box.style.minWidth = below ? `${r.width}px` : '';
       box.classList.remove('two');
       if (below && scene.L.wide && r.bottom + 2 * gap + box.offsetHeight > innerHeight) box.classList.add('two');
@@ -965,7 +970,7 @@
       at = button;
       box.showModal();
       place();
-      box.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+      (box.querySelector('[aria-pressed=true]') || box.querySelector('button')).focus({ preventScroll: true });
     }
     const menu = { place, show };
     menus.push(menu);
@@ -1025,7 +1030,7 @@
   listen('click', wake); // Fast jeder Tipp ändert die Bühne.
   listen('keydown', (e) => {
     document.body.classList.add('keys');
-    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || styles.open || games.open || langs.open || $('lRanks').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (rules.open || $('friends').open || $('ranks').open || $('unsaved').open || styles.open || games.open || langs.open || $('lRanks').open || $('emotes').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const move = (english() ? { h: 'hit', s: 'stand', d: 'double', p: 'split' } : { k: 'hit', h: 'stand', d: 'double', t: 'split' })[e.key.toLowerCase()];
     if (move) act(move);
     const chip = $('bets').hidden ? null : document.querySelectorAll('#bets [data-bet]')[Number(e.key) - 1];
@@ -1044,6 +1049,7 @@
     if (old && document.body.dataset.view === 'title') titleCards();
     arrange();
     for (const m of menus) m.place();
+    emotes.place();
     moved = [...tweens];
     wake();
   }

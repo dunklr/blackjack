@@ -21,8 +21,9 @@ globalThis.BJ = globalThis.BJ || {};
   // choice: baut das Auswahlmenü am Knopf, siehe main.js.
   // swap(open): das laufende Spiel verlassen und dann open aufrufen.
   // figureName(platz): Wie heißt der Computer dort?
+  // emotes: Menü und Sprechblasen, siehe emotes.js.
   // sheet: Tafel über dem Startbild.
-  function together({ figureName, load, keep, signal, choice, games, changed, closed, swap, sheet, language }) {
+  function together({ figureName, load, keep, signal, choice, games, changed, closed, swap, sheet, language, emotes }) {
     let room = null;
     let playing = false;
     let link = null; // das laufende Spiel am Tisch
@@ -43,7 +44,7 @@ globalThis.BJ = globalThis.BJ || {};
       const key = KEYS[options.host ? 'host' : 'guest'];
       since = Date.now();
       playing = false;
-      room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update, pal: (ids) => (pals.id ? { pal: pals.id, asks: ids.filter((id) => id && pals.has(id)) } : {}) });
+      room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update, onemote: (seat, what) => { if (playing && !swapping) emotes.show(seat, what); }, pal: (ids) => (pals.id ? { pal: pals.id, asks: ids.filter((id) => id && pals.has(id)) } : {}) });
       const mine = room;
       // Ein Gast soll nicht ewig vor „Suche“ sitzen.
       const watch = setInterval(() => { if (mine !== room || mine.over) clearInterval(watch); else if (box.open) show(); else showLink(); }, 1000);
@@ -58,6 +59,7 @@ globalThis.BJ = globalThis.BJ || {};
         room = null;
         playing = swapping = false;
         next = null;
+        emotes.clear();
         dim();
         show();
         if (why === 'selbst' || why === 'pause') return;
@@ -75,6 +77,7 @@ globalThis.BJ = globalThis.BJ || {};
       swapping = true;
       link.close();
       if (box.open) box.close();
+      emotes.clear();
       swap(() => {
         swapping = false;
         if (room !== mine || !games[game]) return;
@@ -183,7 +186,7 @@ globalThis.BJ = globalThis.BJ || {};
       return room.linked ? T`Du sitzt am Tisch. ${room.hostName} startet ${T(games[room.game]?.label || 'das Spiel')}.` : T`${room.hostName} ist gerade weg.`;
     }
     function show() {
-      $('showTable').hidden = !playing;
+      $('showTable').hidden = $('showEmotes').hidden = !playing;
       showLink();
       // Ohne Mitspieler geht es am gemeinsamen Tisch nicht weiter.
       for (const id of NEXT) $(id).disabled = playing && !enough(room.game);

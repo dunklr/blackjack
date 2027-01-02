@@ -141,14 +141,27 @@ globalThis.BJ = globalThis.BJ || {};
   const cleanCode = (s) => [...String(s).toUpperCase()].filter((c) => LETTERS.includes(c)).join('').slice(0, CODE);
   const cleanName = (s) => String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, NAME).trim();
 
+  // Höchstens count mal in span Millisekunden, danach pause lang gar nicht, dann zählt es von vorn.
+  class Limit {
+    constructor(count, span, pause) { Object.assign(this, { count, span, pause, times: [], until: 0 }); }
+    left(now = Date.now()) { return Math.max(0, this.until - now); }
+    pass(now = Date.now()) {
+      if (this.left(now)) return false;
+      this.times = [...this.times.filter((t) => now - t < this.span), now];
+      if (this.times.length >= this.count) { this.times = []; this.until = now + this.pause; }
+      return true;
+    }
+  }
+
   // --- Der Tisch im Netz ---
   // saved: was keep() zuletzt bekam, um nach dem Schließen am selben Tisch weiterzumachen.
   // onchange: Mitspieler oder Verbindung haben sich geändert.
+  // onemote(platz, was): Ein Mitspieler zeigt ein Emote oder einen Spielwunsch, platz aus deiner Sicht.
   // pal(kennungen): deine Kennung für die Freundesliste (js/pals.js) und asks, wen von diesen du als Freund hast. Ohne Kennung bleibt es leer.
   class Room {
-    constructor({ host, code, name, saved = null, game = '', keep = () => {}, onchange = () => {}, pal = () => ({}) }) {
+    constructor({ host, code, name, saved = null, game = '', keep = () => {}, onchange = () => {}, onemote = () => {}, pal = () => ({}) }) {
       Object.assign(this, {
-        isHost: host, code: cleanCode(code || newCode()), name: cleanName(name), game: saved?.game || game, keep, onchange, pal,
+        isHost: host, code: cleanCode(code || newCode()), name: cleanName(name), game: saved?.game || game, keep, onchange, onemote, pal,
         pair: saved?.pair || null, hostPub: saved?.hostPub || null, states: (saved?.bots && saved.states) || {}, // ohne bots: eine Fassung, in der noch alle Plätze besetzt waren
         n: saved ? (saved.n || 0) + 1 : 0, started: !!saved?.started,
         bots: saved?.bots || [], lineup: saved?.lineup || null, // bots: Plätze, auf die der Spielleiter einen Computer gesetzt hat. lineup: Plätze, die in der laufenden Runde mitspielen, null heißt alle.
@@ -278,11 +291,13 @@ globalThis.BJ = globalThis.BJ || {};
       for (let i = 2; taken.includes(out); i++) out = `${name.slice(0, NAME - 2)} ${i}`;
       return out;
     }
-    fromGuest(g, { t, n, act, info, pal, asks }) {
+    fromGuest(g, { t, n, act, info, pal, asks, what }) {
       const back = !this.human(g.seat);
       g.heard = Date.now(); // Auch wer kurz das Fenster wechselt, hat noch LOST Zeit, dann spielt der Computer.
       if (t === 'bye') { this.guests = this.guests.filter((x) => x !== g); this.save(); }
       if (t === 'sync') this.sync(g);
+      // Jedes Handy bremst sich selbst (js/emotes.js). Hier nur grob, falls eines das nicht tut.
+      if (t === 'emote' && /^[a-z]{2,12}$/.test(what) && (g.emotes ||= new Limit(30, 5000, 5000)).pass()) this.spread(g.seat, what);
       if (t === 'act' && act === 'next') {
         // Jemand möchte weiter. Der Erste zählt, wer zu spät drückt, bekommt nur die Bestätigung.
         this.toGuest(g, { t: 'ok', n });
@@ -350,6 +365,14 @@ globalThis.BJ = globalThis.BJ || {};
 
     refuse(seat) { const g = this.guests.find((x) => x.seat === seat); if (g) { g.did = -1; this.sync(g); } }
 
+    // --- Emotes und Spielwünsche ---
+    // Sie gehören nicht zum Spielstand: Geht eines verloren, fehlt es eben.
+    emote(what) { if (this.isHost) this.spread(0, what); else this.toHost({ t: 'emote', what }); }
+    spread(seat, what) {
+      for (const g of this.guests) if (g.seat !== seat) this.toGuest(g, { t: 'emote', seat, what });
+      if (seat) this.onemote(seat, what);
+    }
+
     // --- Gast ---
     async fromHost(kind, data) {
       const { t, n } = data;
@@ -365,6 +388,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
       this.heard = Date.now();
       if (t === 'closed') { this.end('zu'); return; }
+      if (t === 'emote') this.onemote((data.seat - this.me + SEATS) % SEATS, data.what);
       if (t === 'away') { this.heard = 0; this.changed(); }
       if (t === 'ping') {
         const old = JSON.stringify([this.players, this.game, this.started]);
@@ -507,5 +531,5 @@ globalThis.BJ = globalThis.BJ || {};
     return { seat, list: (l) => l && l.map(seat), by: (l) => l && l.map((_, s) => l[(s + me) % SEATS]) };
   };
 
-  Object.assign(BJ, { Link, turner, Room, Relay, newCode, cleanCode, cleanName, CODE_LENGTH: CODE, NAME_LENGTH: NAME });
+  Object.assign(BJ, { Link, turner, Room, Relay, Limit, newCode, cleanCode, cleanName, CODE_LENGTH: CODE, NAME_LENGTH: NAME });
 }

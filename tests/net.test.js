@@ -306,3 +306,32 @@ test('Weiter darf jeder: Der Erste zählt, Spätere und zu frühe lösen nichts 
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(count, 2);
 });
+
+test('Limit: zehn in 20 Sekunden, dann 5 Sekunden Pause, danach zählt es von vorn', () => {
+  const { Limit } = globalThis.BJ;
+  const l = new Limit(10, 20000, 5000);
+  for (let i = 0; i < 10; i++) assert.ok(l.pass(1000 + i));
+  assert.equal(l.pass(1010), false);
+  assert.equal(l.left(2009), 4000);
+  for (let i = 0; i < 10; i++) assert.ok(l.pass(6009 + i));
+  assert.equal(l.pass(6019), false);
+  const slow = new Limit(10, 20000, 5000);
+  for (let i = 0; i < 50; i++) assert.ok(slow.pass(i * 2300), 'langsam geht es endlos');
+});
+
+test('Emotes: alle außer dem Absender bekommen sie, Platz aus eigener Sicht, Unsinn und Dauerfeuer bleiben hängen', async () => {
+  const all = await table(['Eva', 'Tom']);
+  const [host, a, b] = all;
+  const got = all.map((r) => { const list = []; r.onemote = (...x) => list.push(x); return list; });
+  a.emote('joy');
+  await until(() => got[0].length && got[2].length);
+  host.emote('knack');
+  await until(() => got[1].length && got[2].length === 2);
+  assert.deepEqual(got, [[[1, 'joy']], [[4, 'knack']], [[4, 'joy'], [3, 'knack']]]);
+  b.emote('<b>');
+  b.emote({});
+  for (let i = 0; i < 40; i++) b.emote('cry');
+  await until(() => got[0].length === 31);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(got[0].length, 31);
+});
