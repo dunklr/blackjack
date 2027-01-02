@@ -34,8 +34,9 @@ const tap = (g, game) => g.page.evaluate(([k, list]) => {
   } else if (k === 'luegen') {
     if (!on(id('lTurn'))) return;
     if (on(id('lShed'))) { id('lShed').click(); return; }
-    if (on(id('lAccept')) || (on(id('lDoubt')) && Math.random() < 0.3)) { id('lDoubt').click(); return; }
-    any([...document.querySelectorAll('#lCards .pick')]).click();
+    if (on(id('lAccept')) || (on(id('lDoubt')) && Math.random() < 0.1)) { id('lDoubt').click(); return; }
+    for (let i = 0; i < 3; i++) any([...document.querySelectorAll('#lCards .pick')].filter(on)).click(); // mehrere auf einmal, sonst dauert die Runde ewig
+    if (!on(id('lPlay'))) return;
     id('lPlay').click();
   } else if (k === 'mau') {
     if (!on(id('mMau'))) return;
@@ -51,7 +52,7 @@ const tap = (g, game) => g.page.evaluate(([k, list]) => {
     if (live.length) any(live).click();
   }
 }, [game, GAMES[game][2] || []]);
-async function until(all, check, game = 'arsch', max = 2500) {
+async function until(all, check, game = 'arsch', max = 6000) {
   for (let i = 0; i < max; i++) {
     if (await check()) return;
     await Promise.all(all.map((g) => g.run(150)));
@@ -111,7 +112,7 @@ for (const game of Object.keys(GAMES)) {
     const wait = (check) => until(all, check, game);
     const round = () => wait(async () => { for (const g of all) await tap(g, game); return (await Promise.all(all.map(ended))).every(Boolean); });
     // Weiter darf jeder. Drücken mehrere zugleich, beginnt trotzdem nur eine Runde.
-    const next = async (...who) => { for (const g of who) await g.press(`${GAMES[game][0]}Next`); await wait(async () => !(await Promise.all(all.map(ended))).some(Boolean)); };
+    const next = async (...who) => { for (const g of who) await g.press(`${GAMES[game][0]}Next`); await wait(async () => !(await Promise.all(all.map(ended))).some(Boolean) && !!(await table(h)).states[game].round); }; // Erst werden die alten Karten weggeräumt.
     // Wer auf welchem Platz zu sehen ist, aus der Sicht jedes Geräts. Beim Poker verschwindet, wer pleite ist.
     const sees = async (seats) => {
       const { lineup, states } = await table(h);
