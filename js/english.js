@@ -126,7 +126,7 @@ BJ.ENGLISH = {
   'Die Plätze ließen sich nicht wiederherstellen, ihr fangt ohne Tausch neu an.': 'The ranks could not be restored, so you start over without a swap.', 'Die angefangene Runde ließ sich nicht wiederherstellen und beginnt neu.': 'The round in progress could not be restored and starts over.', 'Serie ({0}) und Rekord ({1}) bleiben.': 'Streak ({0}) and record ({1}) are kept.',
 
   // --- Emotes ---
-  Emotes: 'Emotes', 'Emotes und Spielwünsche': 'Emotes and game requests', 'Daumen hoch': 'Thumbs up', Lachen: 'Laughing', Weinen: 'Crying', Mittelfinger: 'Middle finger',
+  Emotes: 'Emotes', 'Emotes und Spielwünsche': 'Emotes and game requests', 'Daumen hoch': 'Thumbs up', Lachen: 'Laughing', Heulen: 'Bawling', Mittelfinger: 'Middle finger',
   'Ich will spielen:': 'I want to play:', 'Ich will {0}!': 'I want {0}!',
 
   // --- Freunde und Einladungen ---
