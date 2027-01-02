@@ -136,7 +136,7 @@ Läuft im gewählten Spiel schon eine Partie, heißt der Knopf auf dem Startbild
 
 Wer das Spiel einmal mit Internet über die Webadresse geöffnet hat, kann es danach ohne spielen. Alle Spiele gehen allein, nur **Mit Freunden** braucht eine Verbindung. Auf dem iPhone hat das Symbol auf dem Homescreen einen eigenen Speicher und muss deshalb selbst einmal mit Internet geöffnet werden.
 
-Dafür sorgt `offline.js` (Service Worker). Das Spiel startet immer vom Gerät und vergleicht danach im Hintergrund jede Datei mit dem Netz. Eine neue Fassung wird als Ganzes geladen und gilt **ab dem nächsten Start**. Es gibt weder Versionsnummer noch Dateiliste zu pflegen: Was in `index.html` als `<script>` oder `<link>` und in den Stylesheets als `url(…)` steht, kommt mit. Dateien, die erst ein Skript nachlädt, fehlen ohne Internet.
+Dafür sorgt `offline.js` (Service Worker). Das Spiel startet immer vom Gerät und vergleicht danach im Hintergrund jede Datei mit dem Netz. Eine neue Fassung wird als Ganzes geladen und gilt **ab dem nächsten Start**. Liegt sie bereit, zeigen das Hauptmenü und „Mit Freunden“ (vor dem Hinsetzen) einen Hinweis, und „Jetzt neu starten“ lädt sie sofort. Gesucht wird beim Start, beim Zurückkehren ins Spiel und im Hauptmenü, höchstens einmal pro Minute, nie mitten in einer Partie. Es gibt weder Versionsnummer noch Dateiliste zu pflegen: Was in `index.html` als `<script>` oder `<link>` und in den Stylesheets als `url(…)` steht, kommt mit. Dateien, die erst ein Skript nachlädt, fehlen ohne Internet.
 
 Beim Entwickeln über `npm start` gilt dasselbe: Änderungen sieht man erst beim zweiten Laden. Per Doppelklick auf `index.html` ist der Offline-Speicher aus.
 

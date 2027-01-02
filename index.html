@@ -27,6 +27,7 @@
         </div>
         <div class="mode"><button id="withFriends" class="btn" aria-haspopup="dialog">Mit Freunden</button><button class="btn" data-rules>Regeln</button></div>
       </div>
+      <div class="fresh" role="status" hidden><span>Es gibt eine neue Version.</span><button type="button" class="btn gold">Jetzt neu starten</button></div>
       <div id="titleSet">
         <button class="small" id="titleLang" aria-haspopup="dialog">Sprache: <span id="langName"></span></button>
         <button class="small" id="titleStyle" aria-haspopup="dialog">Stil: <span id="styleName"></span></button>
@@ -468,6 +469,7 @@
   <dialog id="friends" class="panel" aria-labelledby="friendsTitle">
     <h2 id="friendsTitle" tabindex="-1" autofocus>Mit Freunden</h2>
     <form id="fStart" method="dialog">
+      <div class="fresh" role="status" hidden><span>Es gibt eine neue Version.</span><button type="button" class="btn gold">Jetzt neu starten</button></div>
       <label>Dein Name <input id="fName" maxlength="10" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
       <button id="fBack" type="button" class="btn gold" hidden></button>
       <div class="join"><label>Code <input id="fCode" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"></label><button id="fJoin" type="button" class="btn gold">Beitreten</button></div>

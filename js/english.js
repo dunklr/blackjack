@@ -11,6 +11,7 @@ BJ.ENGLISH = {
   Spiel: 'Game', Spielen: 'Play', Weiterspielen: 'Continue', Neu: 'New', 'Mit Freunden': 'With Friends', Regeln: 'Rules', Ton: 'Sound',
   'Spiel: {0}': 'Game: {0}', 'Spiel: Blackjack': 'Game: Blackjack', 'Spiel wählen': 'Choose a game', 'Spiel für alle wählen': 'Choose a game for everyone',
   'Rekord: {0}': 'Best: {0}', 'Noch kein Rekord': 'No record yet', Start: 'Start',
+  'Es gibt eine neue Version.': 'A new version is available.', 'Jetzt neu starten': 'Restart now',
   Menü: 'Menu', Tisch: 'Table', Blätter: 'Hands', Hauptmenü: 'Main Menu', Weiter: 'Continue', Schließen: 'Close', Verstanden: 'Got it',
   'Speichern klappt nicht': 'Saving is not working',
   'Dein Browser lässt das Spiel gerade nicht speichern oder den Spielstand nicht lesen. Du kannst normal weiterspielen, aber dein Fortschritt geht verloren, wenn du die Seite schließt. Oft liegt es am privaten Modus oder an vollem Speicher.': 'Your browser will not let the game save or read your progress right now. You can keep playing as usual, but your progress is lost when you close the page. The usual reasons are private mode or full storage.',

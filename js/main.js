@@ -906,6 +906,28 @@
     titleCards();
     Object.assign(scene.hand, scene.restSpot(2), { pose: 'rest', card: null });
     $('play').focus({ preventScroll: true });
+    searchFresh();
+  }
+
+  // --- Neue Fassung ---
+  // offline.js sucht beim Start, beim Zurückkehren ins Spiel und im Hauptmenü, höchstens einmal pro Minute. Nie mitten in einer Partie.
+  let searched = -Infinity;
+  function searchFresh() {
+    const keeper = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (!keeper || document.hidden || document.body.dataset.view !== 'title' || Date.now() - searched < 60000) return;
+    searched = Date.now();
+    const line = new MessageChannel();
+    line.port1.onmessage = ({ data }) => { if (data === 'neu') for (const box of document.querySelectorAll('.fresh')) box.hidden = false; };
+    keeper.postMessage('suchen', [line.port2]);
+  }
+  document.addEventListener('visibilitychange', searchFresh, { signal: life.signal });
+  for (const b of document.querySelectorAll('.fresh button')) {
+    b.onclick = () => {
+      b.disabled = true;
+      const code = $('friends').open && $('fCode').value.trim();
+      if (code) history.replaceState(null, '', `#tisch=${encodeURIComponent(code)}`); // steht nach dem Neustart wieder da
+      location.reload();
+    };
   }
 
   // --- Bedienung ---

@@ -80,7 +80,11 @@ async function file(request, key = request) {
 
 addEventListener('install', (e) => {
   skipWaiting();
-  e.waitUntil(recall('bereit').then((ready) => ready || check()));
+  e.waitUntil((async () => {
+    if (await recall('bereit')) return;
+    await check();
+    await remember('jetzt', await recall('bereit')); // Der erste Besuch läuft schon mit dieser Fassung.
+  })());
 });
 addEventListener('activate', (e) => e.waitUntil(clients.claim()));
 addEventListener('fetch', (e) => {
@@ -93,8 +97,12 @@ addEventListener('fetch', (e) => {
   e.respondWith(answer);
   e.waitUntil(answer.then(check).catch(() => {})); // ohne Netz: nächstes Mal wieder
 });
-// „Neu laden“ auf der Fehlerseite wartet, bis nach einer reparierten Fassung gesucht wurde.
-addEventListener('message', (e) => e.waitUntil(check().catch(() => {}).then(() => e.ports[0]?.postMessage('fertig'))));
+// Das Spiel bittet um eine Suche: Das Hauptmenü zeigt bei „neu“ seinen Hinweis, „Neu laden“ auf der Fehlerseite wartet nur auf die Antwort.
+addEventListener('message', (e) => e.waitUntil((async () => {
+  await check().catch(() => {}); // ohne Netz zählt, was schon bereitliegt
+  const ready = await recall('bereit').catch(() => null);
+  e.ports[0]?.postMessage(ready && ready !== await recall('jetzt') ? 'neu' : 'fertig');
+})()));
 
 // --- Einladungen von Freunden (js/pals.js, verschickt von server/worker.js) ---
 addEventListener('push', (e) => {

@@ -226,3 +226,75 @@ test('„Mit Freunden“ sagt ohne Internet sofort, woran es liegt', async () =>
   await page.click('#fOpen');
   await page.waitForFunction(() => /kein Internet/i.test(document.getElementById('friends').innerText), null, { timeout: 3000 });
 });
+
+// --- Hinweis auf eine neue Fassung ---
+const hint = (page, where = '#title') => page.locator(`${where} .fresh`);
+// Das Spiel lag eine Weile im Hintergrund und kommt wieder nach vorn.
+const comeBack = (page) => page.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() + 3600e3; document.dispatchEvent(new Event('visibilitychange')); });
+const settled = async (page) => { let n; do { n = s.hits.length; await page.waitForTimeout(400); } while (s.hits.length !== n); };
+
+test('Beim Start meldet das Hauptmenü eine neue Fassung, „Jetzt neu starten“ lädt sie sofort', async () => {
+  await first();
+  await s.release('2');
+  const page = await open();
+  assert.equal(await version(page), '1/1');
+  await hint(page).waitFor({ timeout: 5000 });
+  await Promise.all([page.waitForEvent('load'), hint(page).getByRole('button', { name: 'Jetzt neu starten' }).click()]);
+  await page.waitForFunction(() => window.BJ?.started);
+  assert.equal(await version(page), '2/2');
+  await settled(page);
+  assert.equal(await hint(page).isVisible(), false);
+});
+
+test('Ohne neue Fassung kommt kein Hinweis', async () => {
+  const page = await open(); // allererster Besuch
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
+  await comeBack(page);
+  await settled(page);
+  assert.equal(await hint(page).isVisible(), false);
+  const again = await open();
+  await settled(again);
+  assert.equal(await hint(again).isVisible(), false);
+});
+
+test('Auch beim Zurückkehren ins offene Spiel kommt der Hinweis, schon beim ersten Besuch', async () => {
+  const page = await open();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
+  await settled(page);
+  await s.release('2');
+  await comeBack(page);
+  await hint(page).waitFor({ timeout: 5000 });
+});
+
+test('Mitten in einer Partie stört nichts, der Hinweis wartet im Hauptmenü', async () => {
+  await first();
+  const page = await open();
+  await settled(page);
+  await page.click('#play');
+  await s.release('2');
+  await comeBack(page);
+  await settled(page);
+  assert.equal(await page.locator('.fresh:visible').count(), 0);
+  await page.evaluate(() => document.getElementById('menu').click());
+  await hint(page).waitFor({ timeout: 15000 });
+});
+
+test('„Mit Freunden“ zeigt den Hinweis vor dem Hinsetzen, und der Code übersteht den Neustart', async () => {
+  await first();
+  await s.release('2');
+  const page = await open(s.url + '#tisch=ABCDEF');
+  await hint(page, '#friends').waitFor({ timeout: 5000 });
+  const code = await page.inputValue('#fCode');
+  assert.ok(code);
+  await Promise.all([page.waitForEvent('load'), hint(page, '#friends').getByRole('button').click()]);
+  await page.waitForFunction(() => window.BJ?.started);
+  assert.equal(await version(page), '2/2');
+  assert.equal(await page.inputValue('#fCode'), code);
+  // Am offenen Tisch ist der Hinweis weg, sonst risse ein Tipp alle aus der Runde.
+  await page.evaluate(() => { for (const f of document.querySelectorAll('.fresh')) f.hidden = false; });
+  await page.fill('#fCode', '');
+  await page.fill('#fName', 'Test');
+  await page.click('#fOpen');
+  await page.waitForSelector('#fTable:not([hidden])');
+  assert.equal(await page.locator('#friends .fresh').isVisible(), false);
+});
