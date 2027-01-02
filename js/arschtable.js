@@ -526,8 +526,10 @@ globalThis.BJ = globalThis.BJ || {};
           if (ev.what === 'swap') await showSwap(ev.seat);
           else await showMove(ev.seat, ev.what === 'play' ? played : null, ev.end);
         }
-        if (table.phase === 'done') await finish();
-        else if (table.turn === 0) yourTurn();
+        if (table.phase === 'done') {
+          if (!snap) count();
+          await finish();
+        } else if (table.turn === 0) yourTurn();
         else show();
       }
     }
@@ -537,6 +539,7 @@ globalThis.BJ = globalThis.BJ || {};
     function conclude() {
       const { result } = table;
       record = false;
+      count();
       if (room) {
         shared = { rounds: shared.rounds + 1 };
         room.keep({ ...shared, places: [...result], round: null });
@@ -546,6 +549,11 @@ globalThis.BJ = globalThis.BJ || {};
       record = now > save.best && now > 1;
       Object.assign(save, { places: [...result], rounds: save.rounds + 1, round: null, streak: now, best: max(save.best, now) });
       store();
+    }
+    // Fürs Profil: Gewonnen hat der König, die Serie hält bis zum Vize-Arschloch.
+    function count() {
+      const place = titleIn(table.result, 0);
+      if (place >= 0) game.count('arsch', room, { won: !place, streak: place <= MIDDLE });
     }
     async function finish() {
       const { result } = table;

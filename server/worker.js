@@ -1,6 +1,7 @@
 // Briefkasten für Einladungen: läuft als Cloudflare Worker mit einer D1-Datenbank (Bindung DB).
 // Der Browser darf Push-Nachrichten nicht selbst verschicken, deshalb gibt es diesen kleinen Server.
 // Gespeichert wird je Gerät: Kennung, Push-Adresse, Sprache, Kennungen der Freunde, Freundescode, kurz die letzte Einladung und wann das Spiel zuletzt offen war.
+// Dazu die Zahlen fürs Spielerprofil (gespielt, gewonnen, Rekorde, Charakter), die nur gegenseitige Freunde abrufen können.
 // Eine Anfrage trägt den Namen des Absenders, bis sie beantwortet und abgeholt ist. Keine Namenslisten, keine Spielzüge.
 // Die Kennung ist der Anfang der Prüfsumme eines Geheimnisses, das nur das Gerät hat. So braucht es kein Konto.
 // Tabellen und Schlüssel legt er beim ersten Aufruf selbst an, es gibt nichts von Hand einzutragen.
@@ -26,6 +27,14 @@ export const unb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_
 const join = (...parts) => new Uint8Array(parts.flatMap((p) => [...p]));
 const cleanName = (s) => String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 10).trim();
 const isId = (s) => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s);
+// Nur Zahlen je Spiel, getrennt nach allein und mit Freunden: gespielt, gewonnen, Rekord, ganze Pokertische.
+// look: der Charakter als acht Ziffern.
+const cleanProfile = (data) => ({ ...(typeof data?.look === 'string' && /^\d{8}$/.test(data.look) && { look: data.look }), ...Object.fromEntries(['friends', 'solo'].map((way) => {
+  const from = data?.[way];
+  const list = from && typeof from === 'object' ? Object.entries(from) : [];
+  const rows = list.filter(([game, row]) => /^[a-z]{2,12}$/.test(game) && Array.isArray(row)).slice(0, 20);
+  return [way, Object.fromEntries(rows.map(([game, row]) => [game, [0, 1, 2, 3].map((i) => (Number.isInteger(row[i]) && row[i] > 0 ? Math.min(row[i], 1e9) : 0))]))];
+})) });
 
 async function hkdf(secret, salt, info, length) {
   const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
@@ -75,6 +84,7 @@ async function prepare(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS asks (sender TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL, yes INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (sender, target))'),
     db.prepare('CREATE TABLE IF NOT EXISTS tries (id TEXT NOT NULL, at INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS presence (id TEXT PRIMARY KEY, at INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS profiles (id TEXT PRIMARY KEY, data TEXT NOT NULL)'),
   ]);
 }
 const cleanSub = (sub) => {
@@ -131,6 +141,7 @@ const acts = {
       await db.prepare('DELETE FROM devices WHERE seen < ?').bind(now - KEPT).run();
       await db.prepare('DELETE FROM presence WHERE at < ?').bind(now - DAY).run();
       await db.prepare('DELETE FROM codes WHERE id NOT IN (SELECT id FROM devices)').run();
+      await db.prepare('DELETE FROM profiles WHERE id NOT IN (SELECT id FROM devices)').run();
       if ((await db.prepare('SELECT COUNT(*) AS n FROM devices').first()).n >= DEVICES) return { error: 'voll' };
     }
     const list = JSON.stringify([...new Set(Array.isArray(friends) ? friends.filter(isId) : [])].slice(0, 100));
@@ -148,6 +159,17 @@ const acts = {
     await db.prepare('INSERT INTO presence (id, at) SELECT id, ?2 FROM devices WHERE id = ?1 ON CONFLICT (id) DO UPDATE SET at = ?2').bind(id, now).run();
     const { results } = await db.prepare('SELECT d.id FROM json_each((SELECT friends FROM devices WHERE id = ?1)) AS f JOIN devices AS d ON d.id = f.value JOIN presence AS p ON p.id = d.id WHERE instr(d.friends, ?1) > 0 AND p.at > ?2').bind(id, now - OPEN).all();
     return { online: results.map((r) => r.id), ...await waiting(db, id, now) };
+  },
+  // Die Zahlen fürs Profil, wie js/profile.js sie zählt.
+  async publish(db, id, { profile }) {
+    await db.prepare('INSERT INTO profiles (id, data) SELECT id, ?2 FROM devices WHERE id = ?1 ON CONFLICT (id) DO UPDATE SET data = ?2').bind(id, JSON.stringify(cleanProfile(profile))).run();
+    return { result: 'da' };
+  },
+  // Das Profil eines Freundes, nur wenn sich beide gegenseitig auf der Liste haben.
+  async profile(db, id, { of }) {
+    if (!isId(of)) return { error: 'falsch' };
+    const row = await db.prepare('SELECT p.data FROM profiles AS p JOIN devices AS d ON d.id = p.id WHERE p.id = ?2 AND instr(d.friends, ?1) > 0 AND instr((SELECT friends FROM devices WHERE id = ?1), ?2) > 0').bind(id, of).first();
+    return { profile: row ? JSON.parse(row.data) : null };
   },
   // Freundschaft per Code anfragen. Jeder Versuch zählt, sonst ließen sich die Codes durchprobieren.
   async ask(db, id, { code, name }, now) {

@@ -507,16 +507,24 @@ globalThis.BJ = globalThis.BJ || {};
         else if (ev.what === 'doubt') await showDoubt(out);
         else if (ev.what === 'shed') await showShed(ev.seat, out.list, ev.rank);
         else await showAccept(ev.seat);
-        if (table.phase === 'done') await finish();
-        else if (table.turn === 0) yourTurn();
+        if (table.phase === 'done') {
+          if (!snap) count();
+          await finish();
+        } else if (table.turn === 0) yourTurn();
         else show();
       }
     }
 
     // Hält den Stand fest, noch bevor die letzte Karte liegt.
     let record = false;
+    // Fürs Profil. Verliert ein anderer mit vier Assen, bleibt deine Serie stehen.
+    function count() {
+      const { winner, loser } = table;
+      if (!game.who(0).empty) game.count('luegen', room, { won: winner === 0, streak: winner === 0 || (winner === null && loser !== 0 ? undefined : false) });
+    }
     function conclude() {
       record = false;
+      count();
       if (room) {
         shared = { rounds: shared.rounds + 1 };
         room.keep({ ...shared, round: null });

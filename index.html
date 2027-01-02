@@ -498,8 +498,18 @@
     <div id="palMine" class="join" hidden><p>Dein Freundescode <b id="palId"></b></p><button id="palTell" type="button" class="btn">Teilen</button></div>
     <p id="palState" class="fine"></p>
     <button id="palBell" class="btn">Mitteilungen einschalten</button>
-    <p class="fine">Die Liste gilt für dieses Gerät. Grün heißt: Das Spiel ist dort gerade offen. Das sehen nur Freunde, die sich gegenseitig hinzugefügt haben. Ein kleiner Server speichert dafür eine Kennung des Geräts, deinen Freundescode, die Kennungen deiner Freunde, kurz die letzte Einladung und wann dein Spiel zuletzt offen war. Dein Name liegt dort nur, solange eine Anfrage offen ist.</p>
+    <p class="fine">Die Liste gilt für dieses Gerät. Grün heißt: Das Spiel ist dort gerade offen. Das sehen nur Freunde, die sich gegenseitig hinzugefügt haben. Ein kleiner Server speichert dafür eine Kennung des Geräts, deinen Freundescode, die Kennungen deiner Freunde, kurz die letzte Einladung, wann dein Spiel zuletzt offen war, und die Zahlen aus deinem Profil. Dein Name liegt dort nur, solange eine Anfrage offen ist.</p>
     <button id="palClose" class="small">Zurück</button>
+  </dialog>
+
+  <dialog id="profile" class="panel" aria-labelledby="profileTitle">
+    <div class="who"><span id="profilePicture" aria-hidden="true"></span><h2 id="profileTitle" tabindex="-1" autofocus></h2></div>
+    <div class="ways"><button id="profile-friends" class="btn">Mit Freunden</button><button id="profile-solo" class="btn">Allein</button></div>
+    <table id="profileTable"><thead><tr><th scope="col">Spiel</th><th scope="col">Gespielt</th><th scope="col">Gewonnen</th><th scope="col">Rekord</th></tr></thead><tbody id="profileRows"></tbody></table>
+    <p id="profileTables" hidden></p>
+    <p id="profileText" role="status"></p>
+    <p id="profileFine" class="fine">Bei Schock und Knack zählen ganze Partien, sonst Runden. Arschloch gewinnst du als König, Schock, wenn du nicht zahlst. Mit Freunden zählt, sobald noch ein Mensch am Tisch sitzt. Gespielt und gewonnen zählen ab dem 2. Januar 2027.</p>
+    <button id="profileClose" class="small">Zurück</button>
   </dialog>
 
   <dialog id="styles" class="panel choice" aria-label="Stil wählen"></dialog>
@@ -594,6 +604,7 @@
   <script src="js/luegentable.js"></script>
   <script src="js/knacktable.js"></script>
   <script src="js/jacktable.js"></script>
+  <script src="js/profile.js"></script>
   <script src="js/pals.js"></script>
   <script src="js/together.js"></script>
   <script src="js/main.js"></script>

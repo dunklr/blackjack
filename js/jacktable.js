@@ -339,6 +339,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
     async function finish() {
       if (!guest()) keep();
+      if (table.hands[0].length) game.count('blackjack', net, { won: table.result.nets[0] > 0, gold: table.golds[0] > START_GOLD ? table.golds[0] : 0 });
       await flip();
       await settleCards();
       showEnd();

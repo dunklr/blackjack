@@ -62,9 +62,14 @@ globalThis.BJ = globalThis.BJ || {};
       store();
     }
     let record = false;
+    // Fürs Profil: Gewonnen hat, wer zuerst fertig ist, die Serie endet beim Letzten.
+    function count({ winner, last }) {
+      if (!game.who(0).empty) game.count('mau', room, { won: winner === 0, streak: last !== 0 });
+    }
     function conclude() {
       const { last } = table.result;
       record = false;
+      count(table.result);
       if (room) {
         shared = { rounds: shared.rounds + 1 };
         room.keep({ ...shared, starter: last, round: null });
@@ -548,7 +553,10 @@ globalThis.BJ = globalThis.BJ || {};
           lay();
           refresh(true);
         } else await play(ev, view);
-        if (sight.phase === 'done') await finish();
+        if (sight.phase === 'done') {
+          if (!snap) count(sight.result);
+          await finish();
+        }
         else if (sight.owed === 0) {
           sent = true;
           showControls();

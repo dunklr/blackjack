@@ -198,6 +198,7 @@ globalThis.BJ = globalThis.BJ || {};
       save.best = Math.max(save.best, round.gold);
       save.spun = { number: result.number, staked: result.staked, back: result.back, record };
       store();
+      game.count('roulette', null, { won: result.net > 0 });
       await toss(result, record);
     }
     // Der Wurf. Das Ergebnis steht schon fest.
@@ -371,7 +372,12 @@ globalThis.BJ = globalThis.BJ || {};
       round.stack = [];
       round.gold = pot.golds[0];
     }
-    async function sharedToss() { settleOwn(); await toss(thrown(), false); }
+    async function sharedToss() {
+      settleOwn();
+      const result = thrown();
+      if (result.staked) game.count('roulette', net, { won: result.net > 0, gold: round.gold > PURSE ? round.gold : 0 });
+      await toss(result, false);
+    }
     async function follow() {
       const here = net;
       for (;;) {

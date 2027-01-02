@@ -474,6 +474,14 @@ test('Fünf Leute spielen der Reihe nach alle Spiele am selben Tisch, niemand be
       if (!i) { await h.press(PAGES[game].next); await until(all, async () => !(await Promise.all(all.map((g) => ended(g, PAGES[game])))).some(Boolean)); }
     }
   }
+  // Jedes Handy hat fürs Profil dasselbe gezählt: gleich viele Runden, und je Runde höchstens einen Sieger.
+  const counts = await Promise.all(all.map((g) => g.page.evaluate(() => window.__peek('siebzehn-und-vier-profil').friends)));
+  const sum = (game, i) => counts.reduce((n, c) => n + (c[game]?.[i] || 0), 0);
+  for (const [game, rounds] of Object.entries({ arsch: 1, mau: 2, blackjack: 2 })) assert.deepEqual(counts.map((c) => c[game]?.[0]), Array(5).fill(rounds), game);
+  assert.deepEqual([sum('arsch', 1), sum('mau', 1)], [1, 2]);
+  assert.equal(counts.filter((c) => c.arsch[2] === 1).length, 3, 'Vize-Arschloch und Arschloch haben keine Serie');
+  assert.deepEqual([...new Set(counts.map((c) => c.poker?.[0]))], [2]);
+  assert.ok(sum('poker', 1) >= 1 && sum('knack', 2) >= 1, JSON.stringify(counts));
   const got = await all[1].page.evaluate(() => window.got);
   const of = (g) => got.filter((m) => m.game === g).map((m) => m.view);
   assert.ok(of('schock').length > 9 && of('poker').length > 9 && of('jack').length > 9);

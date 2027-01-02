@@ -257,3 +257,35 @@ test('Beim Öffnen der Fenster geht keine Tastatur auf, auch nicht beim Zurück'
   assert.notEqual(await focus(), 'INPUT');
   clean(g);
 });
+
+test('Profil: Zahlen eines Freundes und die eigenen, allein und mit Freunden getrennt', async () => {
+  const [max, eva] = [await phone('Max'), await phone('Eva')];
+  await befriend(max, eva);
+  const see = (g) => g.page.$$eval('#profileRows tr', (l) => l.map((tr) => [...tr.children].map((c) => c.textContent).join('|')));
+  await friends(max);
+  await max.tap('#palList [aria-label="Profil von Eva"]');
+  await max.sees('#profileTitle', 'Eva');
+  await max.sees('#profileText', 'noch nichts gespielt');
+  await max.tap('#profileClose');
+  // Eva hat inzwischen gespielt.
+  await eva.page.evaluate(() => {
+    localStorage.setItem('siebzehn-und-vier-profil', JSON.stringify({ friends: { poker: [14, 5, 340, 2], arsch: [9, 3, 4, 0], schock: [3, 2, 2, 0], blackjack: [21, 9, 185, 0] }, solo: { roulette: [12, 4, 0, 0] } }));
+    localStorage.setItem('siebzehn-und-vier-knack', JSON.stringify({ streak: 2, best: 7 }));
+  });
+  await eva.page.reload();
+  await eva.page.waitForFunction(() => /340/.test(JSON.parse(localStorage.getItem('siebzehn-und-vier-freunde')).told), null, { timeout: 20000 });
+  await max.tap('#palList [aria-label="Profil von Eva"]');
+  await max.sees('#profileRows tr', 'Poker');
+  assert.deepEqual(await see(max), ['Blackjack|21|9|185 Gold', 'Poker|14|5|340 Gold', 'Schock|3|2|2 in Folge', 'Arschloch|9|3|4 in Folge']);
+  assert.equal(await max.text('#profileTables'), 'Ganze Pokertische gewonnen: 2');
+  assert.equal(await max.page.evaluate(() => { const b = document.getElementById('profile'); return b.scrollWidth > b.clientWidth; }), false);
+  await max.shot('13-profil');
+  await max.tap('#profile-solo');
+  assert.deepEqual(await see(max), ['Roulette|12|4|–', 'Knack|0|0|7 in Folge']);
+  await max.shot('14-profil-allein');
+  await max.tap('#profileClose');
+  await max.shot('15-liste');
+  await max.tap('#palList [aria-label="Dein Profil"]');
+  await max.sees('#profileTitle', 'Max');
+  clean(max, eva);
+});

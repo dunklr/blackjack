@@ -307,7 +307,7 @@
     if (target < scene.coins.length) await removeCoins(target, rivalChest());
     else await addCoins(target, rivalChest());
     await removeCoins(0, purse());
-    if (!duel.over) save.round = null; // sonst erst mit dem neuen Stand in endDuel
+    if (!duel.over) { save.round = null; countDuel(); } // sonst erst mit dem neuen Stand in endDuel
     showGold();
   }
 
@@ -598,8 +598,11 @@
     busy = false;
   }
 
+  // Fürs Profil, im selben Moment, in dem die Runde aus dem Spielstand verschwindet: So zählt sie auch nach dem Neuladen nur einmal.
+  function countDuel() { tally.count('blackjack', null, { won: duel.result.winner === 'player' }); }
   function endDuel() {
     controls('none');
+    countDuel();
     // Werte festhalten: Der Text kann nach einem Stilwechsel noch einmal gebaut werden.
     const { gold, payout: { prize } } = duel;
     const beaten = scene.rival;
@@ -757,6 +760,10 @@
     }
   }
 
+  const tally = BJ.tally({ load, keep });
+  const stats = () => tally.get(Object.fromEntries(MODES.map((m) => [m.id, m.best()])));
+  const openProfile = BJ.profileBox({ games: MODES, money: () => style.text.money, signal: life.signal });
+
   // Am gemeinsamen Tisch sitzen Mitspieler, sonst nur die Gegner aus dem Stil.
   const who = (seat) => (together.room ? together.room.who(seat) : { figure: seat - 1, name: '', away: false, empty: false });
 
@@ -765,7 +772,7 @@
     scene, tween, wait, say, hush, live, sheet, calm, purse, place, choice, quake, load, keep, chest: rivalChest,
     style: () => style,
     setBusy: (on) => { busy = on; },
-    leave: showTitle, who,
+    leave: showTitle, who, count: tally.count,
     called: (seat) => who(seat).name || called(BJ.figureOf(style, who(seat).figure)),
   };
   const roulette = BJ.rouletteTable(kit);
@@ -778,7 +785,7 @@
   const knack = BJ.knackTable(kit);
   // Gemeinsamer Tisch per Raumcode. games: was dort gespielt werden kann.
   const together = BJ.together({
-    load, keep, signal: life.signal, choice, sheet, language: () => save.lang,
+    load, keep, signal: life.signal, choice, sheet, language: () => save.lang, stats, openProfile,
     figureName: (seat) => T(style.rivals[seat ? seat - 1 : 0].short),
     games: {
       jack: { label: 'Blackjack', alone: true, open: (link) => startJack(link) },

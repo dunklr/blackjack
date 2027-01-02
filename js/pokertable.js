@@ -472,6 +472,7 @@ globalThis.BJ = globalThis.BJ || {};
       const oldBest = save.best;
       const lastOne = players.filter((p) => p.stack > 0).length === 1;
       const at = save.table;
+      if (players[0].cards.length) game.count('poker', net, { won: won[0] > 0 && gain[0] > 0, gold: you > POKER_START ? you : 0, table: you > 0 && lastOne });
       if (net) {
         if (!guest()) net.keep(standing());
         show();

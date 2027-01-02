@@ -480,6 +480,7 @@ globalThis.BJ = globalThis.BJ || {};
       show();
       if (!net) save.rounds++;
       const over = net ? null : conclude(r);
+      if (net && r.match !== null && table.seats.includes(0)) game.count('schock', net, { won: r.match !== 0, streak: r.match !== 0 });
       showEnd();
       places.forEach((p, seat) => p.dice.forEach((d) => { d.dim = order.includes(seat) && seat !== r.best && seat !== r.worst && seat !== r.shit; }));
       if (r.worst === 0) { sound.lose(); talk(r.best || RIVALS.find((s) => order.includes(s)), 'win', game.style().schock); if (r.all) game.quake(3, 260); }
@@ -547,6 +548,7 @@ globalThis.BJ = globalThis.BJ || {};
         return { match: false };
       }
       const bad = match === 0;
+      game.count('schock', null, { won: !bad });
       const { streak, best } = save;
       const now = bad ? 0 : streak + 1;
       Object.assign(save, fresh(), { streak: now, best: max(best, now) });

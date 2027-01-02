@@ -15,15 +15,16 @@ globalThis.BJ = globalThis.BJ || {};
 
   // language: 'de' oder 'en'. table(): { code, name, ids } oder null, wenn du an keinem Tisch sitzt.
   // name(): wie du heißt. asked(anfrage, antwort): Jemand möchte befreundet sein, true, wenn das gleich gezeigt wird.
+  // stats(): deine Zahlen fürs Profil. openProfile(name, laden): zeigt ein Profil, beides aus js/profile.js.
   // share: der bisherige Weg über Link und Code. arrived({ name, code }): Eine Einladung hat gewartet.
-  function pals({ load, keep, signal, language, table, share, name, changed, arrived, asked }) {
+  function pals({ load, keep, signal, language, table, share, name, changed, arrived, asked, stats, openProfile }) {
     const home = top === self && location.protocol.startsWith('http') && !!BJ.POST;
     const usable = home && !!navigator.serviceWorker && 'PushManager' in window && 'Notification' in window && !!globalThis.crypto?.subtle;
     const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
     const box = $('pals');
     const old = load(KEY) || {};
     // secret: kennt nur dieses Gerät und der Server. id: daraus berechnet, damit laden dich andere ein. key: Schlüssel des Servers für die Push-Adresse.
-    const me = { secret: '', id: '', key: '', code: '', ...old, list: (Array.isArray(old.list) ? old.list : []).filter((p) => p && isId(p.id) && p.name) };
+    const me = { secret: '', id: '', key: '', code: '', told: '', ...old, list: (Array.isArray(old.list) ? old.list : []).filter((p) => p && isId(p.id) && p.name) };
     const store = () => keep(KEY, me);
     const has = (id) => me.list.some((p) => p.id === id);
     let hoping = false; // Wartet eine eigene Anfrage auf Antwort? Dann auch mit leerer Liste weiter nachfragen.
@@ -72,7 +73,7 @@ globalThis.BJ = globalThis.BJ || {};
         if (code && code !== me.code) { me.code = code; store(); }
         arrive(wait);
         if (key === me.key) break;
-        me.key = key; // zum ersten Mal hier, oder der Server wurde neu aufgesetzt
+        Object.assign(me, { key, told: '' }); // zum ersten Mal hier, oder der Server wurde neu aufgesetzt
         store();
       }
       show();
@@ -166,8 +167,24 @@ globalThis.BJ = globalThis.BJ || {};
         const got = await call({ act: 'here' });
         [online, linked] = [got.online, true];
         arrive(got);
+        await tell();
       } catch { [online, linked] = [[], false]; }
       show();
+    }
+    // Deine Zahlen für die Freunde, nur wenn sich etwas geändert hat. told: was der Server zuletzt bekam.
+    async function tell() {
+      const profile = stats();
+      const now = JSON.stringify(profile);
+      if (!me.list.length || now === me.told) return;
+      try { await call({ act: 'publish', profile }); } catch { return; }
+      me.told = now;
+      store();
+    }
+    // Der Name in der Liste öffnet das Profil.
+    function face(text, label, name, load) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'face', textContent: text, onclick: () => openProfile(name, load) });
+      b.setAttribute('aria-label', label);
+      return b;
     }
     function lamp(on, label) {
       const i = Object.assign(document.createElement('i'), { className: on ? 'lamp on' : 'lamp' });
@@ -226,7 +243,7 @@ globalThis.BJ = globalThis.BJ || {};
         return b;
       };
       const on = online.includes(p.id) || !!at?.ids.includes(p.id);
-      li.append(lamp(on, on ? T('online') : T('offline')), Object.assign(document.createElement('span'), { textContent: p.name }));
+      li.append(lamp(on, on ? T('online') : T('offline')), face(p.name, T`Profil von ${p.name}`, p.name, async () => (await call({ act: 'profile', of: p.id })).profile));
       if (sure === p.id) {
         li.append(button(T('Entfernen'), T`${p.name} entfernen`, () => { sure = ''; remove(p.id); }), button(T('Behalten'), T`${p.name} behalten`, () => { sure = ''; show(); }));
         return li;
@@ -242,7 +259,7 @@ globalThis.BJ = globalThis.BJ || {};
     function myself() {
       const li = document.createElement('li');
       const text = linked ? T('online') : T('nicht verbunden');
-      li.append(lamp(linked, text), Object.assign(document.createElement('span'), { textContent: T('Du') }), Object.assign(document.createElement('span'), { textContent: text }));
+      li.append(lamp(linked, text), face(T('Du'), T('Dein Profil'), name() || T('Du'), stats), Object.assign(document.createElement('span'), { textContent: text }));
       return li;
     }
     function asking(p) {

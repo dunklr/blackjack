@@ -22,7 +22,7 @@ globalThis.BJ = globalThis.BJ || {};
   // swap(open): das laufende Spiel verlassen und dann open aufrufen.
   // figureName(platz): Wie heißt der Computer dort?
   // sheet: Tafel über dem Startbild.
-  function together({ figureName, load, keep, signal, choice, games, changed, closed, swap, sheet, language }) {
+  function together({ figureName, load, keep, signal, choice, games, changed, closed, swap, sheet, language, stats, openProfile }) {
     let room = null;
     let playing = false;
     let link = null; // das laufende Spiel am Tisch
@@ -272,7 +272,7 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     const pals = BJ.pals({
-      load, keep, signal, language, share,
+      load, keep, signal, language, share, stats, openProfile,
       name: () => cleanName($('fName').value) || cleanName((load(NAME_KEY) || {}).name),
       // Eine neue Anfrage: auf dem Startbild als Tafel, sonst steht sie in der Freundesliste.
       asked({ name }, answer) {

@@ -393,8 +393,19 @@ globalThis.BJ = globalThis.BJ || {};
       const end = over();
       room.keep({ lives: end ? null : [...table.lives], dealer: table.dealer, round: null, fallen: table.fallen, returns: table.returns, asks: [...asks], rounds: end ? 0 : rounds });
     }
+    // Fürs Profil: Die Serie zählt Runden, gespielt und gewonnen ganze Partien.
+    let counted = false;
+    function countRound({ losers, draw }, inIt) {
+      if (inIt && (losers.includes(0) || !draw)) game.count('knack', room, { played: false, streak: !losers.includes(0) });
+    }
+    function countMatch(view) {
+      if (!view.over) { counted = false; return; }
+      if (!counted && view.places[0]) game.count('knack', room, { won: !view.winner });
+      counted = true;
+    }
     function conclude() {
       const { losers, draw, out } = table.result;
+      if (room) countRound(table.result, table.hands[0].length);
       if (room) asks = out.filter((s) => table.canReturn(s) && (!s || room.seated(s)));
       record = false;
       rounds++;
@@ -438,6 +449,7 @@ globalThis.BJ = globalThis.BJ || {};
     async function finish() {
       const { result } = sight;
       acting = -1;
+      countMatch(sight);
       if (!result) { sum(); await ending(); return; }
       await wait(250);
       await reveal();
@@ -516,6 +528,7 @@ globalThis.BJ = globalThis.BJ || {};
       asking = false;
       sum();
       show();
+      countMatch(next);
       if (next.over) sound[next.winner ? 'push' : 'victory'](); else if (next.back.length) sound.win();
     }
     // Spielleiter: fragt alle zugleich, dich und die Mitspieler. Wer weg ist, schaut zu.
@@ -623,7 +636,11 @@ globalThis.BJ = globalThis.BJ || {};
         if (!snap && ev.what === 'asked' && sight.phase === 'done') { asked(view); game.setBusy(false); offer(); continue; }
         if (snap || (!sight.hands.length && ev.what !== 'start')) jump(view);
         else await play(ev, view);
-        if (sight.phase === 'done') await finish();
+        if (sight.phase === 'done') {
+          if (snap) counted = sight.over; // Den Stand kennst du schon.
+          else if (sight.result) countRound(sight.result, sight.hands[0].length);
+          await finish();
+        }
         else if (sight.turn === 0) yourTurn();
         else show();
       }
