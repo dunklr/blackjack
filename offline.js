@@ -98,6 +98,8 @@ addEventListener('message', (e) => e.waitUntil(check().catch(() => {}).then(() =
 
 // --- Einladungen von Freunden (js/pals.js, verschickt von server/worker.js) ---
 addEventListener('push', (e) => {
+  // Ein offenes Spiel schaut gleich selbst nach, was es Neues gibt (js/pals.js).
+  e.waitUntil(clients.matchAll({ type: 'window' }).then((all) => all.forEach((c) => c.postMessage({ news: true }))));
   if (e.notification) return; // Neueres iOS zeigt sie selbst an und öffnet beim Antippen das Spiel.
   let note = null;
   try { note = e.data.json().notification; } catch { /* unten steht ein Ersatz, denn jede Nachricht muss etwas zeigen */ }

@@ -15,12 +15,13 @@ globalThis.BJ = globalThis.BJ || {};
 
   // language: 'de' oder 'en'. table(): { code, name, ids } oder null, wenn du an keinem Tisch sitzt.
   // name(): wie du heißt. asked(anfrage, antwort): Jemand möchte befreundet sein, true, wenn das gleich gezeigt wird.
-  // share: der bisherige Weg über Link und Code. arrived({ name, code }): Eine Einladung hat gewartet.
-  function pals({ load, keep, signal, language, table, share, name, changed, arrived, asked }) {
+  // share: der bisherige Weg über Link und Code. arrived({ name, code }): Eine Einladung wartet, true, wenn das gleich gezeigt wird. join(code): an den Tisch setzen.
+  // Freunde und Postfach sind Reiter im Fenster „Mit Freunden“, das Umschalten macht together.js.
+  function pals({ load, keep, signal, language, table, share, name, changed, arrived, asked, join }) {
     const home = top === self && location.protocol.startsWith('http') && !!BJ.POST;
     const usable = home && !!navigator.serviceWorker && 'PushManager' in window && 'Notification' in window && !!globalThis.crypto?.subtle;
     const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-    const box = $('pals');
+    const seen = () => $('friends').open && !($('pals').hidden && $('mail').hidden); // Ist einer der beiden Reiter zu sehen?
     const old = load(KEY) || {};
     // secret: kennt nur dieses Gerät und der Server. id: daraus berechnet, damit laden dich andere ein. key: Schlüssel des Servers für die Push-Adresse.
     const me = { secret: '', id: '', key: '', code: '', ...old, list: (Array.isArray(old.list) ? old.list : []).filter((p) => p && isId(p.id) && p.name) };
@@ -28,7 +29,11 @@ globalThis.BJ = globalThis.BJ || {};
     const has = (id) => me.list.some((p) => p.id === id);
     let hoping = false; // Wartet eine eigene Anfrage auf Antwort? Dann auch mit leerer Liste weiter nachfragen.
     let asks = []; // offene Anfragen an dich
-    const shown = new Set(); // Anfragen, die schon auf dem Startbild standen
+    let invites = []; // Einladungen von Freunden: { id, name, code }
+    let out = []; // deine eigenen: { id, code, no }, mine: wann hier verschickt
+    const shown = new Set(); // Anfragen und Einladungen, die schon auf dem Startbild standen
+    const full = () => me.list.length >= MOST;
+    const FULL = () => T`Deine Freundesliste ist voll, mehr als ${MOST} passen nicht hinein. Entferne zuerst jemanden.`;
     let sure = ''; // diesen Freund fragt „Entfernen?“ gerade ab
     let online = []; // Freunde, deren Spiel gerade offen ist
     let linked = false; // Ist dein eigenes Gerät gerade beim Server gemeldet?
@@ -66,35 +71,44 @@ globalThis.BJ = globalThis.BJ || {};
       await ready;
       for (let go = 0; go < 2; go++) {
         const sub = await address().catch(() => null);
-        const { key, invite, code, ...wait } = await call({ act: 'sync', sub, lang: language(), friends: me.list.map((p) => p.id) });
+        const start = Date.now();
+        const { key, code, ...wait } = await call({ act: 'sync', sub, lang: language(), friends: me.list.map((p) => p.id) });
         addressed = !!sub;
-        if (invite) arrived(invite);
         if (code && code !== me.code) { me.code = code; store(); }
-        arrive(wait);
+        arrive(wait, start);
         if (key === me.key) break;
         me.key = key; // zum ersten Mal hier, oder der Server wurde neu aufgesetzt
         store();
       }
       show();
     }
-    // Was beim Server wartet: neue Anfragen, und wer deine angenommen hat.
-    function arrive({ asks: open = [], yes = [] }) {
-      const before = asks.length;
+    // Was beim Server wartet: neue Anfragen, wer deine angenommen hat, und Einladungen. start: wann wir gefragt haben.
+    function arrive({ asks: open = [], yes = [], invites: come = [], sent: mine = [] }, start) {
+      const before = JSON.stringify([asks, invites, out]);
       asks = open.filter((p) => !has(p.id));
       for (const p of open) if (has(p.id)) call({ act: 'answer', to: p.id, yes: true, name: name() }).catch(() => {}); // steht schon auf deiner Liste
-      const fresh = yes.filter((p) => isId(p.id) && p.id !== me.id && !has(p.id));
+      const room = table()?.code;
+      invites = come.filter((i) => i.code !== room);
+      // Was erst nach der Frage verschickt wurde, kennt diese Antwort noch nicht.
+      const young = out.filter((o) => o.mine > start);
+      for (const o of mine) if (o.no && out.some((q) => q.id === o.id && q.code === o.code && !q.no && !young.includes(q))) refused(o.id);
+      out = [...mine.filter((o) => !young.some((q) => q.id === o.id)), ...young];
+      const fresh = yes.filter((p) => isId(p.id) && p.id !== me.id && !has(p.id)).slice(0, MOST - me.list.length); // der Rest wartet beim Server, bis Platz ist
       if (fresh.length) {
         hoping = false;
-        me.list = [...me.list, ...fresh].slice(-MOST);
+        me.list = [...me.list, ...fresh];
         store();
         note(T`${fresh[0].name} und du seid jetzt Freunde.`);
       }
-      if (yes.length) setTimeout(sync); // erst mit der neuen Liste räumt der Server die Zusage weg
-      if (fresh.length || before !== asks.length) changed();
+      if (yes.some((p) => has(p.id))) setTimeout(sync); // erst mit der neuen Liste räumt der Server die Zusage weg
+      if (fresh.length || before !== JSON.stringify([asks, invites, out])) changed();
+      const call = invites.findLast((i) => !shown.has(i.id + i.code));
+      if (call && arrived(call)) shown.add(call.id + call.code);
       const next = asks.find((p) => !shown.has(p.id));
-      if (next && !box.open && asked(next, (ok) => answer(next, ok))) shown.add(next.id);
+      if (next && asked(next, (ok) => answer(next, ok))) shown.add(next.id);
     }
     async function answer(p, ok) {
+      if (ok && full()) { note(FULL()); return; }
       asks = asks.filter((q) => q.id !== p.id);
       const job = ok ? add(p.id, p.name) : Promise.resolve(); // fragt auch nach Mitteilungen, deshalb gleich aus dem Tipp
       changed();
@@ -109,7 +123,7 @@ globalThis.BJ = globalThis.BJ || {};
     const ASK = {
       da: 'Anfrage ist raus. Sobald sie angenommen wird, steht dein Freund in der Liste.',
       wartet: 'Deine Anfrage wartet dort schon auf eine Antwort.',
-      zurück: 'Von dort liegt schon eine Anfrage bei dir. Nimm sie oben an.',
+      zurück: 'Von dort liegt schon eine Anfrage bei dir. Sie steht im Postfach.',
       unbekannt: 'Diesen Freundescode gibt es nicht. Er hat fünf Ziffern und steht beim anderen in der Freundesliste.',
       selbst: 'Das ist dein eigener Code.',
       langsam: 'Das waren viele Anfragen. Versuch es in einer Stunde noch einmal.',
@@ -117,7 +131,8 @@ globalThis.BJ = globalThis.BJ || {};
     async function ask() {
       const code = $('palCode').value.replace(/\D/g, '');
       if (code.length !== 5) { note(T('Der Freundescode hat fünf Ziffern.')); $('palCode').focus(); return; }
-      if (!name()) { note(T('Trag zuerst unter „Mit Freunden“ deinen Namen ein, damit der andere weiß, wer fragt.')); return; }
+      if (full()) { note(FULL()); return; }
+      if (!name()) { note(T('Trag zuerst unter „Spielen“ deinen Namen ein, damit der andere weiß, wer fragt.')); return; }
       document.activeElement?.blur(); // Tastatur zu
       const job = allow(); // fragt nach Mitteilungen, deshalb gleich aus dem Tipp
       $('palAsk').disabled = true;
@@ -155,17 +170,19 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     // --- Lämpchen ---
-    // Solange das Spiel zu sehen ist, meldet es sich jede Minute, bei offener Freundesliste öfter. Weggelegt meldet es sich ab und ruht.
+    // Solange das Spiel zu sehen ist, meldet es sich alle 20 Sekunden, bei offener Freundesliste öfter. So kommen auch Einladungen ohne Mitteilung von selbst an. Weggelegt meldet es sich ab und ruht.
     let pulse = 0;
     async function beat() {
       clearTimeout(pulse);
-      if (!usable || signal.aborted || document.hidden || !(me.list.length || box.open || hoping)) return;
-      pulse = setTimeout(beat, box.open ? 15000 : 60000);
+      if (!usable || signal.aborted || document.hidden || !(me.list.length || seen() || hoping)) return;
+      const code = table()?.code;
+      pulse = setTimeout(beat, seen() || out.some((o) => !o.no && o.code === code) ? 10000 : 20000); // schneller, solange am Tisch jemand erwartet wird
       try {
         await tail;
+        const start = Date.now();
         const got = await call({ act: 'here' });
         [online, linked] = [got.online, true];
-        arrive(got);
+        arrive(got, start);
       } catch { [online, linked] = [[], false]; }
       show();
     }
@@ -178,8 +195,8 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Liste ---
     function add(id, name) {
-      if (!isId(id) || id === me.id || has(id)) return Promise.resolve(false);
-      me.list = [...me.list, { id, name }].slice(-MOST);
+      if (!isId(id) || id === me.id || has(id) || full()) return Promise.resolve(false);
+      me.list = [...me.list, { id, name }];
       store();
       changed();
       const job = allow();
@@ -193,27 +210,58 @@ globalThis.BJ = globalThis.BJ || {};
       show();
       sync();
     }
-    const RESULT = { da: 'eingeladen', stumm: 'Mitteilung ging nicht', fremd: 'nicht befreundet', langsam: 'gleich nochmal', fehler: 'ging nicht' };
+    const RESULT = { da: 'eingeladen', stumm: 'Mitteilung ging nicht', fremd: 'nicht befreundet', langsam: 'gleich nochmal', nein: 'abgesagt', fehler: 'ging nicht' };
+    function result(id, text) {
+      sent.set(id, text);
+      setTimeout(() => { if (sent.get(id) === text) { sent.delete(id); show(); } }, 20000);
+    }
+    function refused(id) {
+      const p = me.list.find((q) => q.id === id);
+      if (!p) return;
+      result(id, 'nein');
+      note(T`${p.name} hat abgesagt.`);
+    }
+    // Einladungen an dich. Zusagen heißt hinsetzen, aus dem Postfach verschwindet sie, sobald du sitzt.
+    function decline({ code }) {
+      invites = invites.filter((i) => i.code !== code);
+      call({ act: 'reply', code, yes: false }).catch(() => {});
+      changed();
+    }
+    function seated(code) {
+      invites = invites.filter((i) => i.code !== code);
+      if (usable) ready.then(() => call({ act: 'reply', code, yes: true })).catch(() => {});
+    }
+    // Der eigene Tisch ist zu.
+    function recall(code) {
+      if (!out.some((o) => o.code === code)) return;
+      out = out.filter((o) => o.code !== code);
+      call({ act: 'recall', code }).catch(() => {});
+    }
+    // Namen der Eingeladenen, die noch nicht am Tisch sitzen. ids: wer schon da ist.
+    function calling(code, ids) {
+      return out.filter((o) => o.code === code && !o.no && !ids.includes(o.id)).map((o) => me.list.find((p) => p.id === o.id)?.name).filter(Boolean).slice(0, 4);
+    }
     async function invite(p) {
       const at = table();
       if (!at) return;
       sent.set(p.id, 'läuft');
       show();
-      let result = 'fehler';
+      let got = 'fehler';
       try {
         await tail; // erst muss der Server uns kennen
-        ({ result } = await call({ act: 'invite', to: p.id, name: at.name, code: at.code }));
-      } catch { result = 'fehler'; }
-      sent.set(p.id, result);
+        ({ result: got } = await call({ act: 'invite', to: p.id, name: at.name, code: at.code }));
+      } catch { got = 'fehler'; }
+      if (got === 'da' || got === 'stumm') out = [...out.filter((o) => o.id !== p.id), { id: p.id, code: at.code, no: 0, mine: Date.now() }];
+      if (got === 'fremd') sent.set(p.id, got); else result(p.id, got);
       const why = {
         stumm: T`${p.name} hat gerade keine Mitteilungen an. Die Einladung erscheint, sobald dort das Spiel aufgeht.`,
         fremd: T`${p.name} hat dich nicht als Freund. Setzt euch einmal zusammen an einen Tisch und fügt euch dort beide hinzu.`,
         langsam: T('Das war zu schnell hintereinander. Warte kurz.'),
         fehler: T('Die Einladung kam nicht weg. Prüfe dein Internet oder teile den Code.'),
       };
-      note(why[result]);
-      show();
-      if (result !== 'fremd') setTimeout(() => { sent.delete(p.id); show(); }, 20000);
+      note(why[got]);
+      changed();
+      beat();
     }
 
     // --- Fenster ---
@@ -234,7 +282,7 @@ globalThis.BJ = globalThis.BJ || {};
       const state = sent.get(p.id);
       if (at?.ids.includes(p.id)) li.append(Object.assign(document.createElement('span'), { textContent: T('dabei') }));
       else if (at && state) li.append(Object.assign(document.createElement('span'), { textContent: state === 'läuft' ? '…' : T(RESULT[state] || RESULT.fehler) }));
-      else if (at) li.append(button(T('Einladen'), T`${p.name} einladen`, () => invite(p), 'btn gold'));
+      else if (at) li.append(button(out.some((o) => o.id === p.id && o.code === at.code && !o.no) ? T('Nochmal') : T('Einladen'), T`${p.name} einladen`, () => invite(p), 'btn gold'));
       li.append(button('×', T`${p.name} entfernen`, () => { sure = p.id; show(); }));
       return li;
     }
@@ -245,24 +293,35 @@ globalThis.BJ = globalThis.BJ || {};
       li.append(lamp(linked, text), Object.assign(document.createElement('span'), { textContent: T('Du') }), Object.assign(document.createElement('span'), { textContent: text }));
       return li;
     }
-    function asking(p) {
+    // Eine Zeile im Postfach. yes, no: [Aufschrift, Ansage, was dann passiert]
+    function letter(name, yes, no) {
       const li = document.createElement('li');
-      const button = (text, label, ok, kind) => {
-        const b = Object.assign(document.createElement('button'), { type: 'button', className: kind, textContent: text, onclick: () => answer(p, ok) });
+      li.append(Object.assign(document.createElement('span'), { textContent: name }));
+      for (const [textContent, label, onclick] of [yes, no]) {
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: onclick === yes[2] ? 'btn gold' : 'btn', textContent, onclick });
         b.setAttribute('aria-label', label);
-        return b;
-      };
-      li.append(Object.assign(document.createElement('span'), { textContent: p.name }), button(T('Annehmen'), T`Freundschaft mit ${p.name} annehmen`, true, 'btn gold'), button(T('Ablehnen'), T`Anfrage von ${p.name} ablehnen`, false, 'btn'));
+        li.append(b);
+      }
       return li;
     }
-    let drawn = ''; // Nur bei Änderungen neu bauen, sonst verschluckt der Umbau Tipps auf die Knöpfe.
-    function show() {
-      if (!box.open) return;
-      const at = table();
-      const rows = [myself(), ...asks.map(asking), ...me.list.map((p) => row(p, at))];
+    const asking = (p) => letter(p.name, [T('Annehmen'), T`Freundschaft mit ${p.name} annehmen`, () => answer(p, true)], [T('Ablehnen'), T`Anfrage von ${p.name} ablehnen`, () => answer(p, false)]);
+    const inviting = (i) => letter(i.name, [T('Mitspielen'), T`Bei ${i.name} mitspielen`, () => join(i.code)], [T('Absagen'), T`${i.name} absagen`, () => decline(i)]);
+    const drawn = {}; // Nur bei Änderungen neu bauen, sonst verschluckt der Umbau Tipps auf die Knöpfe.
+    function draw(id, rows) {
       const now = rows.map((r) => r.outerHTML).join();
-      if (now !== drawn) { drawn = now; $('palList').replaceChildren(...rows); }
-      $('palNone').hidden = !!(me.list.length || asks.length);
+      if (now !== drawn[id]) { drawn[id] = now; $(id).replaceChildren(...rows); }
+    }
+    function show() {
+      if (!seen()) return;
+      const at = table();
+      const here = (p) => online.includes(p.id) || !!at?.ids.includes(p.id);
+      draw('palList', [myself(), ...[...me.list].sort((a, b) => here(b) - here(a)).map((p) => row(p, at))]); // Wer da ist, steht oben.
+      draw('mailInvites', invites.map(inviting));
+      draw('mailAsks', asks.map(asking));
+      $('mailGames').hidden = $('mailInvites').hidden = !invites.length;
+      $('mailPeople').hidden = $('mailAsks').hidden = !asks.length;
+      $('mailNone').hidden = !!(invites.length || asks.length);
+      $('palNone').hidden = !!me.list.length;
       $('palMine').hidden = !me.code;
       $('palId').textContent = me.code;
       const granted = Notification.permission === 'granted';
@@ -272,7 +331,8 @@ globalThis.BJ = globalThis.BJ || {};
         : granted && addressed ? T('Mitteilungen sind an. Freunde können dich einladen.') : T('Damit du Einladungen bekommst, müssen Mitteilungen an sein.');
       $('palShare').hidden = !at;
     }
-    function open() { sure = ''; if (!box.open) { note(); document.activeElement?.blur(); box.showModal(); } show(); beat(); }
+    // Ein Reiter wurde gewechselt.
+    function open() { sure = ''; note(); show(); if (seen()) beat(); }
     $('palForm').onsubmit = (e) => { e.preventDefault(); ask(); };
     $('palTell').onclick = tellCode;
     $('palBell').onclick = async () => {
@@ -281,11 +341,11 @@ globalThis.BJ = globalThis.BJ || {};
       else if (Notification.permission === 'granted' && !addressed) note(T('Dein Browser gibt gerade keine Adresse für Mitteilungen heraus.'));
       show();
     };
-    $('palShare').onclick = () => { box.close(); share(); };
-    $('palClose').onclick = () => box.close();
+    $('palShare').onclick = share;
 
     if (usable) {
       sync().then(beat);
+      navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.news) beat(); }, { signal }); // gerade kam eine Mitteilung an (offline.js)
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
           clearTimeout(pulse);
@@ -298,11 +358,11 @@ globalThis.BJ = globalThis.BJ || {};
       }, { signal });
     }
     return {
-      usable, has, add, open, show, sync,
+      usable, has, add, open, show, sync, seated, recall, calling,
       hint: home && !usable && apple, // im Safari-Tab: nur vom Homescreen aus
       get id() { return usable ? me.id : ''; },
-      get asks() { return asks.length; },
-      get size() { return me.list.length; },
+      get waiting() { return asks.length + invites.length; }, // so viel liegt im Postfach
+      get full() { return full() ? FULL() : ''; },
       get muted() { return usable && Notification.permission === 'denied'; },
     };
   }

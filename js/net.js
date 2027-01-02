@@ -150,7 +150,7 @@ globalThis.BJ = globalThis.BJ || {};
   // saved: was keep() zuletzt bekam, um nach dem Schließen am selben Tisch weiterzumachen.
   // onchange: Mitspieler oder Verbindung haben sich geändert.
   // keeper: sichert den Stand beim Server und regelt die Übergabe (js/handover.js), null ohne Server. slot: fester Tisch 1 bis 6, sonst 0.
-  // pal(kennungen): deine Kennung für die Freundesliste (js/pals.js) und asks, wen von diesen du als Freund hast. Ohne Kennung bleibt es leer.
+  // pal(kennungen): deine Kennung für die Freundesliste (js/pals.js) und asks, wen von diesen du als Freund hast. called: Namen, die du eingeladen hast und die noch nicht da sind. Ohne Kennung bleibt es leer.
   class Room {
     constructor({ host, code, name, saved = null, game = '', keep = () => {}, onchange = () => {}, pal = () => ({}), keeper = null, slot = 0 }) {
       Object.assign(this, {
@@ -297,7 +297,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (let i = 2; taken.includes(out); i++) out = `${name.slice(0, NAME - 2)} ${i}`;
       return out;
     }
-    fromGuest(g, { t, n, act, info, pal, asks, mark }) {
+    fromGuest(g, { t, n, act, info, pal, asks, called, mark }) {
       const back = !this.human(g.seat);
       if (t === 'ping' && isPal(mark) && mark !== g.mark) { g.mark = mark; this.save(); }
       g.heard = Date.now(); // Auch wer kurz das Fenster wechselt, hat noch LOST Zeit, dann spielt der Computer.
@@ -317,7 +317,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
       if (t === 'ping' && JSON.stringify(info) !== JSON.stringify(g.info)) { g.info = info; this.changed(); }
       if (t === 'ping' && isPal(pal)) {
-        const next = { pal, asks: (Array.isArray(asks) ? asks : []).filter(isPal).slice(0, SEATS) };
+        const next = { pal, asks: (Array.isArray(asks) ? asks : []).filter(isPal).slice(0, SEATS), called: (Array.isArray(called) ? called : []).slice(0, SEATS - 1).map(cleanName).filter(Boolean) };
         if (JSON.stringify(next) !== JSON.stringify(g.pal)) { g.pal = next; this.beat(); this.changed(); }
       }
       if (back !== !this.human(g.seat)) { this.beat(); this.changed(); }
@@ -498,6 +498,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (this.over) return;
       if (this.isHost) {
         const { guests } = this;
+        this.passed = this.heirs; // Der Tisch geht ohne dich weiter.
         const given = this.keeper && (this.slot || guests.length) ? this.ready.then(() => this.keeper.resign(this, this.estate())).catch(() => false) : Promise.resolve(false);
         this.farewell = given.then((ok) => { for (const g of guests) this.toGuest(g, { t: ok ? 'left' : 'closed' }); return this.tail; });
       } else this.toHost({ t: 'bye' });
