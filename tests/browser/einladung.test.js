@@ -194,3 +194,47 @@ test('Lämpchen: grün, solange das Spiel beim Freund offen ist, und Tippen klap
   assert.ok(await node.evaluate((n) => n.isConnected), await lamps());
   clean(max, eva);
 });
+
+const friends = async (g) => { await g.tap('#withFriends'); await g.tap('#fPals'); await g.page.waitForFunction(() => /^\d{5}$/.test(document.getElementById('palId').textContent)); };
+const askFor = async (g, code) => { await g.page.fill('#palCode', code); await g.tap('#palAsk'); };
+
+test('Per Freundescode: anfragen, auf dem Startbild annehmen, danach stehen beide in der Liste', async () => {
+  const [max, eva] = [await phone('Max'), await phone('Eva')];
+  await friends(eva);
+  const code = await eva.text('#palId');
+  await eva.page.close();
+  await friends(max);
+  await askFor(max, '123');
+  await max.sees('#palNote', 'fünf Ziffern');
+  await askFor(max, await max.text('#palId'));
+  await max.sees('#palNote', 'dein eigener Code');
+  await askFor(max, code);
+  await max.sees('#palNote', 'Anfrage ist raus');
+  await max.shot('10-angefragt');
+  await eva.open();
+  await eva.sees('#sheetText', 'Max möchte mit dir befreundet sein.');
+  await eva.shot('11-anfrage');
+  await eva.tap('#sheetPrimary');
+  await max.page.waitForFunction(() => /Eva/.test(document.getElementById('palList').innerText), null, { timeout: 25000 });
+  await friends(eva);
+  await eva.sees('#palList li', 'Max');
+  await eva.page.waitForFunction(() => document.querySelectorAll('#palList .lamp.on').length === 2, null, { timeout: 20000 });
+  clean(max, eva);
+});
+
+test('Anfrage aus der Mitteilung: Der Link öffnet die Liste, Ablehnen macht sie weg', async () => {
+  const [max, eva] = [await phone('Max'), await phone('Eva')];
+  await friends(eva);
+  const code = await eva.text('#palId');
+  await eva.page.close();
+  await friends(max);
+  await askFor(max, code);
+  await max.sees('#palNote', 'Anfrage ist raus');
+  await eva.open('#freunde');
+  await eva.sees('#palList li', 'Annehmen');
+  await eva.shot('12-in-der-liste');
+  await eva.tap('#palList button:has-text("Ablehnen")');
+  await eva.sees('#palNone', 'Noch keine Freunde');
+  assert.equal(box.DB.raw.prepare('SELECT COUNT(*) AS n FROM asks').get().n, 0);
+  clean(max, eva);
+});

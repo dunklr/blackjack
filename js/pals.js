@@ -14,17 +14,20 @@ globalThis.BJ = globalThis.BJ || {};
   const soon = (promise, ms) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error('dauert zu lange')), ms))]);
 
   // language: 'de' oder 'en'. table(): { code, name, ids } oder null, wenn du an keinem Tisch sitzt.
+  // name(): wie du heißt. asked(anfrage, antwort): Jemand möchte befreundet sein, true, wenn das gleich gezeigt wird.
   // share: der bisherige Weg über Link und Code. arrived({ name, code }): Eine Einladung hat gewartet.
-  function pals({ load, keep, signal, language, table, share, changed, arrived }) {
+  function pals({ load, keep, signal, language, table, share, name, changed, arrived, asked }) {
     const home = top === self && location.protocol.startsWith('http') && !!BJ.POST;
     const usable = home && !!navigator.serviceWorker && 'PushManager' in window && 'Notification' in window && !!globalThis.crypto?.subtle;
     const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
     const box = $('pals');
     const old = load(KEY) || {};
     // secret: kennt nur dieses Gerät und der Server. id: daraus berechnet, damit laden dich andere ein. key: Schlüssel des Servers für die Push-Adresse.
-    const me = { secret: '', id: '', key: '', ...old, list: (Array.isArray(old.list) ? old.list : []).filter((p) => p && isId(p.id) && p.name) };
+    const me = { secret: '', id: '', key: '', code: '', ...old, list: (Array.isArray(old.list) ? old.list : []).filter((p) => p && isId(p.id) && p.name) };
     const store = () => keep(KEY, me);
     const has = (id) => me.list.some((p) => p.id === id);
+    let asks = []; // offene Anfragen an dich
+    const shown = new Set(); // Anfragen, die schon auf dem Startbild standen
     let sure = ''; // diesen Freund fragt „Entfernen?“ gerade ab
     let online = []; // Freunde, deren Spiel gerade offen ist
     let linked = false; // Ist dein eigenes Gerät gerade beim Server gemeldet?
@@ -62,14 +65,75 @@ globalThis.BJ = globalThis.BJ || {};
       await ready;
       for (let go = 0; go < 2; go++) {
         const sub = await address().catch(() => null);
-        const { key, invite } = await call({ act: 'sync', sub, lang: language(), friends: me.list.map((p) => p.id) });
+        const { key, invite, code, ...wait } = await call({ act: 'sync', sub, lang: language(), friends: me.list.map((p) => p.id) });
         addressed = !!sub;
         if (invite) arrived(invite);
+        if (code && code !== me.code) { me.code = code; store(); }
+        arrive(wait);
         if (key === me.key) break;
         me.key = key; // zum ersten Mal hier, oder der Server wurde neu aufgesetzt
         store();
       }
       show();
+    }
+    // Was beim Server wartet: neue Anfragen, und wer deine angenommen hat.
+    function arrive({ asks: open = [], yes = [] }) {
+      const before = asks.length;
+      asks = open.filter((p) => !has(p.id));
+      for (const p of open) if (has(p.id)) call({ act: 'answer', to: p.id, yes: true, name: name() }).catch(() => {}); // steht schon auf deiner Liste
+      const fresh = yes.filter((p) => isId(p.id) && p.id !== me.id && !has(p.id));
+      if (fresh.length) {
+        me.list = [...me.list, ...fresh].slice(-MOST);
+        store();
+        note(T`${fresh[0].name} und du seid jetzt Freunde.`);
+      }
+      if (yes.length) setTimeout(sync); // erst mit der neuen Liste räumt der Server die Zusage weg
+      if (fresh.length || before !== asks.length) changed();
+      const next = asks.find((p) => !shown.has(p.id));
+      if (next && !box.open && asked(next, (ok) => answer(next, ok))) shown.add(next.id);
+    }
+    async function answer(p, ok) {
+      asks = asks.filter((q) => q.id !== p.id);
+      const job = ok ? add(p.id, p.name) : Promise.resolve(); // fragt auch nach Mitteilungen, deshalb gleich aus dem Tipp
+      changed();
+      show();
+      try {
+        await job;
+        await call({ act: 'answer', to: p.id, yes: ok, name: name() });
+        if (ok) note(T`${p.name} und du seid jetzt Freunde.`);
+      } catch { note(T('Der Dienst für Einladungen antwortet nicht. Versuch es später noch einmal.')); }
+      beat();
+    }
+    const ASK = {
+      da: 'Anfrage ist raus. Sobald sie angenommen wird, steht dein Freund in der Liste.',
+      wartet: 'Deine Anfrage wartet dort schon auf eine Antwort.',
+      zurück: 'Von dort liegt schon eine Anfrage bei dir. Nimm sie oben an.',
+      unbekannt: 'Diesen Freundescode gibt es nicht. Er hat fünf Ziffern und steht beim anderen in der Freundesliste.',
+      selbst: 'Das ist dein eigener Code.',
+      langsam: 'Das waren viele Anfragen. Versuch es in einer Stunde noch einmal.',
+    };
+    async function ask() {
+      const code = $('palCode').value.replace(/\D/g, '');
+      if (code.length !== 5) { note(T('Der Freundescode hat fünf Ziffern.')); $('palCode').focus(); return; }
+      if (!name()) { note(T('Trag zuerst unter „Mit Freunden“ deinen Namen ein, damit der andere weiß, wer fragt.')); return; }
+      document.activeElement?.blur(); // Tastatur zu
+      const job = allow(); // fragt nach Mitteilungen, deshalb gleich aus dem Tipp
+      $('palAsk').disabled = true;
+      let result = 'fehler';
+      try { await job; ({ result } = await call({ act: 'ask', code, name: name() })); } catch { /* unten steht, was los ist */ }
+      $('palAsk').disabled = false;
+      note(ASK[result] ? T(ASK[result]) : T('Der Dienst für Einladungen antwortet nicht. Versuch es später noch einmal.'));
+      if (result === 'da') $('palCode').value = '';
+      beat();
+    }
+    async function tellCode() {
+      const url = location.href.split('#')[0];
+      const text = T`Mein Freundescode bei Siebzehn & Vier: ${me.code}`;
+      try {
+        if (navigator.share) { await navigator.share({ title: T('Siebzehn & Vier'), text, url }); return; }
+        await navigator.clipboard.writeText(`${text}\n${url}`);
+        note(T('Code kopiert.'));
+      } catch (e) { if (e.name !== 'AbortError') note(T`Teilen geht hier nicht. Dein Code ist ${me.code}.`); }
     }
     let tail = Promise.resolve();
     let last = 0;
@@ -96,8 +160,9 @@ globalThis.BJ = globalThis.BJ || {};
       pulse = setTimeout(beat, box.open ? 15000 : 60000);
       try {
         await tail;
-        const answer = await call({ act: 'here' });
-        [online, linked] = [answer.online, true];
+        const got = await call({ act: 'here' });
+        [online, linked] = [got.online, true];
+        arrive(got);
       } catch { [online, linked] = [[], false]; }
       show();
     }
@@ -177,14 +242,26 @@ globalThis.BJ = globalThis.BJ || {};
       li.append(lamp(linked, text), Object.assign(document.createElement('span'), { textContent: T('Du') }), Object.assign(document.createElement('span'), { textContent: text }));
       return li;
     }
+    function asking(p) {
+      const li = document.createElement('li');
+      const button = (text, label, ok, kind) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: kind, textContent: text, onclick: () => answer(p, ok) });
+        b.setAttribute('aria-label', label);
+        return b;
+      };
+      li.append(Object.assign(document.createElement('span'), { textContent: p.name }), button(T('Annehmen'), T`Freundschaft mit ${p.name} annehmen`, true, 'btn gold'), button(T('Ablehnen'), T`Anfrage von ${p.name} ablehnen`, false, 'btn'));
+      return li;
+    }
     let drawn = ''; // Nur bei Änderungen neu bauen, sonst verschluckt der Umbau Tipps auf die Knöpfe.
     function show() {
       if (!box.open) return;
       const at = table();
-      const rows = [myself(), ...me.list.map((p) => row(p, at))];
+      const rows = [myself(), ...asks.map(asking), ...me.list.map((p) => row(p, at))];
       const now = rows.map((r) => r.outerHTML).join();
       if (now !== drawn) { drawn = now; $('palList').replaceChildren(...rows); }
-      $('palNone').hidden = !!me.list.length;
+      $('palNone').hidden = !!(me.list.length || asks.length);
+      $('palMine').hidden = !me.code;
+      $('palId').textContent = me.code;
       const granted = Notification.permission === 'granted';
       $('palBell').hidden = granted && addressed;
       $('palBell').disabled = Notification.permission === 'denied';
@@ -192,7 +269,9 @@ globalThis.BJ = globalThis.BJ || {};
         : granted && addressed ? T('Mitteilungen sind an. Freunde können dich einladen.') : T('Damit du Einladungen bekommst, müssen Mitteilungen an sein.');
       $('palShare').hidden = !at;
     }
-    function open() { sure = ''; note(); box.showModal(); show(); beat(); }
+    function open() { sure = ''; if (!box.open) { note(); box.showModal(); } show(); beat(); }
+    $('palForm').onsubmit = (e) => { e.preventDefault(); ask(); };
+    $('palTell').onclick = tellCode;
     $('palBell').onclick = async () => {
       const ok = await allow();
       if (!ok) note(T('Der Dienst für Einladungen antwortet nicht. Versuch es später noch einmal.'));
@@ -219,6 +298,7 @@ globalThis.BJ = globalThis.BJ || {};
       usable, has, add, open, show, sync,
       hint: home && !usable && apple, // im Safari-Tab: nur vom Homescreen aus
       get id() { return usable ? me.id : ''; },
+      get asks() { return asks.length; },
       get size() { return me.list.length; },
       get muted() { return usable && Notification.permission === 'denied'; },
     };

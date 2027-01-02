@@ -6,6 +6,7 @@ globalThis.BJ = globalThis.BJ || {};
   const NAME_KEY = 'siebzehn-und-vier-name';
   const KEPT = 12 * 3600 * 1000; // So lange lässt sich ein Tisch fortsetzen.
   const HASH = '#tisch=';
+  const FRIENDS = '#freunde'; // aus der Mitteilung über eine Freundschaftsanfrage
   const COME = '#komm='; // aus einer Einladung per Mitteilung: setzt sich gleich dazu
   const WHY = {
     voll: 'An diesem Tisch sind alle fünf Plätze besetzt.',
@@ -189,6 +190,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('fStart').hidden = !!room;
       $('fTable').hidden = !room;
       $('fPals').hidden = !pals.usable;
+      $('fPals').textContent = pals.asks ? T`Freunde (${pals.asks})` : T('Freunde');
       $('fHint').hidden = !pals.hint;
       pals.show();
       $('fClose').textContent = playing ? T('Weiterspielen') : T('Zurück');
@@ -271,14 +273,28 @@ globalThis.BJ = globalThis.BJ || {};
 
     const pals = BJ.pals({
       load, keep, signal, language, share,
+      name: () => cleanName($('fName').value) || cleanName((load(NAME_KEY) || {}).name),
+      // Eine neue Anfrage: auf dem Startbild als Tafel, sonst steht sie in der Freundesliste.
+      asked({ name }, answer) {
+        if (room || box.open || document.body.dataset.view !== 'title' || !$('sheet').hidden) return false;
+        sheet({ title: 'Anfrage', text: T`${name} möchte mit dir befreundet sein.`, primary: 'Annehmen', onPrimary: () => answer(true), secondary: 'Ablehnen', onSecondary: () => answer(false) });
+        return true;
+      },
       table: () => (room && (room.isHost || room.me > 0) ? { code: room.code, name: room.name, ids: room.roster.filter((p) => p.on && p.pal).map((p) => p.pal) } : null),
-      changed: () => { if (room) show(); },
+      changed: () => show(),
       // Lag eine Einladung bereit, zeigt das Startbild sie an. Wer schon auf die Mitteilung getippt hat, sitzt längst.
       arrived({ name, code }) {
         if (room || code === came || box.open || document.body.dataset.view !== 'title' || !$('sheet').hidden) return;
         sheet({ title: 'Einladung', text: T`${name} lädt dich an den Tisch ein.`, primary: 'Mitspielen', onPrimary: () => come(code), secondary: 'Später' });
       },
     });
+    // Mitten in einem Spiel allein stört die Mitteilung nicht, die Anfrage wartet in der Liste.
+    function openPals() {
+      if (!room && document.body.dataset.view !== 'title') return;
+      if (!$('sheet').hidden) return;
+      if (!box.open) openBox();
+      pals.open();
+    }
     let came = '';
     // Eine Einladung angenommen: gleich dazusetzen. Ein Spiel allein bleibt gespeichert.
     function come(raw) {
@@ -321,6 +337,7 @@ globalThis.BJ = globalThis.BJ || {};
     signal.addEventListener('abort', () => { if (room) room.end('pause'); });
 
     const invited = () => {
+      if (location.hash === FRIENDS) { history.replaceState(null, '', location.href.split('#')[0]); openPals(); return; }
       if (location.hash.startsWith(COME)) {
         const code = location.hash.slice(COME.length);
         history.replaceState(null, '', location.href.split('#')[0]);
@@ -334,9 +351,13 @@ globalThis.BJ = globalThis.BJ || {};
       $('fCode').value = code;
     };
     // Der Link kann auch in ein schon offenes Spiel kommen. Mitten in einer Runde stört er nicht.
-    window.addEventListener('hashchange', () => { if (location.hash.startsWith(COME) || (!room && document.body.dataset.view === 'title')) invited(); }, { signal });
+    window.addEventListener('hashchange', () => { if (location.hash === FRIENDS || location.hash.startsWith(COME) || (!room && document.body.dataset.view === 'title')) invited(); }, { signal });
     // Die Mitteilung wurde angetippt, während das Spiel offen war (offline.js).
-    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.come) come(e.data.come); }, { signal });
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => {
+      const hash = `#${(e.data && e.data.hash) || ''}`;
+      if (hash === FRIENDS) openPals();
+      if (hash.startsWith(COME)) come(hash.slice(COME.length));
+    }, { signal });
 
     return {
       get room() { return playing ? room : null; },

@@ -1,6 +1,7 @@
 // Briefkasten für Einladungen: läuft als Cloudflare Worker mit einer D1-Datenbank (Bindung DB).
 // Der Browser darf Push-Nachrichten nicht selbst verschicken, deshalb gibt es diesen kleinen Server.
-// Gespeichert wird je Gerät: Kennung, Push-Adresse, Sprache, Kennungen der Freunde kurz die letzte Einladung und wann das Spiel zuletzt offen war. Keine Namenslisten, keine Spielzüge.
+// Gespeichert wird je Gerät: Kennung, Push-Adresse, Sprache, Kennungen der Freunde, Freundescode, kurz die letzte Einladung und wann das Spiel zuletzt offen war.
+// Eine Anfrage trägt den Namen des Absenders, bis sie beantwortet und abgeholt ist. Keine Namenslisten, keine Spielzüge.
 // Die Kennung ist der Anfang der Prüfsumme eines Geheimnisses, das nur das Gerät hat. So braucht es kein Konto.
 // Tabellen und Schlüssel legt er beim ersten Aufruf selbst an, es gibt nichts von Hand einzutragen.
 const GAME = 'https://dunklr.github.io/blackjack/';
@@ -13,12 +14,17 @@ const PAUSE = 15000; // zwischen zwei Einladungen an dasselbe Gerät
 const HOURLY = 40; // Einladungen je Absender und Stunde
 const KEPT = 200 * DAY; // ungenutzte Geräte fliegen danach raus
 const DEVICES = 5000;
+const TRIES = 10; // Freundescodes, die ein Gerät je Stunde eingeben darf
+const TRIES_ALL = 200; // und alle Geräte zusammen, denn ein neues Gerät ist schnell erfunden
+const WAITING = 20; // offene Anfragen je Gerät
+const ASKED = 30 * DAY; // so lange bleibt eine Anfrage liegen
 const OPEN = 100000; // so lange nach der letzten Meldung gilt ein Spiel noch als offen, js/pals.js meldet sich jede Minute
 
 const utf = new TextEncoder();
 export const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const unb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 const join = (...parts) => new Uint8Array(parts.flatMap((p) => [...p]));
+const cleanName = (s) => String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 10).trim();
 const isId = (s) => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s);
 
 async function hkdf(secret, salt, info, length) {
@@ -64,6 +70,10 @@ async function prepare(db) {
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)'),
     db.prepare("CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, sub TEXT, lang TEXT, friends TEXT NOT NULL DEFAULT '[]', seen INTEGER NOT NULL, invite TEXT, sent TEXT NOT NULL DEFAULT '[]')"),
+    db.prepare('CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE)'),
+    // yes 0: Anfrage wartet auf Antwort. yes 1: angenommen, der Absender weiß es noch nicht. name gehört immer zu sender.
+    db.prepare('CREATE TABLE IF NOT EXISTS asks (sender TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL, yes INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (sender, target))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tries (id TEXT NOT NULL, at INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS presence (id TEXT PRIMARY KEY, at INTEGER NOT NULL)'),
   ]);
 }
@@ -77,6 +87,41 @@ const cleanSub = (sub) => {
 };
 const device = (db, id) => db.prepare('SELECT * FROM devices WHERE id = ?').bind(id).first();
 
+// Der feste Freundescode des Geräts: nur Ziffern, damit ihn niemand mit dem Code eines Tisches verwechselt.
+async function codeOf(db, id) {
+  const mine = () => db.prepare('SELECT code FROM codes WHERE id = ?').bind(id).first();
+  let found = await mine();
+  for (let i = 0; !found && i < 20; i++) {
+    const code = String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);
+    await db.prepare('INSERT OR IGNORE INTO codes (code, id) VALUES (?, ?)').bind(code, id).run(); // vergeben: nächster Versuch
+    found = await mine();
+  }
+  return found?.code || '';
+}
+// Was auf das Gerät wartet. asks: Anfragen an dich. yes: Wer deine angenommen hat.
+async function waiting(db, id, now) {
+  const { results } = await db.prepare('SELECT sender AS id, name, yes FROM asks WHERE target = ? AND at > ? ORDER BY at').bind(id, now - ASKED).all();
+  const pick = (yes) => results.filter((r) => r.yes === yes).map(({ id: from, name }) => ({ id: from, name }));
+  return { asks: pick(0), yes: pick(1) };
+}
+// Schickt eine Mitteilung. en, de: der Text. Zurück kommt, was daraus wurde.
+async function notify(db, to, friend, { en, de }, hash, tag, now) {
+  if (!friend.sub) return { result: 'stumm' };
+  const { endpoint, keys: theirs } = JSON.parse(friend.sub);
+  const english = friend.lang === 'en';
+  // Diese Form versteht neueres iOS ohne Zutun des Spiels (Declarative Web Push), für alle anderen zeigt offline.js sie an.
+  const note = { web_push: 8030, notification: { title: english ? 'Seventeen & Four' : 'Siebzehn & Vier', body: english ? en : de, lang: english ? 'en' : 'de', tag, navigate: `${GAME}#${hash}` } };
+  const res = await fetch(endpoint, {
+    method: 'POST', redirect: 'manual', body: await seal(JSON.stringify(note), theirs),
+    headers: { authorization: await pass(endpoint, await keys(db), now), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String((tag === 'tisch' ? FRESH : DAY) / 1000), urgency: 'high' },
+  });
+  if (res.status === 404 || res.status === 410) { // abgemeldet oder Spiel gelöscht
+    await db.prepare('UPDATE devices SET sub = NULL WHERE id = ? AND sub = ?').bind(to, friend.sub).run();
+    return { result: 'stumm' };
+  }
+  return { result: res.ok ? 'da' : 'fehler', status: res.status };
+}
+
 const acts = {
   // Ein Gerät meldet sich: aktuelle Push-Adresse und Freunde. Zurück kommt eine Einladung, die noch wartet.
   async sync(db, id, { sub, lang, friends }, now) {
@@ -85,25 +130,62 @@ const acts = {
     if (!old) {
       await db.prepare('DELETE FROM devices WHERE seen < ?').bind(now - KEPT).run();
       await db.prepare('DELETE FROM presence WHERE at < ?').bind(now - DAY).run();
+      await db.prepare('DELETE FROM codes WHERE id NOT IN (SELECT id FROM devices)').run();
       if ((await db.prepare('SELECT COUNT(*) AS n FROM devices').first()).n >= DEVICES) return { error: 'voll' };
     }
     const list = JSON.stringify([...new Set(Array.isArray(friends) ? friends.filter(isId) : [])].slice(0, 100));
     const address = cleanSub(sub);
     await db.prepare('INSERT INTO devices (id, sub, lang, friends, seen) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE SET sub = ?2, lang = ?3, friends = ?4, seen = ?5, invite = NULL')
       .bind(id, address && JSON.stringify(address), lang === 'en' ? 'en' : 'de', list, now).run();
+    // Wer schon auf der Liste steht, dessen Zusage ist angekommen.
+    await db.prepare('DELETE FROM asks WHERE at < ?1 OR (target = ?2 AND yes = 1 AND sender IN (SELECT value FROM json_each(?3)))').bind(now - ASKED, id, list).run();
     const invite = old?.invite && JSON.parse(old.invite);
-    return { key: pub, invite: invite && now - invite.at < FRESH && JSON.parse(list).includes(invite.from) ? { name: invite.name, code: invite.code } : null };
+    return { key: pub, code: await codeOf(db, id), ...await waiting(db, id, now), invite: invite && now - invite.at < FRESH && JSON.parse(list).includes(invite.from) ? { name: invite.name, code: invite.code } : null };
   },
   // Das Spiel ist offen oder wird weggelegt. Zurück kommen die Freunde, deren Spiel auch offen ist, aber nur gegenseitige.
   async here(db, id, { away }, now) {
     if (away) { await db.prepare('DELETE FROM presence WHERE id = ?').bind(id).run(); return { online: [] }; }
     await db.prepare('INSERT INTO presence (id, at) SELECT id, ?2 FROM devices WHERE id = ?1 ON CONFLICT (id) DO UPDATE SET at = ?2').bind(id, now).run();
     const { results } = await db.prepare('SELECT d.id FROM json_each((SELECT friends FROM devices WHERE id = ?1)) AS f JOIN devices AS d ON d.id = f.value JOIN presence AS p ON p.id = d.id WHERE instr(d.friends, ?1) > 0 AND p.at > ?2').bind(id, now - OPEN).all();
-    return { online: results.map((r) => r.id) };
+    return { online: results.map((r) => r.id), ...await waiting(db, id, now) };
+  },
+  // Freundschaft per Code anfragen. Jeder Versuch zählt, sonst ließen sich die Codes durchprobieren.
+  async ask(db, id, { code, name }, now) {
+    const called = cleanName(name);
+    if (!called || !/^\d{5}$/.test(code)) return { error: 'falsch' };
+    if (!await device(db, id)) return { result: 'fehler' };
+    await db.prepare('DELETE FROM tries WHERE at < ?').bind(now - 3600000).run();
+    const { mine, every } = await db.prepare('SELECT COUNT(*) AS every, COALESCE(SUM(id = ?), 0) AS mine FROM tries').bind(id).first();
+    if (mine >= TRIES || every >= TRIES_ALL) return { result: 'langsam' };
+    await db.prepare('INSERT INTO tries (id, at) VALUES (?, ?)').bind(id, now).run();
+    const to = (await db.prepare('SELECT id FROM codes WHERE code = ?').bind(code).first())?.id;
+    const target = to && await device(db, to);
+    if (!target) return { result: 'unbekannt' };
+    if (to === id) return { result: 'selbst' };
+    const row = (sender, other) => db.prepare('SELECT yes FROM asks WHERE sender = ? AND target = ?').bind(sender, other).first();
+    if ((await row(to, id))?.yes === 0) return { result: 'zurück' }; // Er hat selbst schon gefragt.
+    if ((await row(id, to))?.yes === 0) return { result: 'wartet' };
+    if ((await db.prepare('SELECT COUNT(*) AS n FROM asks WHERE target = ? AND yes = 0').bind(to).first()).n >= WAITING) return { result: 'langsam' };
+    await db.prepare('INSERT INTO asks (sender, target, name, yes, at) VALUES (?1, ?2, ?3, 0, ?4) ON CONFLICT (sender, target) DO UPDATE SET name = ?3, yes = 0, at = ?4').bind(id, to, called, now).run();
+    await notify(db, to, target, { en: `${called} wants to be your friend.`, de: `${called} möchte mit dir befreundet sein.` }, 'freunde', 'freunde', now).catch(() => {}); // Die Anfrage liegt auch ohne Mitteilung bereit.
+    return { result: 'da' };
+  },
+  // Antwort auf eine Anfrage. Ein Nein erfährt der andere nicht.
+  async answer(db, id, { to, yes, name }, now) {
+    if (!isId(to)) return { error: 'falsch' };
+    const open = await db.prepare('SELECT yes FROM asks WHERE sender = ? AND target = ?').bind(to, id).first();
+    if (open?.yes !== 0) return { result: 'weg' };
+    await db.prepare('DELETE FROM asks WHERE sender = ? AND target = ?').bind(to, id).run();
+    const friend = yes && await device(db, to);
+    if (!friend) return { result: 'da' };
+    const called = cleanName(name) || (friend.lang === 'en' ? 'Friend' : 'Freund');
+    await db.prepare('INSERT INTO asks (sender, target, name, yes, at) VALUES (?1, ?2, ?3, 1, ?4) ON CONFLICT (sender, target) DO UPDATE SET name = ?3, yes = 1, at = ?4').bind(id, to, called, now).run();
+    await notify(db, to, friend, { en: `${called} accepted your friend request.`, de: `${called} hat deine Anfrage angenommen.` }, 'freunde', 'freunde', now).catch(() => {});
+    return { result: 'da' };
   },
   // Einladen darf nur, wen der andere selbst als Freund hat.
   async invite(db, id, { to, name, code }, now) {
-    const called = String(name ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 10).trim();
+    const called = cleanName(name);
     if (!isId(to) || !called || !/^[A-Z2-9]{5}$/.test(code)) return { error: 'falsch' };
     const me = await device(db, id);
     const friend = await device(db, to);
@@ -115,26 +197,7 @@ const acts = {
       db.prepare('UPDATE devices SET sent = ? WHERE id = ?').bind(JSON.stringify([...sent, now]), id),
       db.prepare('UPDATE devices SET invite = ? WHERE id = ?').bind(JSON.stringify({ from: id, name: called, code, at: now }), to),
     ]);
-    if (!friend.sub) return { result: 'stumm' };
-    const { endpoint, keys: theirs } = JSON.parse(friend.sub);
-    const en = friend.lang === 'en';
-    // Diese Form versteht neueres iOS ohne Zutun des Spiels (Declarative Web Push), für alle anderen zeigt offline.js sie an.
-    const note = {
-      web_push: 8030,
-      notification: {
-        title: en ? 'Seventeen & Four' : 'Siebzehn & Vier', body: en ? `${called} invites you to the table.` : `${called} lädt dich an den Tisch ein.`,
-        lang: en ? 'en' : 'de', tag: 'tisch', navigate: `${GAME}#komm=${code}`,
-      },
-    };
-    const res = await fetch(endpoint, {
-      method: 'POST', redirect: 'manual', body: await seal(JSON.stringify(note), theirs),
-      headers: { authorization: await pass(endpoint, await keys(db), now), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(FRESH / 1000), urgency: 'high' },
-    });
-    if (res.status === 404 || res.status === 410) { // abgemeldet oder Spiel gelöscht
-      await db.prepare('UPDATE devices SET sub = NULL WHERE id = ? AND sub = ?').bind(to, friend.sub).run();
-      return { result: 'stumm' };
-    }
-    return { result: res.ok ? 'da' : 'fehler', status: res.status };
+    return notify(db, to, friend, { en: `${called} invites you to the table.`, de: `${called} lädt dich an den Tisch ein.` }, `komm=${code}`, 'tisch', now);
   },
 };
 

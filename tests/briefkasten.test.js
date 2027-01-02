@@ -115,3 +115,47 @@ test('Online sieht nur, wer gegenseitig befreundet ist, und nur, solange das Spi
   box.DB.raw.prepare('UPDATE presence SET at = at - 110000 WHERE id = ?').run(idOf(B)); // ohne Abmeldung verschwunden
   assert.deepEqual(await here(A), []);
 });
+
+const join = async (secret, sub) => (await box.say({ act: 'sync', secret, sub, friends: [] })).code;
+const ask = async (secret, code, name = 'Max') => (await box.say({ act: 'ask', secret, code, name })).result;
+
+test('Freundescode: bleibt gleich, Anfrage, Annehmen, und beide wissen Bescheid', async () => {
+  const eva = await receiver();
+  const [codeA, codeB] = [await join(A), await join(B, eva.sub)];
+  assert.match(codeA, /^\d{5}$/);
+  assert.equal(await join(A), codeA);
+  assert.equal(await ask(A, codeA), 'selbst');
+  assert.equal(await ask(A, codeB), 'da');
+  assert.equal(await ask(A, codeB), 'wartet');
+  const { notification: n } = await eva.read(sent[0].body);
+  assert.equal(n.body, 'Max möchte mit dir befreundet sein.');
+  assert.ok(n.navigate.endsWith('#freunde'));
+  assert.equal(await ask(B, codeA, 'Eva'), 'zurück');
+  const { asks } = await box.say({ act: 'here', secret: B });
+  assert.deepEqual(asks, [{ id: idOf(A), name: 'Max' }]);
+  // C kann nicht für B antworten.
+  await join(C);
+  assert.equal((await box.say({ act: 'answer', secret: C, to: idOf(A), yes: true, name: 'X' })).result, 'weg');
+  assert.equal((await box.say({ act: 'answer', secret: B, to: idOf(A), yes: true, name: 'Eva' })).result, 'da');
+  assert.deepEqual((await box.say({ act: 'here', secret: B })).asks, []);
+  assert.deepEqual((await box.say({ act: 'here', secret: A })).yes, [{ id: idOf(B), name: 'Eva' }]);
+  // Erst wenn B auf der Liste steht, ist die Zusage erledigt und der Name weg.
+  assert.deepEqual((await box.say({ act: 'sync', secret: A, friends: [idOf(B)] })).yes, []);
+  assert.equal(box.DB.raw.prepare('SELECT COUNT(*) AS n FROM asks').get().n, 0);
+});
+
+test('Ablehnen bleibt still, und Durchprobieren wird gebremst', async () => {
+  const [, codeB] = [await join(A), await join(B)];
+  await ask(A, codeB);
+  await box.say({ act: 'answer', secret: B, to: idOf(A), yes: false });
+  const a = await box.say({ act: 'here', secret: A });
+  assert.deepEqual([a.asks, a.yes], [[], []]);
+  for (let i = 1; i < 10; i++) assert.equal(await ask(A, '00000'), 'unbekannt');
+  assert.equal(await ask(A, codeB), 'langsam');
+  assert.equal(await ask(B, '00000'), 'unbekannt'); // andere dürfen noch
+  box.DB.raw.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200) INSERT INTO tries SELECT 'x', ${Date.now()} FROM n`);
+  assert.equal(await ask(B, '00000'), 'langsam'); // alle zusammen waren zu viele
+  box.DB.raw.exec('UPDATE tries SET at = at - 3700000');
+  assert.equal(await ask(A, codeB), 'da');
+  assert.equal((await box.ask({ act: 'ask', secret: A, code: 'ABCDE', name: 'Max' })).status, 400);
+});

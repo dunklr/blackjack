@@ -102,16 +102,16 @@ addEventListener('push', (e) => {
   let note = null;
   try { note = e.data.json().notification; } catch { /* unten steht ein Ersatz, denn jede Nachricht muss etwas zeigen */ }
   const { title = 'Siebzehn & Vier', body = '', lang = 'de', tag = 'tisch', navigate = '' } = note || {};
-  e.waitUntil(registration.showNotification(title, { body, lang, tag, renotify: true, icon: 'icon.png', data: { code: navigate.split('#komm=')[1] || '' } }));
+  e.waitUntil(registration.showNotification(title, { body, lang, tag, renotify: true, icon: 'icon.png', data: { hash: navigate.split('#')[1] || '' } }));
 });
 addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const code = e.notification.data?.code || '';
+  const hash = e.notification.data?.hash || '';
   e.waitUntil((async () => {
     const home = new URL(HOME, location).href;
     const open = (await clients.matchAll({ type: 'window' })).find((c) => c.url.startsWith(home));
-    if (!open) { await clients.openWindow(code ? `${home}#komm=${code}` : home); return; }
+    if (!open) { await clients.openWindow(hash ? `${home}#${hash}` : home); return; }
     await open.focus().catch(() => {});
-    if (code) open.postMessage({ come: code });
+    if (hash) open.postMessage({ hash });
   })());
 });
