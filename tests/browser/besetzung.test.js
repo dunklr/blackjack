@@ -34,10 +34,19 @@ const tap = (g, game) => g.page.evaluate(([k, list]) => {
   } else if (k === 'luegen') {
     if (!on(id('lTurn'))) return;
     if (on(id('lShed'))) { id('lShed').click(); return; }
-    if (on(id('lAccept')) || (on(id('lDoubt')) && Math.random() < 0.1)) { id('lDoubt').click(); return; }
-    for (let i = 0; i < 3; i++) any([...document.querySelectorAll('#lCards .pick')].filter(on)).click(); // mehrere auf einmal, sonst dauert die Runde ewig
-    if (!on(id('lPlay'))) return;
-    id('lPlay').click();
+    if (on(id('lAccept')) || (on(id('lDoubt')) && Math.random() < 0.2)) { id('lDoubt').click(); return; }
+    // Ehrlich legen, wenn es geht, sonst eine Karte lügen. Nur so endet die Runde zügig.
+    const cols = () => [...document.querySelectorAll('#lCards .pick')];
+    const warn = () => id('lInfo').classList.contains('warn');
+    const order = cols().map((_, i) => i).sort(() => Math.random() - 0.5);
+    for (const i of order) {
+      cols()[i].click();
+      if (!warn() && on(id('lPlay'))) { for (let n = 0; n < 3; n++) { const had = cols()[i].getAttribute('aria-label'); cols()[i].click(); if (cols()[i].getAttribute('aria-pressed') === 'false') { cols()[i].click(); break; } if (had === cols()[i].getAttribute('aria-label')) break; } break; }
+      while (cols()[i].getAttribute('aria-pressed') === 'true') cols()[i].click();
+    }
+    if (!on(id('lPlay'))) cols()[order[0]].click();
+    if (!on(id('lPlay'))) [...id('lRanks').children].find((b) => !b.disabled)?.click(); // Asse lassen sich nicht ansagen
+    if (on(id('lPlay'))) id('lPlay').click();
   } else if (k === 'mau') {
     if (!on(id('mMau'))) return;
     if (Math.random() < 0.6) id('mMau').click();
