@@ -124,6 +124,7 @@ Alle Spiele gehen auch gemeinsam, jeder am eigenen Gerät: Einer öffnet unter *
 - **Spielleiter** ist, wer den Tisch geöffnet hat. Nur sein Gerät kennt alle Karten, prüft jeden Zug und schickt jedem Gast nur dessen eigene Sicht (`sightFor` in `js/arschtable.js`). Ist er weg, wartet das Spiel. Nach dem Neuladen geht es mit **Zurück an Tisch …** weiter, bis zu zwölf Stunden lang.
 - **Verbindung** (`js/net.js`): MQTT über WebSocket, gleichzeitig über drei öffentliche Vermittler (`RELAYS`: test.mosquitto.org, broker.emqx.io, broker.hivemq.com). Kein Konto, keine Kosten, aber auch keine Zusage der Betreiber, dass sie laufen. Es genügt, wenn einer erreichbar ist. Es gibt keine direkte Verbindung zwischen den Geräten, deshalb klappt es auch im Mobilfunk.
 - **Datenschutz:** Die Vermittler sehen IP-Adressen und Zeitpunkte, die Inhalte sind mit AES-GCM verschlüsselt. Zwischen Spielleiter und jedem Gast gilt ein eigener Schlüssel (ECDH). Eine Verbindung entsteht erst, wenn jemand einen Tisch öffnet oder beitritt.
+- **Emotes** (`js/emotes.js`): vier Gefühle und Spielwünsche über das Herz in der Leiste. Die Gesichter sind die vier Kartenfarben, im Code gezeichnet. Ein Wunsch wird nur angezeigt, wechseln kann weiter nur der Spielleiter. Nach zehn in 20 Sekunden ist fünf Sekunden Pause (`Limit` in `js/net.js`). Ältere Fassungen übergehen die Nachrichten, `VERSION` blieb deshalb gleich.
 - Ändert sich das Format der Nachrichten, muss `VERSION` in `js/net.js` hoch.
 
 ### Menü und neue Partie
