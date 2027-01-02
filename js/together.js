@@ -86,7 +86,15 @@ globalThis.BJ = globalThis.BJ || {};
       link = new Link(room, game);
       games[game].open(link);
       show();
+      flash();
       update(room);
+    }
+    // Der Name des Spiels oben in der Mitte leuchtet beim Starten und Wechseln kurz auf.
+    function flash() {
+      const el = $('gameTitle');
+      el.classList.remove('new');
+      void el.offsetWidth; // sonst beginnt die Bewegung beim zweiten Mal nicht von vorn
+      el.classList.add('new');
     }
     function choose(game) {
       if (!room || !room.isHost || swapping) return;
@@ -184,6 +192,9 @@ globalThis.BJ = globalThis.BJ || {};
     }
     function show() {
       $('showTable').hidden = !playing;
+      const title = playing ? T(games[room.game].label) : '';
+      if ($('gameTitle').textContent !== title) $('gameTitle').textContent = title; // role=status: nur bei Änderung vorlesen
+      $('gameTitle').hidden = !playing;
       showLink();
       // Ohne Mitspieler geht es am gemeinsamen Tisch nicht weiter.
       for (const id of NEXT) $(id).disabled = playing && !enough(room.game);
