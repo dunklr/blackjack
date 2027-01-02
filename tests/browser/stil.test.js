@@ -53,3 +53,20 @@ test('Stilmenü mit der Tastatur: Escape schließt, Spieltasten ziehen nicht', a
   assert.deepEqual(g.errors, []);
   await g.done();
 });
+
+test('„Ton“ hat in jedem Stil dieselbe Farbe wie die Knöpfe daneben', async () => {
+  for (const size of [SIZES.quer, SIZES.hoch]) {
+    const g = await start({ size });
+    for (const where of ['Hauptmenü', 'Tisch']) {
+      if (where === 'Tisch') { await g.open('blackjack'); await g.run(3000); }
+      for (const id of ['mittelalter', 'casino', 'raumstation', 'piraten']) {
+        await g.page.click(where === 'Tisch' ? '#showStyles' : '#titleStyle');
+        await pick(g, id);
+        await g.page.mouse.move(size.width / 2, 5);
+        const [ton, other] = await g.page.evaluate((box) => [`${box} .mute`, `${box} .small:not(.mute)`].map((s) => getComputedStyle(document.querySelector(s)).color), where === 'Tisch' ? 'nav' : '#title');
+        assert.equal(ton, other, `${where}, ${id}, ${size.width}px`);
+      }
+    }
+    await g.done();
+  }
+});

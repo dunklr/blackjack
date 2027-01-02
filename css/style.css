@@ -517,8 +517,8 @@ dialog.choice { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 
 [data-style='piraten'] :is(.panel h2, dialog b) { color: #1a4a6c; }
 [data-style='piraten'] .black { background: #161a28; } [data-style='piraten'] .green { background: #1f7a6c; } [data-style='piraten'] .plain { background: #143a58; }
 [data-style='piraten'] .small { color: #d2c49c; }
-/* Im Hochformat liegt „Ton“ auf dem hellen Ärmel: Schrift heller, Umriss auch über die Ecken */
-:is([data-style='raumstation'], [data-style='piraten']).narrow .mute { color: #ffffff; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink); }
+/* Im Hochformat liegt „Ton“ auf dem hellen Ärmel: Umriss deshalb auch über die Ecken */
+:is([data-style='raumstation'], [data-style='piraten']).narrow .mute { text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink); }
 /* Kleine Handys: Im Hochformat wird es eng, der Stil steht dann in einer Zeile ganz unten. */
 @media (orientation: portrait) and (max-height: 700px) {
   .narrow #title h1 { margin-bottom: calc(3 * var(--u)); }
