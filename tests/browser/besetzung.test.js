@@ -107,10 +107,11 @@ for (const game of Object.keys(GAMES)) {
     let all = [h, a];
     await choose(h, game);
     await h.press('fGo');
-    const ended = async (g) => { const s = await look(g, game); return s.next || /startet die nächste|startet eine neue|macht weiter/.test(s.message); };
+    const ended = async (g) => (await look(g, game)).next;
     const wait = (check) => until(all, check, game);
     const round = () => wait(async () => { for (const g of all) await tap(g, game); return (await Promise.all(all.map(ended))).every(Boolean); });
-    const next = async () => { await h.press(`${GAMES[game][0]}Next`); await wait(async () => !(await Promise.all(all.map(ended))).some(Boolean)); };
+    // Weiter darf jeder. Drücken mehrere zugleich, beginnt trotzdem nur eine Runde.
+    const next = async (...who) => { for (const g of who) await g.press(`${GAMES[game][0]}Next`); await wait(async () => !(await Promise.all(all.map(ended))).some(Boolean)); };
     // Wer auf welchem Platz zu sehen ist, aus der Sicht jedes Geräts. Beim Poker verschwindet, wer pleite ist.
     const sees = async (seats) => {
       const { lineup, states } = await table(h);
@@ -133,7 +134,7 @@ for (const game of Object.keys(GAMES)) {
     await h.run(300);
     await sees([0, 1]);
     await round();
-    await next();
+    await next(a);
     await sees([0, 1, 3]);
     // Tom kommt mitten in der Runde auf einen leeren Platz und schaut zu.
     const b = await join(wires, all, 'Tom', { width: 1280, height: 800 });
@@ -141,7 +142,12 @@ for (const game of Object.keys(GAMES)) {
     await wait(async () => (await look(b, game)).view === game);
     if (!(await ended(h))) { await wait(async () => /ab der nächsten Runde dabei/.test((await look(b, game)).link)); await sees([0, 1, 3]); }
     await round();
-    await next();
+    // Eva lädt neu, wenn die Runde schon vorbei ist, und darf danach weitermachen. Tom war bis eben nur Zuschauer.
+    await a.reload();
+    await a.press('withFriends');
+    await a.press('fBack');
+    await wait(() => ended(a));
+    await next(a, b);
     await sees([0, 1, 2, 3]);
     await wait(async () => (await look(b, game)).link === '');
     // Der Computer geht mitten in der Runde, der Spielleiter lädt neu: Die Runde geht mit allen zu Ende.
@@ -154,7 +160,7 @@ for (const game of Object.keys(GAMES)) {
     await wait(async () => (await look(h, game)).view === game);
     await round();
     const held = game === 'schock' ? (await table(h)).states.schock : null;
-    await next();
+    await next(h, a, b);
     await sees(held && (held.lids[3] || held.lost.includes(3)) ? [0, 1, 2, 3] : [0, 1, 2]);
     await round();
     // Alle stehen auf: Allein geht es nur gegen die Bank weiter.
@@ -167,7 +173,7 @@ for (const game of Object.keys(GAMES)) {
     await h.run(300);
     assert.equal((await look(h, game)).off, false);
     all = [h];
-    await next();
+    await next(h);
     await round();
     await clean([h, a, b]);
   });

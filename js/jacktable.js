@@ -347,8 +347,15 @@ globalThis.BJ = globalThis.BJ || {};
       if (!table.hands[0].length) { /* Du schaust zu. */ } else if (gain > 0) { sound[gain >= table.bets[0] * 1.5 ? 'blackjack' : 'win'](); scene.hand.pose = 'fist'; } else sound[gain ? 'lose' : 'push']();
       await wait(700);
       home();
-      if (!guest()) { live('jNext', allGone() ? 'Neu anfangen' : 'Nächste Runde'); $('jAfter').hidden = false; $('jNext').focus({ preventScroll: true }); }
+      offer();
       game.setBusy(false);
+    }
+    // Weiter geht es, sobald der Erste tippt, egal wer.
+    function offer() {
+      live('jNext', (guest() ? table.afresh : allGone()) ? 'Neu anfangen' : 'Nächste Runde');
+      $('jAfter').hidden = false;
+      $('jNext').focus({ preventScroll: true });
+      if (!guest()) net.anyone(onward);
     }
     function showEnd() {
       const { nets, bank, natural } = table.result;
@@ -361,7 +368,7 @@ globalThis.BJ = globalThis.BJ || {};
         const what = natural ? T('Die Bank hat Blackjack.') : alone ? T('Die Bank braucht nicht mehr zu ziehen.') : bank > 21 ? T`Die Bank hat sich mit ${bank} überkauft.` : T`Die Bank hat ${bank}.`;
         const you = !played ? '' : nets[0] > 0 ? T`Du gewinnst ${nets[0]} ${money}.` : nets[0] < 0 ? T`Du verlierst ${-nets[0]} ${money}.` : T('Dein Einsatz kommt zurück.');
         const out = broke.length ? T` ${upper(listed(broke))} ${T(broke.length > 1 ? 'sind' : broke[0] ? 'ist' : 'bist')} pleite.` : '';
-        return `${what}${you && ` ${you}`}${out}${empty ? T(' Fang neu an oder wähl unter „Tisch“ ein anderes Spiel.') : guest() ? T` ${net.hostName} startet die nächste Runde.` : ''}`;
+        return `${what}${you && ` ${you}`}${out}${empty ? T(' Fang neu an oder wähl unter „Tisch“ ein anderes Spiel.') : ''}`;
       });
       $('jMessage').hidden = false;
     }
@@ -371,7 +378,7 @@ globalThis.BJ = globalThis.BJ || {};
       const at = turner(me);
       const { golds, rounds, phase, bets, insured, hands, bank, turn, active, result, out } = table;
       return {
-        out: at.by(out),
+        out: at.by(out), afresh: allGone(),
         rounds, phase, active, turn: at.seat(turn), golds: at.by(golds), bets: at.by(bets.map((n, s) => (phase === 'bet' && s !== me ? 0 : n))), bank: packCards(bank), insured: at.by(insured),
         hands: at.by(hands.map((l) => l.map((h) => ({ ...h, cards: packCards(h.cards) })))), result: result && { ...result, nets: at.by(result.nets) },
       };
@@ -401,7 +408,7 @@ globalThis.BJ = globalThis.BJ || {};
         const start = !snap && ev.what === 'start';
         adopt(view, start || snap || fresh);
         if (start) await showStart();
-        else if (snap || fresh) { $('jMessage').hidden = true; layAll(); refresh(true); if (table.phase === 'done') { showEnd(); show(); } } else if (ev.what === 'deal') await showDeal();
+        else if (snap || fresh) { $('jMessage').hidden = $('jAfter').hidden = true; layAll(); refresh(true); if (table.phase === 'done') { showEnd(); show(); offer(); } } else if (ev.what === 'deal') await showDeal();
         else if (ev.what === 'act') await showMove(ev.seat, ev.move);
         else if (ev.what === 'bank') await showBank();
         if (table.phase === 'done' && !snap && !fresh) await finish();
@@ -466,7 +473,13 @@ globalThis.BJ = globalThis.BJ || {};
     $('jStand').onclick = () => act('stand');
     $('jDouble').onclick = () => act('double');
     $('jSplit').onclick = () => act('split');
-    $('jNext').onclick = () => { if (!$('jAfter').hidden) { $('jAfter').hidden = true; startRound(); } };
+    // Am gemeinsamen Tisch darf jeder weitermachen. Ein Gast sagt es dem Spielleiter, der Erste zählt.
+    const onward = () => {
+      if ($('jAfter').hidden) return;
+      $('jAfter').hidden = true;
+      if (guest()) net.act('next'); else startRound();
+    };
+    $('jNext').onclick = onward;
 
     const seatGuests = () => {
       const { L } = scene;

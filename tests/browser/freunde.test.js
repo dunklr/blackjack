@@ -50,7 +50,7 @@ async function step(g) {
     if (on('aPlay')) click('aPlay'); else click('aPass');
   });
 }
-const over = async (all) => { const [h, ...rest] = await Promise.all(all.map(look)); return h.next && rest.every((s) => /startet die nächste Runde/.test(s.message || '')); };
+const over = async (all) => (await Promise.all(all.map(look))).every((s) => s.next); // Weiter darf jeder.
 async function playRound(all, each = async () => {}) {
   await until(all, async () => { for (const g of all) await step(g); await each(); return over(all); });
 }
@@ -78,7 +78,7 @@ for (const go of [1, 2]) test(`Drei Leute und zwei Gegner spielen drei Runden mi
     assert.ok(z.seats[2].startsWith('Max') && z.seats[3].startsWith('Eva'), z.seats.join());
     assert.equal(x.round, `Runde ${round}`);
     assert.equal(y.round, `Runde ${round}`);
-    if (round < 3) { await h.press('aNext'); await until(all, async () => !(await over(all))); }
+    if (round < 3) { await all[round].press('aNext'); await until(all, async () => !(await over(all))); }
   }
   assert.equal(await h.saved('arsch'), null, 'Der eigene Spielstand bleibt unberührt');
   await clean(all);
@@ -218,7 +218,7 @@ const tap = (g, ids) => g.page.evaluate((list) => {
   const live = list.map((i) => document.getElementById(i)).filter(on);
   if (live.length) live[Math.floor(Math.random() * live.length)].click();
 }, ids);
-const ended = (g, page) => g.page.evaluate(([n, m]) => { const w = (i) => document.getElementById(i).getBoundingClientRect().width > 0; return w(n) || (w(m) && /macht weiter|startet die nächste/.test(document.getElementById(m).textContent)); }, [page.next, page.message]);
+const ended = (g, page) => g.shown(page.next);
 const say = (g, page) => g.text(page.message);
 const state = (h, game) => h.page.evaluate((k) => window.__peek('siebzehn-und-vier-tisch').states[k], game);
 // Spiel wählen. Läuft schon eins, wechselt erst „… starten“.
@@ -256,14 +256,9 @@ for (const [game, rounds] of [['schock', 7], ['poker', 5], ['jack', 5], ['mau', 
       }
       if (game === 'schock') assert.equal(list.reduce((x, y) => x + y, s.pile), 13);
       if (game === 'poker') assert.equal(list.reduce((x, y) => x + y, 0), 500);
-      if (game === 'schock') {
-        // Jeder darf weitermachen: mal einer, mal alle zugleich. Gezählt wird immer nur eine Runde.
-        assert.equal(s.rounds, round);
-        for (const g of round % 4 ? [all[round % 4 - 1]] : all) await g.press(page.next);
-      } else {
-        assert.match(await say(a, page), /Max/);
-        await h.press(page.next);
-      }
+      // Jeder darf weitermachen: mal einer, mal alle zugleich. Gezählt wird immer nur eine Runde.
+      assert.equal(game === 'poker' ? s.hands : s.rounds, round);
+      for (const g of round % 4 ? [all[round % 4 - 1]] : all) await g.press(page.next);
       await until(all, async () => !(await Promise.all(all.map((g) => ended(g, page)))).some(Boolean));
     }
     // Mitten in der Runde lädt ein Gast neu, dann der Spielleiter.
@@ -306,7 +301,7 @@ test('Roulette: eine Zahl für alle, jeder mit eigener Kasse; Spielwechsel ohne 
   await a.press('rReady');
   await until(all, async () => !(await locked(h)));
   await h.press('rSpin');
-  await until(all, async () => (await h.shown('rNext')) && /macht weiter/.test(await a.text('rMessage')));
+  await until(all, async () => (await h.shown('rNext')) && await a.shown('rNext') && !(await a.off('rNext')));
   const s = await state(h, 'roulette');
   assert.deepEqual([await h.text('rGold'), await a.text('rGold')], [String(s.golds[0]), String(s.golds[1])]);
   const [n] = s.history;
@@ -314,6 +309,15 @@ test('Roulette: eine Zahl für alle, jeder mit eigener Kasse; Spielwechsel ohne 
   const red = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
   assert.equal(s.golds[0], 80 + (n === 0 ? 360 : red.has(n) ? 20 : 0));
   assert.equal(s.golds[1], 80 + (n && !red.has(n) ? 20 : 0) + (n && n % 2 === 0 ? 20 : 0));
+  // Eva startet die nächste Setzrunde für alle, auch nach dem Neuladen.
+  await a.reload();
+  await a.press('withFriends');
+  await a.press('fBack');
+  await until(all, async () => await a.shown('rNext') && !(await a.off('rNext')));
+  await a.press('rNext');
+  assert.equal(await a.shown('rNext'), false);
+  await until(all, async () => await h.shown('rSpin') && await a.shown('rReady'));
+  assert.equal(await h.text('rGold'), String(s.golds[0]));
   // Wechsel zu Schocken und wieder zurück
   await h.press('showTable');
   await pickGame(h, 'schock');
@@ -356,9 +360,9 @@ test('Knack: eine ganze Partie mit Neuladen, alle sehen dieselben Leben, fremde 
     if (!over) assert.deepEqual(await Promise.all(all.map(mine)), [0, 1, 2].map((s) => (lives[s] < 0 ? `${place(s)}. Platz` : lives[s] ? String(lives[s]) : 'schwimmt')));
     else assert.equal(lives, null);
     assert.equal(await a.text('kBest'), await h.text('kBest'));
-    assert.match(await say(a, PAGES.knack), over ? /Max startet die nächste Partie/ : /Max startet die nächste Runde/);
+    assert.equal(await a.text('kNext'), over ? 'Neue Partie' : 'Nächste Runde');
     if (over) break;
-    await h.press('kNext');
+    await all[rounds % 3].press('kNext');
     await until(all, async () => !(await Promise.all(all.map((g) => ended(g, PAGES.knack)))).some(Boolean));
     if (rounds === 0) { await b.reload(); await b.press('withFriends'); await b.press('fBack'); await until(all, async () => (await look(b)).view === 'knack'); }
     if (rounds === 1) {
@@ -368,7 +372,7 @@ test('Knack: eine ganze Partie mit Neuladen, alle sehen dieselben Leben, fremde 
     }
   }
   assert.ok(over && rounds > 2);
-  await h.press('kNext');
+  await a.press('kNext');
   await until(all, async () => String(await Promise.all(all.map(mine))) === '3,3,3');
   const got = (await a.page.evaluate(() => window.got)).map((m) => m.view);
   assert.ok(got.length > 20);
@@ -434,8 +438,9 @@ test('Knack: Wer ausscheidet, wird einmal gefragt, ob er mit einem Herz wieder e
   await push(() => a.shown('kIn'));
   await until(all, () => shown(h, /Eva überlegt noch wegen des Wiedereinstiegs\.$/));
   assert.doesNotMatch(await say(h, PAGES.knack), /gewinn/);
+  assert.equal(await a.shown('kAfter'), false, 'erst antworten, dann weiter');
   await a.press('kIn');
-  await until(all, () => h.shown('kAfter'));
+  await until(all, async () => await h.shown('kAfter') && await a.shown('kAfter'));
   assert.deepEqual([(await state(h, 'knack')).lives, await h.text('kNext')], [[3, 1, -1, -1, -1], 'Nächste Runde']);
   // Lehnt Eva ab oder war sie schon einmal wieder dabei, ist die Partie vorbei.
   for (const returns of [undefined, [0, 1, 0, 0, 0]]) {
@@ -444,7 +449,8 @@ test('Knack: Wer ausscheidet, wird einmal gefragt, ob er mit einem Herz wieder e
     assert.equal(await a.shown('kWatch'), !returns);
     if (!returns) await a.press('kWatch');
     await until(all, () => h.shown('kAfter'));
-    await until(all, () => shown(a, /Max gewinnt die Partie! Du hast den 2\. Platz\. Max startet die nächste Partie\.$/));
+    await until(all, () => shown(a, /Max gewinnt die Partie! Du hast den 2\. Platz\.$/));
+    assert.equal(await a.text('kNext'), 'Neue Partie');
     assert.match(await say(h, PAGES.knack), /Du gewinnst die Partie!$/);
     assert.deepEqual([(await state(h, 'knack')).lives, await h.text('kNext')], [null, 'Neue Partie']);
   }

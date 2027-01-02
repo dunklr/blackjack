@@ -396,7 +396,7 @@ globalThis.BJ = globalThis.BJ || {};
         const before = table.board.length;
         adopt(view, start || snap || fresh);
         if (start) await startHand(true);
-        else if (snap || fresh) { rebuild(); if (table.phase === 'done') { paid = true; showEnd(false); show(); } } else if (ev.what === 'open') await reveal();
+        else if (snap || fresh) { rebuild(); if (table.phase === 'done') { paid = true; showEnd(false); show(); offer(); } } else if (ev.what === 'open') await reveal();
         else if (ev.what === 'deal') await showDeal(table.board.slice(before));
         else if (ev.what === 'act') await showMove(ev.seat, ev);
         // Mit dem letzten Zug oder der letzten Karte ist auch schon abgerechnet.
@@ -435,7 +435,6 @@ globalThis.BJ = globalThis.BJ || {};
         if (busted.length) line += T` ${upper(busted.map(name).join(T(' und ')))} ${T(busted.length > 1 ? 'sind' : busted[0] ? 'ist' : 'bist')} pleite.`;
         if (back.seat === 0 && back.amount) line += T` Nicht gedeckt und zurück an dich: ${back.amount} ${money}.`;
         if (net && !again()) line += ` ${owner() < 0 ? T('Damit sind alle Spieler raus.') : owner() ? T`Damit gehört ${name(owner())} der ganze Tisch.` : T('Damit gehört dir der ganze Tisch!')}`;
-        if (guest()) line += T` ${net.hostName} macht weiter.`;
         return line + (record ? T(' Neuer Rekord!') : '');
       });
       $('pMessage').hidden = false;
@@ -443,6 +442,14 @@ globalThis.BJ = globalThis.BJ || {};
     // Wer am gemeinsamen Tisch alles hat, sonst -1. again: Es lohnt sich noch eine Runde, mindestens zwei haben etwas, darunter ein Mensch.
     const owner = () => { const rich = table.players.flatMap((p, s) => (p.stack ? [s] : [])); return rich.length === 1 ? rich[0] : -1; };
     const again = () => owner() < 0 && table.players.some((p, s) => p.stack && (!s || game.who(s).name));
+
+    // Am gemeinsamen Tisch geht es weiter, sobald der Erste tippt, egal wer.
+    function offer() {
+      live('pNext', again() ? 'Nächste Runde' : 'Neue Partie');
+      $('pAfter').hidden = false;
+      $('pNext').focus({ preventScroll: true });
+      if (!guest()) net.anyone(onward);
+    }
 
     async function finish() {
       if (net && net.over) { game.setBusy(false); return; }
@@ -494,11 +501,7 @@ globalThis.BJ = globalThis.BJ || {};
       show();
       home();
       if (net) {
-        game.setBusy(false);
-        if (guest()) return;
-        live('pNext', again() ? 'Nächste Runde' : 'Neue Partie');
-        $('pAfter').hidden = false;
-        $('pNext').focus({ preventScroll: true });
+        offer();
       } else if (!you) { await wait(1200); broke(oldBest); }
       else if (lastOne) { await wait(1000); cleared(you, at); }
       else {
@@ -622,7 +625,15 @@ globalThis.BJ = globalThis.BJ || {};
     $('pFold').onclick = () => act('fold');
     $('pCall').onclick = () => act('call');
     $('pRaise').onclick = () => act('raise');
-    $('pNext').onclick = () => { if (!$('pAfter').hidden) { $('pAfter').hidden = true; if (net && !again()) table = new Poker(); startHand(); } };
+    // Am gemeinsamen Tisch darf jeder weitermachen. Ein Gast sagt es dem Spielleiter, der Erste zählt.
+    const onward = () => {
+      if ($('pAfter').hidden) return;
+      $('pAfter').hidden = true;
+      if (guest()) { net.act('next'); return; }
+      if (net && !again()) table = new Poker();
+      startHand();
+    };
+    $('pNext').onclick = onward;
     for (const b of $('pRaises').children) {
       b.onclick = () => {
         if (!mine) return;

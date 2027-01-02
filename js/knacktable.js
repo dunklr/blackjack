@@ -465,8 +465,7 @@ globalThis.BJ = globalThis.BJ || {};
     function sum() {
       const last = sight; // Der Text wird nach einem Stilwechsel neu gebaut, auch wenn der Tisch schon zu ist.
       const beaten = record;
-      const host = guest() && !last.asks.length && !alone(last) ? room.hostName : '';
-      say(() => `${resultText(last)}${beaten ? T(' Neuer Rekord!') : ''}${host ? (last.over ? T` ${host} startet die nächste Partie.` : T` ${host} startet die nächste Runde.`) : ''}`);
+      say(() => `${resultText(last)}${beaten ? T(' Neuer Rekord!') : ''}`);
     }
     // Nach der Abrechnung: erst fragen, wer wieder einsteigt, dann weiter.
     async function ending() {
@@ -476,7 +475,7 @@ globalThis.BJ = globalThis.BJ || {};
       asking = sight.asks.includes(0);
       show();
       if (asking) $('kIn').focus({ preventScroll: true });
-      if (guest()) return;
+      if (guest()) { offer(); return; }
       if (asks.length) {
         await questions();
         if (!sight || table !== here || room.over) return;
@@ -491,11 +490,18 @@ globalThis.BJ = globalThis.BJ || {};
         nextRound();
         return;
       }
+      offer();
+    }
+    // Weiter geht es, sobald der Erste tippt, egal wer. Ein Gast wartet, solange noch jemand gefragt wird oder es von selbst weitergeht.
+    function offer() {
+      const last = sight;
+      if (guest() && (last.asks.length || alone(last))) return;
       live('kNext', last.over ? 'Neue Partie' : 'Nächste Runde');
       $('kEnd').hidden = !!room || !watching();
       $('kAfter').hidden = false;
       show();
       $('kNext').focus({ preventScroll: true });
+      if (room && !guest()) room.anyone(onward);
     }
     function nextRound() {
       if (!skip) { startRound(); return; }
@@ -614,7 +620,7 @@ globalThis.BJ = globalThis.BJ || {};
         mine = false;
         own = mid = -1;
         const { ev, snap, view } = msg;
-        if (!snap && ev.what === 'asked' && sight.phase === 'done') { asked(view); game.setBusy(false); continue; }
+        if (!snap && ev.what === 'asked' && sight.phase === 'done') { asked(view); game.setBusy(false); offer(); continue; }
         if (snap || (!sight.hands.length && ev.what !== 'start')) jump(view);
         else await play(ev, view);
         if (sight.phase === 'done') await finish();
@@ -686,7 +692,13 @@ globalThis.BJ = globalThis.BJ || {};
     $('kWatch').onclick = () => reply(false);
     $('kSkip').onclick = () => { skip = true; sound.tap(); show(); };
     $('kEnd').onclick = () => { if (!$('kAfter').hidden) { $('kAfter').hidden = true; skip = true; nextRound(); } };
-    $('kNext').onclick = () => { if (!$('kAfter').hidden) { $('kAfter').hidden = true; startRound(); } };
+    // Am gemeinsamen Tisch darf jeder weitermachen. Ein Gast sagt es dem Spielleiter, der Erste zählt.
+    const onward = () => {
+      if ($('kAfter').hidden) return;
+      $('kAfter').hidden = true;
+      if (guest()) room.act('next'); else startRound();
+    };
+    $('kNext').onclick = onward;
 
     // Nach Stilwechsel oder neuer Fenstergröße
     function refresh(moved) {

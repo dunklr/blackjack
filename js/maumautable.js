@@ -515,16 +515,15 @@ globalThis.BJ = globalThis.BJ || {};
         const first = winner ? T`${upper(name(winner))} gewinnt.` : T('Du gewinnst.');
         const you = winner && last && !game.who(0).empty ? T` Du hast den ${sight.out.indexOf(0) + 1}. Platz.` : '';
         const loser = last ? ` ${T`${upper(name(last))} verliert.`}` : T(' Du verlierst.');
-        return `${first}${you}${loser}${beaten ? T(' Neuer Rekord!') : ''}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
+        return `${first}${you}${loser}${beaten ? T(' Neuer Rekord!') : ''}`;
       });
       if (!last) { sound.lose(); game.quake(2, 240); } else sound.push();
       if (winner) talk(winner, 'win', game.style().mau); else { scene.hand.pose = 'fist'; talk(last, 'lose', game.style().mau); }
       await wait(600);
       home();
-      if (!guest()) {
-        $('mAfter').hidden = false;
-        $('mNext').focus({ preventScroll: true });
-      }
+      $('mAfter').hidden = false;
+      $('mNext').focus({ preventScroll: true });
+      if (room && !guest()) room.anyone(onward);
       game.setBusy(false);
     }
 
@@ -634,7 +633,13 @@ globalThis.BJ = globalThis.BJ || {};
     $('mTurnRound').onclick = () => act('play', { turn: true });
     $('mMau').onclick = mau;
     $('mSkip').onclick = () => { skip = true; sound.tap(); showControls(); };
-    $('mNext').onclick = () => { if (!$('mAfter').hidden) startRound(); };
+    // Am gemeinsamen Tisch darf jeder weitermachen. Ein Gast sagt es dem Spielleiter, der Erste zählt.
+    const onward = () => {
+      if ($('mAfter').hidden) return;
+      $('mAfter').hidden = true;
+      if (guest()) room.act('next'); else startRound();
+    };
+    $('mNext').onclick = onward;
 
     return {
       open,

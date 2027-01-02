@@ -500,7 +500,7 @@ globalThis.BJ = globalThis.BJ || {};
           notes = {};
           const { top } = table;
           if (top && top.seat) notes[top.seat] = claimWords(table.rank, top.cards.length);
-          $('lMessage').hidden = true;
+          $('lMessage').hidden = $('lAfter').hidden = true;
           seen = copy();
           refresh(true);
         } else if (ev.what === 'play') await showPlay(ev.seat, out.list);
@@ -539,7 +539,7 @@ globalThis.BJ = globalThis.BJ || {};
       say(() => {
         const text = game.who(0).empty ? T`${upper(name(winner))} hat gewonnen.` : winner ? T`${upper(name(winner))} hat gewonnen. Du hattest noch ${cardsText(left)}.`
           : T('Du hast gewonnen!') + (alone && streak > 1 ? T` Das war der ${streak}. Sieg in Folge.` : '') + (beaten ? T(' Neuer Rekord!') : '');
-        return `${text}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
+        return `${text}`;
       });
       if (!winner) { sound.blackjack(); scene.hand.pose = 'fist'; talk(here().at(-1), 'lose', game.style().luegen); } else { sound.lose(); talk(winner, 'win', game.style().luegen); }
       await rest();
@@ -559,17 +559,16 @@ globalThis.BJ = globalThis.BJ || {};
       sound.card();
       await flow(260);
       await turnUp(aces.map(spriteOf));
-      say(() => `${loser ? T`${upper(name(loser))} hat vier Asse und verliert.` : T('Du hast vier Asse und verlierst.')}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`);
+      say(() => `${loser ? T`${upper(name(loser))} hat vier Asse und verliert.` : T('Du hast vier Asse und verlierst.')}`);
       if (loser) { sound.win(); talk(loser, 'lose', game.style().luegen); } else { sound.lose(); talk(here().at(-1), 'win', game.style().luegen); }
       await rest();
     }
     async function rest() {
       await wait(600);
       home();
-      if (!guest()) {
-        $('lAfter').hidden = false;
-        $('lNext').focus({ preventScroll: true });
-      }
+      $('lAfter').hidden = false;
+      $('lNext').focus({ preventScroll: true });
+      if (room && !guest()) room.anyone(onward);
       game.setBusy(false);
     }
     function seatGuests() { scene.guests = guests(); }
@@ -658,7 +657,13 @@ globalThis.BJ = globalThis.BJ || {};
     });
     $('lRank').onclick = () => { if (mine) menu.show($('lRank')); };
     for (const [id, kind] of [['lPlay', 'play'], ['lDoubt', 'doubt'], ['lAccept', 'accept'], ['lShed', 'shed']]) $(id).onclick = () => act({ kind });
-    $('lNext').onclick = () => { if (!$('lAfter').hidden) { $('lAfter').hidden = true; startRound(); } };
+    // Am gemeinsamen Tisch darf jeder weitermachen. Ein Gast sagt es dem Spielleiter, der Erste zählt.
+    const onward = () => {
+      if ($('lAfter').hidden) return;
+      $('lAfter').hidden = true;
+      if (guest()) room.act('next'); else startRound();
+    };
+    $('lNext').onclick = onward;
 
     // Nach Stilwechsel oder neuer Fenstergröße
     function refresh(moved) {

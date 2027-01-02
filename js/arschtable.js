@@ -517,7 +517,7 @@ globalThis.BJ = globalThis.BJ || {};
           adopt(msg.snap ? { view: msg.view } : msg, true);
           notes = {};
           for (const s of table.passed) notes[s] = 'Passt';
-          $('aMessage').hidden = true;
+          $('aMessage').hidden = $('aAfter').hidden = true;
           seen = copy();
           refresh(true);
         } else {
@@ -558,17 +558,16 @@ globalThis.BJ = globalThis.BJ || {};
       say(() => {
         const you = place < 0 ? '' : place === LAST ? T(aced ? 'Du bist das Arschloch, das Ass kam zuletzt.' : 'Du bist das Arschloch.') : T`Du bist ${T(TITLES[place])}.`;
         const rest = [[0, 'König'], [LAST, 'das Arschloch']].filter(([i]) => i !== place).map(([i, what], k) => `${k ? name(i ? result.at(-1) : result[0]) : upper(name(i ? result.at(-1) : result[0]))} ${k ? '' : T('ist ')}${T(what)}`).join(', ');
-        return `${you && `${you} `}${rest}.${beaten ? T(' Neuer Rekord!') : ''}${guest() ? T` ${room.hostName} startet die nächste Runde.` : ''}`;
+        return `${you && `${you} `}${rest}.${beaten ? T(' Neuer Rekord!') : ''}`;
       });
       if (!place) { sound.blackjack(); scene.hand.pose = 'fist'; talk(result.at(-1), 'lose', game.style().arsch); }
       else if (place === LAST) { sound.lose(); game.quake(2, 240); talk(result[0], 'win', game.style().arsch); }
       else sound[place === 1 ? 'win' : 'push']();
       await wait(600);
       home();
-      if (!guest()) {
-        $('aAfter').hidden = false;
-        $('aNext').focus({ preventScroll: true });
-      }
+      $('aAfter').hidden = false;
+      $('aNext').focus({ preventScroll: true });
+      if (room && !guest()) room.anyone(onward);
       game.setBusy(false);
     }
     function seatGuests() { scene.guests = guests(); }
@@ -678,7 +677,13 @@ globalThis.BJ = globalThis.BJ || {};
     $('aPass').onclick = () => act('pass');
     $('aTake').onclick = () => act('take');
     $('aLeave').onclick = () => act('leave');
-    $('aNext').onclick = () => { if (!$('aAfter').hidden) { $('aAfter').hidden = true; startRound(); } };
+    // Am gemeinsamen Tisch darf jeder weitermachen. Ein Gast sagt es dem Spielleiter, der Erste zählt.
+    const onward = () => {
+      if ($('aAfter').hidden) return;
+      $('aAfter').hidden = true;
+      if (guest()) room.act('next'); else startRound();
+    };
+    $('aNext').onclick = onward;
 
     // Nach Stilwechsel oder neuer Fenstergröße
     function refresh(moved) {

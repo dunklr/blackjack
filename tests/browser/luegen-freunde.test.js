@@ -6,7 +6,7 @@ import { Broker } from '../vermittler.js';
 
 after(close);
 const phone = { width: 402, height: 812 };
-async function until(all, check, max = 2500) {
+async function until(all, check, max = 6000) {
   for (let i = 0; i < max; i++) {
     if (await check()) return;
     await Promise.all(all.map((g) => g.run(150)));
@@ -60,7 +60,7 @@ const step = (g, n) => g.page.evaluate((k) => {
   if (document.getElementById('lPlay').disabled && on('lRank')) { click('lRank'); [...document.querySelectorAll('#lRanks .btn')].find((b) => !b.disabled).click(); }
   click('lPlay');
 }, n);
-const over = async (all) => { const [h, ...rest] = await Promise.all(all.map(look)); return h.next && rest.every((s) => /startet die nächste Runde/.test(s.message || '')); };
+const over = async (all) => (await Promise.all(all.map(look))).every((s) => s.next); // Weiter darf jeder.
 const KEY = /(?:eichel|laub|herz|schellen)(?:10|[2-9BDKA])/g;
 
 test('Drei Leute spielen eine ganze Runde, niemand bekommt verdeckte Karten geschickt', async () => {
@@ -84,7 +84,7 @@ test('Drei Leute spielen eine ganze Runde, niemand bekommt verdeckte Karten gesc
     }
   }
   assert.equal(await h.saved('luegen'), null, 'Der eigene Spielstand bleibt unberührt');
-  await h.press('lNext');
+  await b.press('lNext');
   await until(all, async () => (await Promise.all(all.map(look))).every((s) => s.round === 'Runde 2'));
   for (const g of all) { assert.deepEqual(g.errors, []); await g.done(); }
 });

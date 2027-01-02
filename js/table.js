@@ -20,6 +20,7 @@ globalThis.BJ = globalThis.BJ || {};
     let pot = null; // am gemeinsamen Tisch: { golds je Platz, history, rounds, turn: Kennung dieser Setzrunde, spin: letzter Wurf }
     let ready = false; // Als Gast bist du fertig mit Setzen oder passt
     let closing = false; // Der Spielleiter sammelt die Einsätze ein
+    let sent = false; // Ein Gast hat schon auf die nächste Runde getippt
     const guest = () => !!net && !net.isHost;
     const COLLECT = 5000; // so lange wartet er höchstens auf den Einsatz eines Gastes
 
@@ -112,7 +113,7 @@ globalThis.BJ = globalThis.BJ || {};
       $('rHistory').replaceChildren(...known.slice(0, 5).map((n) => Object.assign(document.createElement('i'), { className: colorOf(n), textContent: n })));
       $('betting').hidden = !betting;
       const landed = phase === 'payout' || phase === 'result';
-      $('rAfter').hidden = !landed || (net ? guest() : !flight.end); // bei Pleite geht es nur über die Tafel weiter
+      $('rAfter').hidden = !landed || (net ? sent : !flight.end); // bei Pleite geht es nur über die Tafel weiter
       $('rNext').disabled = $('rAgain').disabled = phase !== 'result';
       $('rMessage').hidden = !landed;
       for (const { b, tall, flat } of corners) b.style.gridArea = scene.L.wide ? flat : tall;
@@ -233,6 +234,7 @@ globalThis.BJ = globalThis.BJ || {};
       const toss = flight;
       let paying = null;
       phase = 'payout';
+      sent = false;
       save.spun = null;
       shownBest = save.best;
       if (toss.end) store(); // bei 0 speichert erst broke die neue Partie
@@ -241,7 +243,7 @@ globalThis.BJ = globalThis.BJ || {};
         const { money } = game.style().text;
         const what = result.number ? `${result.number}, ${T(COLOR_NAMES[result.color])}.` : T('Null!');
         const sum = result.net > 0 ? T`Du gewinnst ${result.net} ${money}.` : result.net < 0 ? T`Du verlierst ${-result.net} ${money}.` : T('Du bekommst deinen Einsatz zurück.');
-        if (net && nets) return `${what} ${result.staked ? sum : T('Du hattest nichts gesetzt.')}${toss.end ? '' : T` Du bist pleite und fängst mit ${PURSE} neu an.`}${othersText(nets)}${guest() ? T` ${net.hostName} macht weiter.` : ''}`;
+        if (net && nets) return `${what} ${result.staked ? sum : T('Du hattest nichts gesetzt.')}${toss.end ? '' : T` Du bist pleite und fängst mit ${PURSE} neu an.`}${othersText(nets)}`;
         return `${what} ${sum}${record ? T(' Neuer Rekord!') : ''}`;
       });
       show();
@@ -263,7 +265,8 @@ globalThis.BJ = globalThis.BJ || {};
       if (toss.end || net) {
         phase = 'result';
         show();
-        if (!guest()) $('rNext').focus({ preventScroll: true });
+        $('rNext').focus({ preventScroll: true });
+        if (net && !guest()) net.anyone(onward);
       } else broke();
       game.setBusy(false);
     }
@@ -437,7 +440,13 @@ globalThis.BJ = globalThis.BJ || {};
     $('rUndo').onclick = change('undo', sound.tap);
     $('rClear').onclick = change('clear', sound.tap);
     $('rRepeat').onclick = change('repeat', sound.coin);
-    $('rNext').onclick = () => { if (phase !== 'result') return; if (net) sharedBets(); else bets(); };
+    // Am gemeinsamen Tisch darf jeder weitermachen. Ein Gast sagt es dem Spielleiter, der Erste zählt.
+    const onward = () => {
+      if (phase !== 'result' || sent) return;
+      if (!net) bets();
+      else if (guest()) { sent = true; net.act('next'); show(); } else sharedBets();
+    };
+    $('rNext').onclick = onward;
     $('rAgain').onclick = () => { if (phase === 'result' && round.canRepeat) { bets(); round.repeat(); spin(); } };
 
     return {
