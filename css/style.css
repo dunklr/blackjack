@@ -363,6 +363,11 @@ body:not(.narrow) #kTurn .btn { padding-block: calc(2 * var(--u)) calc(3 * var(-
 .narrow #kTurn .btn { min-height: 40px; padding-block: calc(2 * var(--u)) calc(3 * var(--u)); }
 
 /* Mit Freunden */
+/* Welches Spiel läuft: oben in der Mitte zwischen „Du“ und der Tischnummer */
+#gameTitle { position: fixed; left: 50%; top: max(calc(5 * var(--u)), var(--clear-top)); transform: translateX(-50%); white-space: nowrap; line-height: 1; color: #f7d777; pointer-events: none; text-shadow: 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 calc(-1 * var(--u)) var(--ink); }
+#gameTitle.new { animation: newGame 2.4s steps(24); transform-origin: top; }
+.narrow #gameTitle { --big: 1.5; }
+@keyframes newGame { 0% { transform: translateX(-50%) scale(1); } 15%, 75% { transform: translateX(-50%) scale(var(--big, 2)); color: #fffbea; } 100% { transform: translateX(-50%) scale(1); } }
 #link { position: fixed; z-index: 1; left: 50%; top: max(calc(24 * var(--u)), calc(var(--clear-top) + 24 * var(--u))); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding: 4px 10px 6px; line-height: 1; text-align: center; background: #75182a; color: #fff6dc; box-shadow: 0 0 0 var(--u) var(--ink); }
 #link.calm { background: #2c2418; }
 .seat.human b { color: #9fe0a0; }
@@ -457,7 +462,7 @@ dialog form { text-align: center; }
 .close .btn { display: grid; place-items: center; position: relative; width: 34px; min-height: 34px; padding: 0 0 var(--u); }
 .close .btn::after { content: ''; position: absolute; inset: -8px; }
 .close svg { width: 14px; fill: currentColor; shape-rendering: crispEdges; }
-@media (prefers-reduced-motion: reduce) { .heart:is(.lost, .won, .gone) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .heart:is(.lost, .won, .gone), #gameTitle { animation: none; } }
 
 /* Stilwahl */
 #titleSet, #title .mute { position: absolute; bottom: max(calc(6 * var(--u)), env(safe-area-inset-bottom)); }
