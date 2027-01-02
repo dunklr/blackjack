@@ -328,7 +328,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (!cleanName($('fName').value)) $('fName').value = saved.name;
       enter({ host: saved.host, code: saved.code, saved });
     };
-    $('fShare').onclick = () => { if (pals.usable && pals.size) pals.open(); else share(); };
+    $('fShare').onclick = () => { if (pals.usable) pals.open(); else share(); };
     $('fPals').onclick = () => pals.open();
     $('fGo').onclick = go;
     $('fLeave').onclick = leave;

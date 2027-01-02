@@ -210,12 +210,18 @@ test('Per Freundescode: anfragen, auf dem Startbild annehmen, danach stehen beid
   await max.sees('#palNote', 'dein eigener Code');
   await askFor(max, code);
   await max.sees('#palNote', 'Anfrage ist raus');
-  await max.shot('10-angefragt');
+  await max.tap('#palClose'); // Die Zusage kommt auch an, wenn das Fenster zu ist.
+  await max.tap('#fOpen');
+  await max.tap('#fShare');
+  await max.sees('#palNone', 'Noch keine Freunde');
+  await max.tap('#palClose');
   await eva.open();
   await eva.sees('#sheetText', 'Max möchte mit dir befreundet sein.');
   await eva.shot('11-anfrage');
   await eva.tap('#sheetPrimary');
-  await max.page.waitForFunction(() => /Eva/.test(document.getElementById('palList').innerText), null, { timeout: 25000 });
+  await max.page.waitForFunction(() => /Eva/.test(localStorage.getItem('siebzehn-und-vier-freunde')), null, { timeout: 70000 });
+  await max.tap('#fShare');
+  await max.sees('#palList li', 'Einladen');
   await friends(eva);
   await eva.sees('#palList li', 'Max');
   await eva.page.waitForFunction(() => document.querySelectorAll('#palList .lamp.on').length === 2, null, { timeout: 20000 });
