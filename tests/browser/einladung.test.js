@@ -238,3 +238,16 @@ test('Anfrage aus der Mitteilung: Der Link öffnet die Liste, Ablehnen macht sie
   assert.equal(box.DB.raw.prepare('SELECT COUNT(*) AS n FROM asks').get().n, 0);
   clean(max, eva);
 });
+
+test('Beim Öffnen der Fenster geht keine Tastatur auf, auch nicht beim Zurück', async () => {
+  const g = await phone('Max');
+  const focus = () => g.page.evaluate(() => document.activeElement.tagName);
+  await g.tap('#withFriends');
+  assert.notEqual(await focus(), 'INPUT');
+  await g.page.focus('#fName');
+  await g.page.evaluate(() => document.getElementById('fPals').click()); // Am iPhone nimmt ein Tipp auf einen Knopf dem Feld den Fokus nicht weg.
+  assert.notEqual(await focus(), 'INPUT');
+  await g.tap('#palClose');
+  assert.notEqual(await focus(), 'INPUT');
+  clean(g);
+});

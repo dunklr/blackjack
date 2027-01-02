@@ -269,7 +269,7 @@ globalThis.BJ = globalThis.BJ || {};
         : granted && addressed ? T('Mitteilungen sind an. Freunde können dich einladen.') : T('Damit du Einladungen bekommst, müssen Mitteilungen an sein.');
       $('palShare').hidden = !at;
     }
-    function open() { sure = ''; if (!box.open) { note(); box.showModal(); } show(); beat(); }
+    function open() { sure = ''; if (!box.open) { note(); document.activeElement?.blur(); box.showModal(); } show(); beat(); }
     $('palForm').onsubmit = (e) => { e.preventDefault(); ask(); };
     $('palTell').onclick = tellCode;
     $('palBell').onclick = async () => {

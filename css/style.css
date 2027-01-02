@@ -369,6 +369,7 @@ body:not(.narrow) #kTurn .btn { padding-block: calc(2 * var(--u)) calc(3 * var(-
 #friends, #pals { text-align: center; width: min(calc(100vw - 24px), max(460px, calc(170 * var(--u)))); }
 #friends form, #fTable { display: flex; flex-direction: column; align-items: stretch; gap: calc(5 * var(--u)); margin-top: calc(5 * var(--u)); }
 #friends form[hidden], #fTable[hidden] { display: none; }
+#friendsTitle, #palsTitle { outline: none; } /* bekommt beim Öffnen den Fokus, sonst klappt am iPhone die Tastatur fürs erste Feld auf */
 #friends p, #pals p { margin: 0; }
 #pals[open] { display: flex; flex-direction: column; align-items: stretch; gap: calc(5 * var(--u)); }
 #pals > [hidden] { display: none !important; }

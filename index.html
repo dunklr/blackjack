@@ -466,7 +466,7 @@
   </dialog>
 
   <dialog id="friends" class="panel" aria-labelledby="friendsTitle">
-    <h2 id="friendsTitle">Mit Freunden</h2>
+    <h2 id="friendsTitle" tabindex="-1" autofocus>Mit Freunden</h2>
     <form id="fStart" method="dialog">
       <label>Dein Name <input id="fName" maxlength="10" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
       <button id="fBack" type="button" class="btn gold" hidden></button>
@@ -489,7 +489,7 @@
   </dialog>
 
   <dialog id="pals" class="panel" aria-labelledby="palsTitle">
-    <h2 id="palsTitle">Freunde</h2>
+    <h2 id="palsTitle" tabindex="-1" autofocus>Freunde</h2>
     <ul id="palList"></ul>
     <p id="palNone">Noch keine Freunde. Gib unten den Freundescode eines anderen ein, oder tippt am gemeinsamen Tisch neben dem Namen auf „+ Freund“.</p>
     <button id="palShare" class="btn">Link zum Tisch teilen</button>
