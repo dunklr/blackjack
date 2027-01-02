@@ -79,12 +79,12 @@ test('Zehn Emotes hintereinander gehen, dann ist fünf Sekunden Pause; das Menü
     await g.page.evaluate(() => document.getElementById('emotes').close());
   }
   await h.page.evaluate(() => { window.got = 0; new MutationObserver((l) => { for (const m of l) window.got += m.addedNodes.length; }).observe(document.getElementById('bubbles'), { childList: true }); });
-  for (let i = 0; i < 10; i++) { assert.equal(await a.off('showEmotes'), false, `Emote ${i + 1}`); await emote(a, ['joy', 'cry'][i % 2]); }
+  for (let i = 0; i < 10; i++) { assert.equal(await a.off('showEmotes'), false, `Emote ${i + 1}`); await emote(a, ['thumb', 'cry'][i % 2]); }
   assert.equal(await a.off('showEmotes'), true);
   assert.equal(await a.text('showEmotes'), '5');
   await until(all, async () => (await h.page.evaluate(() => window.got)) === 10, 30);
   await until(all, async () => !(await a.off('showEmotes')), 55);
-  await emote(a, 'anger');
-  await until(all, async () => (await bubbles(h))[1] === 'Eva: Ärgern', 15);
+  await emote(a, 'finger');
+  await until(all, async () => (await bubbles(h))[1] === 'Eva: Mittelfinger', 15);
   for (const g of all) { assert.deepEqual(g.errors, []); await g.done(); }
 });

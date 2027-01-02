@@ -1,9 +1,9 @@
-// Emotes am gemeinsamen Tisch: Menü mit vier Gefühlen und den Spielwünschen, dazu die Blasen neben den Figuren.
-// Die Gesichter sind die vier Kartenfarben, gezeichnet wie alles andere im Code. Verschickt wird in net.js.
+// Emotes am gemeinsamen Tisch: Menü mit vier Emotes und den Spielwünschen, dazu die Blasen neben den Figuren.
+// Die Figuren sind die vier Kartenfarben, gezeichnet wie alles andere im Code. Verschickt wird in net.js.
 globalThis.BJ = globalThis.BJ || {};
 {
   const { Pix, Limit, sound, T } = BJ;
-  const SIZE = 26;
+  const SIZE = 32;
   const SHOWN = 2600; // ms, so lange bleibt ein Emote stehen
   const WISHED = 4200; // ein Spielwunsch will gelesen werden
   const $ = (id) => document.getElementById(id);
@@ -12,42 +12,50 @@ globalThis.BJ = globalThis.BJ || {};
   const INK = '#1a0a12';
   const WHITE = '#fffaf0';
   const TEAR = '#9fe4ff';
+  const DARK = '#5c1420';
   const disc = (x, y, cx, cy, r) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
-  // in(x, y): gehört der Punkt zur Form? tones: dunkel, mittel, hell, Glanz. face(p, f): Gesicht im Bild f (0 oder 1)
+  // tones: dunkel, mittel, hell, Glanz. in(x, y): gehört der Punkt zur Form?
+  const HEART = { tones: ['#8c1c30', '#d8384a', '#f2606a', '#ffb4b0'], in: (x, y) => disc(x, y, 7.5, 8.5, 5.8) || disc(x, y, 17.5, 8.5, 5.8) || (y >= 9 && Math.abs(x - 12.5) <= (23.5 - y) * 0.77) };
+  const DIAMOND = { tones: ['#9a5414', '#eda82c', '#ffd050', '#fff2b0'], in: (x, y) => (Math.abs(x - 12.5) / 11.4) ** 1.35 + (Math.abs(y - 12.5) / 11.8) ** 1.35 <= 1 };
+  const CLUB = { tones: ['#1c4a24', '#3c8a3c', '#62b450', '#bce88c'], in: (x, y) => disc(x, y, 12.5, 7.5, 5.8) || disc(x, y, 6.5, 14.5, 5.8) || disc(x, y, 18.5, 14.5, 5.8) || disc(x, y, 12.5, 13, 5) || (y > 17 && y < 24 && Math.abs(x - 12.5) <= 1.5 + (y - 17) * 0.45) };
+  const SPADE = { tones: ['#1c2c64', '#3c60b4', '#6490dc', '#b8d8ff'], in: (x, y) => disc(x, y, 7.5, 14.5, 5.8) || disc(x, y, 17.5, 14.5, 5.8) || (y > 1 && y <= 16 && Math.abs(x - 12.5) <= (y - 1) * 0.72) || (y > 16 && y < 24 && Math.abs(x - 12.5) <= 1.5 + Math.max(0, y - 18) * 0.5) };
+  function body(p, { in: inside, tones }, ox = 3, oy = 3) {
+    const at = (x, y) => inside(x + 0.5, y + 0.5);
+    for (let y = 0; y < 26; y++) for (let x = 0; x < 26; x++) if (at(x, y)) p.set(x + ox, y + oy, tones[!at(x + 1, y + 2) || !at(x, y + 2) ? 0 : !at(x - 2, y - 2) ? 3 : !at(x - 4, y - 4) ? 2 : 1]);
+  }
+  const GLOVE = { x: INK, w: WHITE, g: '#c8b8b0', c: '#d8384a' };
+  const FINGER = ['....xxxx......', ...Array(6).fill('...xwwwgx.....'), '.xxxwwwgxxx...', 'xwwxwwwgxwwxx.', 'xwwxwwwgxwwxwx', 'xwgxwwwgxwgxgx', 'xxwwwwwwwwwwwx', 'xwwwwwwwwwwwgx', '.xwwwwwwwwwgx.', '..xccccccccx..', '..xxxxxxxxxx..'];
+  const THUMB = ['....xxx.......', '...xwwgx......', '...xwwgx......', '..xwwwgx......', '..xwwwgxxxxx..', '.xwwwwwwwwwwx.', 'xwwwwwxxxxxxx.', 'xwwwwwwwwwwwgx', 'xwwwwwxxxxxxx.', 'xwwwwwwwwwwwgx', 'xwwwwwxxxxxxx.', 'xwwwwwwwwwwgx.', '.xwwwwxxxxxx..', '.xgwwwwwwwgx..', '..xxxxxxxxx...'];
+  // draw(p, f): Bild f (0 oder 1), die Umrandung kommt danach
   const EMOTES = [
-    { id: 'joy', label: 'Freuen', tones: ['#8c1c30', '#d8384a', '#f2606a', '#ffb4b0'],
-      in: (x, y) => disc(x, y, 7.5, 8.5, 5.8) || disc(x, y, 17.5, 8.5, 5.8) || (y >= 9 && Math.abs(x - 12.5) <= (23.5 - y) * 0.77),
-      face(p) {
-        p.bitmap(6, 7, ['.xx...', 'x..x..'], { x: INK });
-        p.bitmap(15, 7, ['.xx...', 'x..x..'], { x: INK });
-        p.rect(4, 10, 3, 1, '#ffb4b0'); p.rect(18, 10, 3, 1, '#ffb4b0');
-        p.bitmap(8, 11, ['xxxxxxxxx', 'xwwwwwwwx', '.xrrrrrx.', '..xxxxx..'], { x: INK, w: WHITE, r: '#8c1c30' });
+    { id: 'thumb', label: 'Daumen hoch',
+      draw(p, f) {
+        body(p, HEART, 1, 2);
+        for (const x of [6, 15]) p.bitmap(x, 9, ['.xx...', 'x..x..'], { x: INK });
+        p.bitmap(8, 13, ['xxxxxxxxx', 'xwwwwwwwx', '.xrrrrrx.', '..xxxxx..'], { x: INK, w: WHITE, r: DARK });
+        p.bitmap(17, 15 - f * 2, THUMB, GLOVE);
       } },
-    { id: 'laugh', label: 'Lachen', tones: ['#9a5414', '#eda82c', '#ffd050', '#fff2b0'],
-      in: (x, y) => (Math.abs(x - 12.5) / 11.4) ** 1.35 + (Math.abs(y - 12.5) / 11.8) ** 1.35 <= 1,
-      face(p, f) {
-        p.bitmap(6, 8, ['xx..', '..xx', 'xx..'], { x: INK });
-        p.bitmap(15, 8, ['..xx', 'xx..', '..xx'], { x: INK });
-        p.bitmap(7, 12, ['xxxxxxxxxxx', 'xwwwwwwwwwx', ...(f ? ['.xdddddddx.', '.xdrrrrrdx.', '..xxxxxxx..'] : ['.xdrrrrrdx.', '..xxxxxxx..'])], { x: INK, w: WHITE, d: '#5c1420', r: '#e8505a' });
-        p.rect(3, 9 - f, 2, 2, TEAR); p.rect(20, 9 - f, 2, 2, TEAR);
+    { id: 'laugh', label: 'Lachen',
+      draw(p, f) {
+        body(p, DIAMOND);
+        p.bitmap(9, 11 - f, ['xx..', '..xx', 'xx..'], { x: INK });
+        p.bitmap(18, 11 - f, ['xx..', '..xx', 'xx..'], { x: INK }, true);
+        p.bitmap(10, 15 - f, ['xxxxxxxxxxx', 'xwwwwwwwwwx', ...(f ? ['.xdddddddx.'] : []), '.xdrrrrrdx.', '..xxxxxxx..'], { x: INK, w: WHITE, d: DARK, r: '#e8505a' });
+        for (const x of [6, 23]) p.rect(x, 12 - f, 2, 3, TEAR);
       } },
-    { id: 'anger', label: 'Ärgern', tones: ['#1c4a24', '#3c8a3c', '#62b450', '#bce88c'],
-      in: (x, y) => disc(x, y, 12.5, 7.5, 5.8) || disc(x, y, 6.5, 14.5, 5.8) || disc(x, y, 18.5, 14.5, 5.8) || disc(x, y, 12.5, 13, 5) || (y > 17 && y < 24 && Math.abs(x - 12.5) <= 1.5 + (y - 17) * 0.45),
-      face(p, f) {
-        p.bitmap(6, 8, ['xx...', '.xxx.', 'wwxxx', 'wxww.', '.ww..'], { x: INK, w: WHITE });
-        p.bitmap(14, 8, ['xx...', '.xxx.', 'wwxxx', 'wxww.', '.ww..'], { x: INK, w: WHITE }, true);
-        p.bitmap(8, 15, ['.xxxxxxx.', 'xwxwxwxwx', 'xwxwxwxwx', 'xxxxxxxxx'], { x: INK, w: WHITE });
-        // Dampf aus den Ohren
-        p.bitmap(f ? 0 : 1, f ? 2 : 4, ['.oo.', 'oooo', '.oo.'], { o: '#c8b8b0' });
-        p.bitmap(f ? 22 : 21, f ? 2 : 4, ['.oo.', 'oooo', '.oo.'], { o: '#c8b8b0' });
+    { id: 'cry', label: 'Weinen',
+      draw(p, f) {
+        body(p, SPADE);
+        for (const [x, flip] of [[9, false], [17, true]]) p.bitmap(x, 11, ['...xx', '.xx..', 'x....', '.....', 'xx.xx', '..x..'], { x: INK }, flip);
+        p.bitmap(13, 19, ['.xxx.', 'xdddx', 'xxxxx'], { x: INK, d: DARK });
+        for (const x of [10, 19]) { p.rect(x, 17, 2, 9, TEAR); p.rect(x, 18 + f * 3, 2, 1, WHITE); }
       } },
-    { id: 'cry', label: 'Weinen', tones: ['#1c2c64', '#3c60b4', '#6490dc', '#b8d8ff'],
-      in: (x, y) => disc(x, y, 7.5, 14.5, 5.8) || disc(x, y, 17.5, 14.5, 5.8) || (y > 1 && y <= 16 && Math.abs(x - 12.5) <= (y - 1) * 0.72) || (y > 16 && y < 24 && Math.abs(x - 12.5) <= 1.5 + Math.max(0, y - 18) * 0.5),
-      face(p, f) {
-        p.bitmap(6, 9, ['..xx', 'xx..', '....', 'x..x', '.xx.'], { x: INK });
-        p.bitmap(15, 9, ['..xx', 'xx..', '....', 'x..x', '.xx.'], { x: INK }, true);
-        p.bitmap(10, 15, ['.xxx.', 'xdddx', 'xxxxx'], { x: INK, d: '#5c1420' });
-        for (const x of [7, 16]) { p.rect(x, 14, 2, 9, TEAR); p.rect(x, 15 + f * 3, 2, 1, WHITE); p.rect(x - 1, 22 + f, 4, 1, TEAR); }
+    { id: 'finger', label: 'Mittelfinger',
+      draw(p, f) {
+        body(p, CLUB, 1, 5);
+        for (const [x, flip] of [[5, false], [12, true]]) p.bitmap(x, 12, ['xx...', '.xxx.', 'wwxxx', 'wxww.'], { x: INK, w: WHITE }, flip);
+        p.bitmap(6, 18, ['.xxxxxxx.', 'xwxwxwxwx', 'xxxxxxxxx'], { x: INK, w: WHITE });
+        p.bitmap(17, 13 - f * 2, FINGER, GLOVE);
       } },
   ];
   // Das kleine Herz am Knopf
@@ -56,17 +64,20 @@ globalThis.BJ = globalThis.BJ || {};
     pix.bitmap(0, 0, ['.hr...rr.', 'hrrr.rrrr', 'hrxrrrxrr', 'rrrrrrrrr', '.rxrrrxr.', '..rxxxr..', '...rrr...', '....r....'], { h: '#ffb4b0', r: '#f2606a', x: INK });
     return Object.assign(pix.canvas(), { className: 'icon' });
   }
+  // Dicke Umrandung: alles Gezeichnete um einen Punkt erweitern, zweimal hintereinander
+  function outline(p) {
+    const old = p.d.slice();
+    const on = (x, y) => x >= 0 && y >= 0 && x < SIZE && y < SIZE && old[(y * SIZE + x) * 4 + 3];
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) p.set(x, y, INK);
+  }
   // Beide Bilder nebeneinander, das Umschalten macht das CSS.
-  function drawEmote({ in: inside, tones, face }) {
+  function drawEmote({ draw }) {
     const pix = new Pix(SIZE * 2, SIZE);
     for (const f of [0, 1]) {
       const p = new Pix(SIZE, SIZE);
-      const at = (x, y) => inside(x + 0.5, y + 0.5);
-      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-        if (at(x, y)) p.set(x, y, tones[!at(x + 1, y + 2) || !at(x, y + 2) ? 0 : !at(x - 2, y - 2) ? 3 : !at(x - 4, y - 4) ? 2 : 1]);
-        else if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) p.set(x, y, INK);
-      }
-      face(p, f);
+      draw(p, f);
+      outline(p);
+      outline(p);
       for (let y = 0; y < SIZE; y++) pix.d.set(p.d.subarray(y * SIZE * 4, (y + 1) * SIZE * 4), (y * SIZE * 2 + f * SIZE) * 4);
     }
     return pix.canvas().toDataURL();
@@ -172,5 +183,5 @@ globalThis.BJ = globalThis.BJ || {};
     return { show, place, clear };
   }
 
-  Object.assign(BJ, { emotes, EMOTES, drawEmote });
+  Object.assign(BJ, { emotes });
 }

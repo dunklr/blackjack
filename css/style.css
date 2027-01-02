@@ -462,8 +462,8 @@ dialog.choice { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 
 .choice .btn { flex: none; }
 :is(.choice, #rulesTabs) .btn[aria-pressed='true'] { --face: #dba043; --hi: #fbe59a; --lo: #8a4f22; color: #2b0f14; }
 
-/* Emotes: zwei Bilder zu je 26 Kunstpixeln nebeneinander */
-.emote { display: block; width: calc(26 * var(--u)); height: calc(26 * var(--u)); background: 0 0 / 200% 100%; image-rendering: pixelated; }
+/* Emotes: zwei Bilder zu je 32 Kunstpixeln nebeneinander */
+.emote { display: block; width: calc(32 * var(--u)); height: calc(32 * var(--u)); background: 0 0 / 200% 100%; image-rendering: pixelated; }
 #showEmotes { position: relative; display: grid; place-items: center start; min-width: calc(9 * var(--u)); color: #f7d777; }
 #showEmotes::after { content: ''; position: absolute; inset: 0 -14px 0 -8px; } /* größere Fläche für den Finger */
 .narrow #showEmotes::after { inset: -6px -14px; }
@@ -471,14 +471,14 @@ dialog.choice { inset: 0 auto auto 0; margin: 0; width: max-content; min-width: 
 #showEmotes:disabled { cursor: default; }
 #emotes[open] { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(4 * var(--u)); text-align: center; }
 #emotes .btn { grid-column: span 2; padding-inline: calc(4 * var(--u)); }
-#emotes .btn:has(.emote) { grid-column: span 1; display: grid; place-items: center; padding: calc(3 * var(--u)) calc(2 * var(--u)) calc(4 * var(--u)); }
+#emotes .btn:has(.emote) { grid-column: span 1; display: grid; place-items: center; padding: var(--u) var(--u) calc(2 * var(--u)); }
 #emotes p { grid-column: 1 / -1; margin: 0; }
 body:not(.narrow) #emotes .btn { grid-column: span 1; }
 #bubbles { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 .bubble { position: absolute; max-width: calc(100vw - 16px); padding: calc(3 * var(--u)) calc(4 * var(--u)); line-height: 1; white-space: nowrap; text-align: center; background: var(--parchment); color: #2a1a22; box-shadow: 0 calc(-1 * var(--u)) var(--ink), 0 var(--u) var(--ink), var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink); animation: pop 0.24s steps(4); }
 .bubble::after { content: ''; position: absolute; left: calc(50% - 2 * var(--u)); bottom: calc(-4 * var(--u)); width: calc(4 * var(--u)); height: calc(4 * var(--u)); background: inherit; box-shadow: calc(-1 * var(--u)) 0 var(--ink), var(--u) 0 var(--ink), 0 var(--u) var(--ink); }
 .bubble:is(.named, [data-seat='0'])::after { display: none; }
-.bubble .emote { margin: 0 auto; animation: emote 0.44s steps(2) infinite; }
+.bubble .emote { margin: calc(-2 * var(--u)) auto; animation: emote 0.44s steps(2) infinite; }
 .bubble b { display: none; font-weight: 400; color: #2f6630; }
 .bubble.named b { display: block; }
 @keyframes pop { 0% { transform: scale(0.2); } 70% { transform: scale(1.2); } }
