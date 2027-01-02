@@ -1,7 +1,9 @@
 // Briefkasten für Einladungen: läuft als Cloudflare Worker mit einer D1-Datenbank (Bindung DB).
 // Der Browser darf Push-Nachrichten nicht selbst verschicken, deshalb gibt es diesen kleinen Server.
 // Gespeichert wird je Gerät: Kennung, Push-Adresse, Sprache, Kennungen der Freunde, Freundescode, kurz die letzte Einladung und wann das Spiel zuletzt offen war.
-// Eine Anfrage trägt den Namen des Absenders, bis sie beantwortet und abgeholt ist. Keine Namenslisten, keine Spielzüge.
+// Eine Anfrage trägt den Namen des Absenders, bis sie beantwortet und abgeholt ist. Keine Namenslisten.
+// Dazu je gemeinsamem Tisch der Spielstand, damit ein anderer weiterleiten kann, wenn der Spielleiter weg ist. Er ist mit dem Tischcode verschlüsselt
+// und wird nach dem Aufstehen gelöscht, spätestens nach zwölf Stunden. Nur an den festen Tischen kennt der Server den Code, da darf jeder dazu.
 // Die Kennung ist der Anfang der Prüfsumme eines Geheimnisses, das nur das Gerät hat. So braucht es kein Konto.
 // Tabellen und Schlüssel legt er beim ersten Aufruf selbst an, es gibt nichts von Hand einzutragen.
 const GAME = 'https://dunklr.github.io/blackjack/';
@@ -19,6 +21,12 @@ const TRIES_ALL = 200; // und alle Geräte zusammen, denn ein neues Gerät ist s
 const WAITING = 20; // offene Anfragen je Gerät
 const ASKED = 30 * DAY; // so lange bleibt eine Anfrage liegen
 const OPEN = 100000; // so lange nach der letzten Meldung gilt ein Spiel noch als offen, js/pals.js meldet sich jede Minute
+
+const SLOTS = 6; // feste Tische
+const SILENT = 20000; // meldet sich der Spielleiter so lange nicht, darf ein anderer übernehmen. js/handover.js meldet sich alle 10 Sekunden.
+const VACANT = 30000; // danach gilt ein fester Tisch als leer
+const LEFT = 12 * 3600000; // so lange bleibt ein verlassener Spielstand liegen
+const TABLES = 2000;
 
 const utf = new TextEncoder();
 export const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -75,6 +83,9 @@ async function prepare(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS asks (sender TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL, yes INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (sender, target))'),
     db.prepare('CREATE TABLE IF NOT EXISTS tries (id TEXT NOT NULL, at INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS presence (id TEXT PRIMARY KEY, at INTEGER NOT NULL)'),
+    // Ein Tisch: host leitet ihn gerade (leer: aufgestanden), members dürfen übernehmen, data ist der verschlüsselte Spielstand.
+    // slot 1 bis 6: fester Tisch, sonst NULL. Nur dort steht auch der Code, denn da darf jeder dazu.
+    db.prepare("CREATE TABLE IF NOT EXISTS tables (id TEXT PRIMARY KEY, host TEXT NOT NULL, epoch INTEGER NOT NULL, at INTEGER NOT NULL, game TEXT NOT NULL DEFAULT '', members TEXT NOT NULL DEFAULT '[]', data TEXT, slot INTEGER UNIQUE, code TEXT)"),
   ]);
 }
 const cleanSub = (sub) => {
@@ -120,6 +131,13 @@ async function notify(db, to, friend, { en, de }, hash, tag, now) {
     return { result: 'stumm' };
   }
   return { result: res.ok ? 'da' : 'fehler', status: res.status };
+}
+
+const seatOf = (db, table) => db.prepare('SELECT * FROM tables WHERE id = ?').bind(table).first();
+// Räumt verlassene Tische weg und sagt, ob noch einer Platz hat.
+async function room(db, now) {
+  await db.prepare('DELETE FROM tables WHERE at < ?').bind(now - LEFT).run();
+  return (await db.prepare('SELECT COUNT(*) AS n FROM tables').first()).n < TABLES;
 }
 
 const acts = {
@@ -199,6 +217,55 @@ const acts = {
     ]);
     return notify(db, to, friend, { en: `${called} invites you to the table.`, de: `${called} lädt dich an den Tisch ein.` }, `komm=${code}`, 'tisch', now);
   },
+  // --- Tische ---
+  // Der Spielleiter meldet sich und legt den Stand ab. lost: Inzwischen leitet ein anderer.
+  // gone: Er steht auf, der Nächste darf sofort. close: Niemand mehr da.
+  async hold(db, id, { table, epoch, game, members, data, gone, close }, now) {
+    if (!isId(table) || !Number.isInteger(epoch) || epoch < 1 || typeof data !== 'string' || data.length > 30000 || !/^[a-z]{1,12}$/.test(game)) return { error: 'falsch' };
+    const list = JSON.stringify((Array.isArray(members) ? members.filter(isId) : []).slice(0, 4));
+    const row = await seatOf(db, table);
+    if (!row) {
+      if (close || !await room(db, now)) return {};
+      await db.prepare('INSERT OR IGNORE INTO tables (id, host, epoch, at, game, members, data) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(table, gone ? '' : id, epoch, now, game, list, data).run();
+      return { epoch, slot: 0 };
+    }
+    if (row.host !== id) return { lost: true, epoch: row.epoch };
+    // Die Bedingung auf host steht auch hier: Zwischen Lesen und Schreiben kann jemand übernommen haben.
+    if (close) { await db.prepare('DELETE FROM tables WHERE id = ? AND host = ?').bind(table, id).run(); return {}; }
+    await db.prepare('UPDATE tables SET host = ?, at = ?, game = ?, members = ?, data = ? WHERE id = ? AND host = ?').bind(gone ? '' : id, now, game, list, data, table, id).run();
+    return { epoch: row.epoch, slot: row.slot || 0 };
+  },
+  // Ein Gast möchte übernehmen. wait: Der Spielleiter war eben noch da, so viele ms muss er noch schweigen.
+  async take(db, id, { table }, now) {
+    if (!isId(table)) return { error: 'falsch' };
+    const row = await seatOf(db, table);
+    if (!row || !row.data) return {};
+    if (row.host !== id) {
+      if (!JSON.parse(row.members).includes(id)) return {};
+      if (row.host && now - row.at < SILENT) return { wait: SILENT - (now - row.at) };
+      const won = await db.prepare('UPDATE tables SET host = ?, epoch = epoch + 1, at = ? WHERE id = ? AND epoch = ? AND host = ? AND at = ? RETURNING epoch').bind(id, now, table, row.epoch, row.host, row.at).first();
+      if (!won) return { wait: 3000 }; // Ein anderer war schneller.
+      row.epoch = won.epoch;
+    }
+    return { epoch: row.epoch, data: row.data, slot: row.slot || 0 };
+  },
+  // Was an den festen Tischen los ist. Ohne Namen, die sieht erst, wer sich setzt.
+  async lobby(db, id, body, now) {
+    const { results } = await db.prepare('SELECT slot, game, members FROM tables WHERE slot IS NOT NULL AND at > ?').bind(now - VACANT).all();
+    return { tables: Array.from({ length: SLOTS }, (_, i) => {
+      const row = results.find((r) => r.slot === i + 1);
+      return { slot: i + 1, game: row ? row.game : '', people: row ? JSON.parse(row.members).length + 1 : 0 };
+    }) };
+  },
+  // An einen festen Tisch setzen. Ist er leer, gehört er dir: table und code hast du mitgebracht. Sonst bekommst du den Code, der dort gilt.
+  async sit(db, id, { slot, table, code }, now) {
+    if (!Number.isInteger(slot) || slot < 1 || slot > SLOTS || !isId(table) || !/^[A-Z2-9]{5}$/.test(code)) return { error: 'falsch' };
+    await db.prepare('UPDATE tables SET slot = NULL WHERE slot = ? AND at <= ?').bind(slot, now - VACANT).run();
+    if (!await room(db, now)) return { error: 'voll' };
+    await db.prepare('INSERT OR IGNORE INTO tables (id, host, epoch, at, slot, code) VALUES (?, ?, 1, ?, ?, ?)').bind(table, id, now, slot, code).run();
+    const row = await db.prepare('SELECT id, code FROM tables WHERE slot = ?').bind(slot).first();
+    return row && row.id !== table ? { code: row.code } : { host: !!row };
+  },
 };
 
 let ready = null;
@@ -212,7 +279,7 @@ export default {
     if (!ORIGINS.test(origin)) return answer({ error: 'herkunft' }, 403);
     try {
       const raw = await request.text();
-      if (raw.length > 8000) return answer({ error: 'falsch' }, 400);
+      if (raw.length > 32000) return answer({ error: 'falsch' }, 400);
       let body;
       try { body = JSON.parse(raw); } catch { body = null; }
       const act = body && Object.hasOwn(acts, body.act) && acts[body.act];

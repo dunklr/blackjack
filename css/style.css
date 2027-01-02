@@ -44,7 +44,7 @@ main > section { position: fixed; inset: 0; }
 [data-view='title'] nav, body:not([data-view='title']) #title, [data-view='title'] [data-page], [data-view='knack'] [data-page]:not([data-page='knack']), [data-view='game'] [data-page]:not([data-page='game']), [data-view='roulette'] [data-page]:not([data-page='roulette']), [data-view='poker'] [data-page]:not([data-page='poker']), [data-view='schock'] [data-page]:not([data-page='schock']), [data-view='arsch'] [data-page]:not([data-page='arsch']), [data-view='mau'] [data-page]:not([data-page='mau']), [data-view='jack'] [data-page]:not([data-page='jack']), [data-view='luegen'] [data-page]:not([data-page='luegen']) { display: none !important; }
 
 /* Knöpfe: Holz mit Metallkante, beim Drücken sinken sie ein. */
-.btn, .small { font: inherit; color: inherit; border: 0; cursor: pointer; }
+.btn, .small, .room { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .btn {
   --face: #5f3426; --hi: #9f6a3f; --lo: #2a1416;
   min-height: 44px;
@@ -381,6 +381,15 @@ body:not(.narrow) #kTurn .btn { padding-block: calc(2 * var(--u)) calc(3 * var(-
 #palMine { justify-content: space-between; }
 #palId { font-size: 1.5em; letter-spacing: 0.1em; color: #75182a; user-select: text; -webkit-user-select: text; }
 #palForm { margin: 0; }
+#fRooms h3 { margin: 0 0 calc(2 * var(--u)); }
+#fRoomList { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
+.room { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 92px; padding: 5px 4px 8px; line-height: 1; color: inherit; background: rgb(120 70 30 / 0.14); box-shadow: inset 0 0 0 2px rgb(90 50 20 / 0.35); }
+.room.busy { background: rgb(120 70 30 / 0.3); box-shadow: inset 0 0 0 2px #8a4f22; }
+.room:disabled { opacity: 0.6; }
+.room span:nth-child(2), .room small { font-size: 0.9em; }
+.dots { display: flex; gap: 4px; }
+.dots i { width: 8px; height: 8px; box-shadow: inset 0 0 0 2px rgb(60 35 15 / 0.45); }
+.dots i.on { background: #2f8a3c; box-shadow: inset 0 0 0 2px #1c5a26; }
 #friends .join, #pals .join { display: flex; gap: 10px; align-items: center; }
 #friends .fine, #pals .fine { font-size: 0.9em; line-height: 1.15; }
 #friends .code b { font-size: 2.4em; letter-spacing: 0.15em; line-height: 1; user-select: text; -webkit-user-select: text; }

@@ -779,7 +779,7 @@
   // Gemeinsamer Tisch per Raumcode. games: was dort gespielt werden kann.
   const together = BJ.together({
     load, keep, signal: life.signal, choice, sheet, language: () => save.lang,
-    figureName: (seat) => T(style.rivals[seat ? seat - 1 : 0].short),
+    figureName: (figure) => T(BJ.figureOf(style, Math.max(0, figure)).short),
     games: {
       jack: { label: 'Blackjack', alone: true, open: (link) => startJack(link) },
       roulette: { label: 'Roulette', alone: true, open: (link) => startRoulette(link) },
@@ -915,10 +915,11 @@
   $('menu').onclick = () => {
     if (!$('sheet').hidden) { $('sheetSecondary').click(); return; }
     if (together.room) {
-      const { isHost } = together.room;
+      const { heirs, slot } = together.room;
+      const isHost = together.room.isHost && !heirs; // Übernimmt ein anderer, ist es nur Aufstehen.
       sheet({
         title: isHost ? 'Tisch schließen?' : 'Aufstehen?',
-        text: isHost ? 'Damit endet das Spiel für alle am Tisch.' : 'Die Runde spielt der Computer für dich zu Ende. Mit dem Code kannst du wiederkommen.',
+        text: isHost ? 'Damit endet das Spiel für alle am Tisch.' : slot ? 'Die Runde spielt der Computer für dich zu Ende. Du kannst dich jederzeit wieder dazusetzen.' : 'Die Runde spielt der Computer für dich zu Ende. Mit dem Code kannst du wiederkommen.',
         primary: 'Weiterspielen', onPrimary: () => {}, secondary: isHost ? 'Schließen' : 'Aufstehen', onSecondary: () => { together.leave(); quit(); },
       });
       return;

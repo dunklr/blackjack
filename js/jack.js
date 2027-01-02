@@ -11,7 +11,7 @@ globalThis.BJ = globalThis.BJ || {};
       Object.assign(this, { golds: [...golds], rounds, rng, phase: 'idle', out: Array(SEATS).fill(false) }); // out: wer nur noch zuschaut. phase: idle, bet, insure, play, bank, done
       this.clear();
     }
-    clear() { Object.assign(this, { bets: Array(SEATS).fill(0), insured: Array(SEATS).fill(0), hands: Array.from({ length: SEATS }, () => []), bank: [], turn: -1, active: 0, result: null, deck: [] }); }
+    clear() { Object.assign(this, { bets: Array(SEATS).fill(0), insured: Array(SEATS).fill(0), hands: Array.from({ length: SEATS }, () => []), bank: [], turn: -1, first: 0, active: 0, result: null, deck: [] }); } // first: Dieser Platz spielt zuerst, nach einer Übergabe nicht mehr 0.
 
     // Neue Runde. Wer pleite ist, fängt mit frischem Gold an. Wer in asks steht, entscheidet das vor dem Setzen selbst: back oder watch.
     start(out = this.out, asks = []) {
@@ -65,7 +65,10 @@ globalThis.BJ = globalThis.BJ || {};
     get hand() { return this.hands[this.turn][this.active]; }
     // Weiter zur nächsten Hand oder zum nächsten Platz, der noch etwas entscheiden kann
     nextSeat() {
-      while (++this.turn < SEATS) { this.active = 0; if (this.hand && total(this.hand.cards) < 21) return; }
+      for (let i = this.turn < 0 ? 0 : (this.turn - this.first + SEATS) % SEATS + 1; i < SEATS; i++) {
+        Object.assign(this, { turn: (this.first + i) % SEATS, active: 0 });
+        if (this.hand && total(this.hand.cards) < 21) return;
+      }
       this.turn = -1;
       this.active = 0;
       // Die Bank zieht nur, wenn es noch auf sie ankommt.
@@ -130,19 +133,19 @@ globalThis.BJ = globalThis.BJ || {};
     }
 
     pack() {
-      const { golds, rounds, phase, bets, insured, hands, bank, turn, active, deck, out } = this;
-      return { out: [...out], golds: [...golds], rounds, phase, bets: [...bets], insured: [...insured], hands: hands.map((l) => l.map((h) => ({ ...h, cards: packCards(h.cards) }))), bank: packCards(bank), turn, active, deck: packCards(deck) };
+      const { golds, rounds, phase, bets, insured, hands, bank, turn, first, active, deck, out } = this;
+      return { out: [...out], golds: [...golds], rounds, phase, bets: [...bets], insured: [...insured], hands: hands.map((l) => l.map((h) => ({ ...h, cards: packCards(h.cards) }))), bank: packCards(bank), turn, first, active, deck: packCards(deck) };
     }
     static revive(saved) {
       try {
-        const { golds, rounds, phase, bets, insured, turn, active, out = Array(SEATS).fill(false) } = saved;
+        const { golds, rounds, phase, bets, insured, turn, first = 0, active, out = Array(SEATS).fill(false) } = saved;
         need(['bet', 'insure', 'play', 'bank'].includes(phase) && whole(rounds, 1) && golds.length === SEATS && bets.length === SEATS && [...golds, ...bets].every((n) => whole(n)));
         need(insured.length === SEATS && insured.every((n) => whole(n) || (n === null && phase === 'insure')));
-        need(out.length === SEATS && out.every((o) => typeof o === 'boolean'));
+        need(whole(first, 0, SEATS - 1) && out.length === SEATS && out.every((o) => typeof o === 'boolean'));
         const hands = saved.hands.map((l) => l.map((h) => ({ cards: readCards(h.cards), bet: h.bet, doubled: !!h.doubled })));
         const [bank, deck] = [saved.bank, saved.deck].map(readCards);
         need(hands.length === SEATS && (phase !== 'play' || hands[turn][active]) && (phase === 'bet' || (bank.length && deck.length && hands.every((l, s) => l.length || out[s]))));
-        return Object.assign(new Jack(golds, rounds), { out: [...out], phase, bets, insured, hands, bank, turn, active, deck });
+        return Object.assign(new Jack(golds, rounds), { out: [...out], phase, bets, insured, hands, bank, turn, first, active, deck });
       } catch { return null; }
     }
   }

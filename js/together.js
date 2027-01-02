@@ -1,7 +1,7 @@
 // Mit Freunden: Tisch öffnen, beitreten, wer sitzt wo. Die Verbindung selbst steckt in net.js, das Spiel in den Tischen.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const { Room, Link, cleanCode, cleanName, CODE_LENGTH, T } = BJ;
+  const { Room, Link, Keeper, cleanCode, cleanName, CODE_LENGTH, T } = BJ;
   const KEYS = { host: 'siebzehn-und-vier-tisch', guest: 'siebzehn-und-vier-gast' }; // zwei Spielstände, damit beides im selben Browser geht
   const NAME_KEY = 'siebzehn-und-vier-name';
   const KEPT = 12 * 3600 * 1000; // So lange lässt sich ein Tisch fortsetzen.
@@ -34,24 +34,133 @@ globalThis.BJ = globalThis.BJ || {};
     const stored = (role) => { const s = load(KEYS[role]); return s && s.code && s.pair && games[s.game || 'arsch'] && Date.now() - s.at < KEPT ? s : null; };
 
     function note(text = '') { $('fNote').textContent = text; $('fNote').hidden = !text; }
-    function enter(options) {
+    // Dein Name aus dem Feld, leer und mit Hinweis, wenn er fehlt
+    function called() {
       const name = cleanName($('fName').value);
-      if (!name) { note(T('Wie heißt du?')); $('fName').focus(); return; }
-      keep(NAME_KEY, { name });
+      if (name) keep(NAME_KEY, { name }); else { note(T('Wie heißt du?')); $('fName').focus(); }
+      return name;
+    }
+    function enter(options) {
+      const name = options.name || called();
+      if (!name) return;
       note();
       if (document.activeElement) document.activeElement.blur(); // Tastatur zu
       const key = KEYS[options.host ? 'host' : 'guest'];
       since = Date.now();
       playing = false;
-      room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update, pal: (ids) => (pals.id ? { pal: pals.id, asks: ids.filter((id) => id && pals.has(id)) } : {}) });
+      room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update, keeper: BJ.reachable() ? new Keeper({ took: succeed, lost: stepDown, free: again }) : null, pal: (ids) => (pals.id ? { pal: pals.id, asks: ids.filter((id) => id && pals.has(id)) } : {}) });
       const mine = room;
       // Ein Gast soll nicht ewig vor „Suche“ sitzen.
       const watch = setInterval(() => { if (mine !== room || mine.over) clearInterval(watch); else if (box.open) show(); else showLink(); }, 1000);
       awake();
       show();
     }
+    // --- Übergabe ---
+    // Derselbe Tisch in der anderen Rolle: Das laufende Spiel schließt und öffnet sich mit dem neuen Stand wieder.
+    function replace(was, options, text) {
+      if (was !== room) return;
+      const on = playing || swapping;
+      keep(KEYS[was.isHost ? 'host' : 'guest'], {});
+      if (on) { if (box.open) box.close(); if (link) link.close(); }
+      enter({ name: was.name, ...options });
+      const mine = room;
+      was.end('pause');
+      mine.ready.then(() => mine.save(), () => {});
+      tell(text);
+      if (!on) return;
+      next = null;
+      swapping = true;
+      swap(() => {
+        swapping = false;
+        if (room !== mine) return;
+        if (mine.isHost || (mine.me > 0 && mine.started)) play(); else if (!box.open) openBox();
+      });
+    }
+    const succeed = (was, saved) => replace(was, { host: true, code: saved.code, saved }, T('Du leitest jetzt den Tisch.'));
+    function stepDown(was, epoch) {
+      const { code, own, slot, pair: { pub: hostPub } } = was;
+      replace(was, { host: false, code, slot, saved: { pair: own, hostPub, epoch, slot, bots: [] } }, T('Ein anderer hat den Tisch übernommen. Du spielst weiter mit.'));
+    }
+    // Kurze Nachricht im Streifen oben, im Fenster als Hinweis
+    let news = '';
+    function tell(text) {
+      news = text;
+      if (box.open) note(text);
+      setTimeout(() => { if (news !== text) return; news = ''; if ($('fNote').textContent === text) note(); showLink(); }, 7000);
+      showLink();
+    }
+
+    // --- Feste Tische ---
+    let sitting = false;
+    // Wer sich an einen leeren Tisch setzt, leitet ihn. Gibt die Angaben für enter zurück.
+    async function chair(slot) {
+      const { code, table, own } = await BJ.draft();
+      const got = await BJ.rooms.sit(slot, await BJ.passFor(own), table, code);
+      if (got.host) return { host: true, code, slot, saved: { own, slot } };
+      if (!got.code) throw new Error('kein Platz');
+      const [mine, old] = [stored('host'), stored('guest')];
+      if (mine && mine.code === got.code) return { host: true, code: got.code, saved: mine }; // dein eigener, kurz verlassener Tisch
+      return { host: false, code: got.code, slot, saved: old && old.code === got.code ? old : null };
+    }
+    async function sitDown(slot) {
+      if (sitting || room || !called()) return;
+      sitting = true;
+      showRooms();
+      note(T('Einen Moment …'));
+      try {
+        const options = await chair(slot);
+        if (!room && box.open) enter(options);
+      } catch { note(T('Der Dienst für die festen Tische antwortet gerade nicht. Mit einem Code könnt ihr trotzdem spielen.')); }
+      sitting = false;
+      show();
+    }
+    // Dort saß eben noch jemand, aber niemand antwortet: Ist der Tisch inzwischen frei geworden, gehört er dir.
+    async function again(slot) {
+      const was = room;
+      const options = await chair(slot).catch(() => null);
+      if (options && was && was === room && was.me < 0 && (options.host || options.code !== was.code)) replace(was, options, '');
+    }
+    let tables = null; // null: noch keine Antwort, leer: Dienst nicht erreichbar
+    let poll = 0;
+    async function lobby() {
+      clearTimeout(poll);
+      if (!box.open || room || document.hidden || signal.aborted || !BJ.reachable()) return;
+      poll = setTimeout(lobby, 5000);
+      tables = await BJ.rooms.list().catch(() => []);
+      showRooms();
+    }
+    let rows = '';
+    function showRooms() {
+      $('fRooms').hidden = !BJ.reachable();
+      if ($('fRooms').hidden) return;
+      $('fRoomNote').textContent = !tables ? T('Ich sehe nach, wer da ist …') : tables.length ? T('Setz dich einfach dazu, ganz ohne Code. Hier kann jeder mitspielen, der das Spiel hat.') : T('Die Übersicht ist gerade nicht erreichbar.');
+      const list = Array.from({ length: BJ.SLOTS }, (_, i) => {
+        const { game = '', people = 0 } = (tables && tables[i]) || {};
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: people ? 'room busy' : 'room', disabled: sitting || !tables || !tables.length || people > 4 });
+        b.dataset.slot = i + 1;
+        const what = !people ? T('frei') : T(games[game]?.label || 'offen');
+        const dots = Object.assign(document.createElement('span'), { className: 'dots' });
+        dots.append(...Array.from({ length: 5 }, (__, s) => Object.assign(document.createElement('i'), { className: s < people ? 'on' : '' })));
+        b.append(Object.assign(document.createElement('b'), { textContent: T`Tisch ${i + 1}` }), Object.assign(document.createElement('span'), { textContent: what }), dots, Object.assign(document.createElement('small'), { textContent: T`${people} von 5` }));
+        b.setAttribute('aria-label', T`Tisch ${i + 1}` + `, ${what}, ` + (people > 4 ? T('voll') : T`${people} von 5 Plätzen besetzt`));
+        b.onclick = () => sitDown(i + 1);
+        return b;
+      });
+      const now = list.map((b) => b.outerHTML).join();
+      if (now === rows && $('fRoomList').children.length) return; // sonst verschluckt der Umbau Tipps
+      rows = now;
+      const at = document.activeElement?.closest?.('#fRoomList button')?.dataset.slot;
+      $('fRoomList').replaceChildren(...list);
+      if (at) list[at - 1].focus({ preventScroll: true });
+    }
+
+    let led = 1; // der wievielte Spielleiter, von dem wir wissen
     function update(which) {
       if (which !== room) return;
+      if (!room.over && room.epoch !== led) {
+        if (!room.isHost && room.epoch > led && room.last >= 0) tell(T`${room.hostName} leitet jetzt den Tisch.`);
+        led = room.epoch;
+      }
       if (room.over) {
         const { why } = room;
         const was = playing;
@@ -60,11 +169,12 @@ globalThis.BJ = globalThis.BJ || {};
         next = null;
         dim();
         show();
+        lobby();
         if (why === 'selbst' || why === 'pause') return;
         if (was) { box.close(); closed(WHY[why]); } else note(T(WHY[why]));
         return;
       }
-      if (!playing && !room.isHost && room.me > 0 && room.started) play();
+      if (!playing && !swapping && !room.isHost && room.me > 0 && room.started) play();
       show();
       if (playing) changed();
       // Der Spielleiter hat das Spiel gewechselt.
@@ -131,7 +241,7 @@ globalThis.BJ = globalThis.BJ || {};
       const p = room.roster.find((x) => x.seat === seat);
       const li = document.createElement('li');
       li.className = p ? '' : 'free';
-      const figure = figureName(seat);
+      const figure = figureName(room.figure(seat));
       const name = Object.assign(document.createElement('span'), { textContent: !p ? T('frei') : p.bot ? figure : p.name });
       const right = !p ? '' : p.bot ? T('Computer') : seat === Math.max(0, room.me) && (room.isHost || room.me > 0) ? T('du') : !p.on ? T('weg') : seat ? T('dabei') : T('Spielleiter');
       const friend = palButton(p, seat);
@@ -179,9 +289,12 @@ globalThis.BJ = globalThis.BJ || {};
       if (next && room.up) return T('Damit endet das laufende Spiel für alle, das neue beginnt von vorn.');
       if (!room.up) return Date.now() - since > 12000 ? T('Keine Verbindung. Prüfe dein Internet, manche WLANs sperren so etwas. Im Mobilfunk klappt es meist.') : T('Verbinde …');
       if (room.isHost) return room.guests.length ? '' : T('Verbunden. Gib den anderen den Code.');
+      if (room.me < 0 && room.slot) return Date.now() - since > 9000 ? T('An diesem Tisch antwortet gerade niemand. Bleib sitzen, gleich wird er frei und gehört dir.') : T('Suche den Tisch …');
       if (room.me < 0) return Date.now() - since > 12000 ? T('Unter diesem Code meldet sich niemand. Stimmt er, und ist das Spiel beim Spielleiter offen?') : T('Suche den Tisch …');
-      return room.linked ? T`Du sitzt am Tisch. ${room.hostName} startet ${T(games[room.game]?.label || 'das Spiel')}.` : T`${room.hostName} ist gerade weg.`;
+      return room.linked ? T`Du sitzt am Tisch. ${room.hostName} startet ${T(games[room.game]?.label || 'das Spiel')}.` : away();
     }
+    // Ohne Server wartet der Tisch auf den Spielleiter.
+    const away = () => (room.keeper ? T`${room.hostName} ist gerade weg. Gleich übernimmt ein anderer.` : T`${room.hostName} ist weg. Das Spiel wartet.`);
     function show() {
       $('showTable').hidden = !playing;
       showLink();
@@ -199,10 +312,12 @@ globalThis.BJ = globalThis.BJ || {};
       if (!room) {
         const saved = stored('host') || stored('guest');
         $('fBack').hidden = !saved;
-        if (saved) $('fBack').textContent = T`Zurück an Tisch ${saved.code}`;
+        if (saved) $('fBack').textContent = T`Zurück an Tisch ${saved.slot || saved.code}`;
+        showRooms();
         return;
       }
-      $('fShow').textContent = room.code;
+      $('fShow').textContent = room.slot || room.code;
+      $('fOpenSeat').hidden = !room.slot;
       showSeats();
       $('fSeats').hidden = !room.roster.length;
       const text = stateText();
@@ -219,13 +334,13 @@ globalThis.BJ = globalThis.BJ || {};
       for (const b of $('fGames').children) b.setAttribute('aria-pressed', b.dataset.id === game);
       $('fShare').hidden = !room.isHost && room.me < 0;
       $('fLeave').hidden = playing;
-      $('fLeave').textContent = room.isHost ? T('Tisch schließen') : T('Abbrechen');
+      $('fLeave').textContent = room.heirs || (room.slot && (room.isHost || room.me > 0)) ? T('Aufstehen') : room.isHost ? T('Tisch schließen') : T('Abbrechen');
     }
     const watching = () => !!room.lineup && !room.lineup.includes(Math.max(0, room.me));
     // Streifen oben im Spiel, wenn etwas hakt
     function showLink() {
-      const text = !room || !playing ? '' : !room.up ? T('Keine Verbindung, versuche es weiter …') : !room.linked ? T`${room.hostName} ist weg. Das Spiel wartet.`
-        : !enough(room.game) ? T('Für die nächste Runde fehlt ein Mitspieler. Füg unter „Tisch“ einen Computer hinzu.')
+      const text = !room || !playing ? '' : !room.up ? T('Keine Verbindung, versuche es weiter …') : !room.linked ? away()
+        : news ? news : !enough(room.game) ? T('Für die nächste Runde fehlt ein Mitspieler. Füg unter „Tisch“ einen Computer hinzu.')
           : watching() ? T('Du bist ab der nächsten Runde dabei.') : '';
       $('link').classList.toggle('calm', !!room && room.up && room.linked);
       $('link').textContent = text;
@@ -254,6 +369,7 @@ globalThis.BJ = globalThis.BJ || {};
       show();
       if (!$('fName').value) $('fName').value = cleanName((load(NAME_KEY) || {}).name);
       box.showModal();
+      lobby();
     }
     // Solange ein Tisch offen ist, soll das Handy nicht von selbst dunkel werden.
     async function awake() {
@@ -333,7 +449,7 @@ globalThis.BJ = globalThis.BJ || {};
     $('fGo').onclick = go;
     $('fLeave').onclick = leave;
     box.addEventListener('cancel', (e) => { if (room && !playing) e.preventDefault(); }, { signal }); // Escape soll keinen offenen Tisch verstecken.
-    document.addEventListener('visibilitychange', () => { if (room) { room.visible(document.hidden); awake(); } }, { signal });
+    document.addEventListener('visibilitychange', () => { if (room) { room.visible(document.hidden); awake(); } else lobby(); }, { signal });
     signal.addEventListener('abort', () => { if (room) room.end('pause'); });
 
     const invited = () => {

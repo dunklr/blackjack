@@ -3,7 +3,7 @@
 // Die Vermittler sehen nur Verschlüsseltes. Der Wirt des Tisches (Platz 0) ist der Spielleiter und schickt jedem nur, was er sehen darf.
 globalThis.BJ = globalThis.BJ || {};
 {
-  const VERSION = 13; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
+  const VERSION = 14; // erhöhen, wenn alte und neue Fassungen sich nicht mehr verstehen
   const SEATS = 5;
   BJ.HOST = 5; // Figur des Spielleiters, nach den vier Gegnern und der Bank
   const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // ohne 0, O, 1, I und L
@@ -137,6 +137,11 @@ globalThis.BJ = globalThis.BJ || {};
     while (code.length < CODE) { const [n] = random(1); if (n < 248) code += LETTERS[n % 31]; } // 248 = 8 mal 31, so sind alle Zeichen gleich wahrscheinlich
     return code;
   };
+  // Für einen festen Tisch: Code, Name beim Server und eigenes Schlüsselpaar müssen schon vor dem Öffnen feststehen.
+  async function draft() {
+    const code = newCode();
+    return { code, table: (await roomKeys(code)).topic.split('/')[1], own: await newPair() };
+  }
   const isPal = (s) => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s);
   const cleanCode = (s) => [...String(s).toUpperCase()].filter((c) => LETTERS.includes(c)).join('').slice(0, CODE);
   const cleanName = (s) => String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, NAME).trim();
@@ -144,11 +149,15 @@ globalThis.BJ = globalThis.BJ || {};
   // --- Der Tisch im Netz ---
   // saved: was keep() zuletzt bekam, um nach dem Schließen am selben Tisch weiterzumachen.
   // onchange: Mitspieler oder Verbindung haben sich geändert.
+  // keeper: sichert den Stand beim Server und regelt die Übergabe (js/handover.js), null ohne Server. slot: fester Tisch 1 bis 6, sonst 0.
   // pal(kennungen): deine Kennung für die Freundesliste (js/pals.js) und asks, wen von diesen du als Freund hast. Ohne Kennung bleibt es leer.
   class Room {
-    constructor({ host, code, name, saved = null, game = '', keep = () => {}, onchange = () => {}, pal = () => ({}) }) {
+    constructor({ host, code, name, saved = null, game = '', keep = () => {}, onchange = () => {}, pal = () => ({}), keeper = null, slot = 0 }) {
       Object.assign(this, {
         isHost: host, code: cleanCode(code || newCode()), name: cleanName(name), game: saved?.game || game, keep, onchange, pal,
+        keeper, slot: saved?.slot || slot,
+        own: saved?.own || null, // dein eigenes Schlüsselpaar. Beim Gast dasselbe wie pair, beim Spielleiter gehört pair dem Tisch und geht bei der Übergabe mit.
+        epoch: saved?.epoch || 1, turn: saved?.turn || 0, // epoch: der wievielte Spielleiter. turn: So weit sind die Plätze seit dem Öffnen gerückt.
         pair: saved?.pair || null, hostPub: saved?.hostPub || null, states: (saved?.bots && saved.states) || {}, // ohne bots: eine Fassung, in der noch alle Plätze besetzt waren
         n: saved ? (saved.n || 0) + 1 : 0, started: !!saved?.started,
         bots: saved?.bots || [], lineup: saved?.lineup || null, // bots: Plätze, auf die der Spielleiter einen Computer gesetzt hat. lineup: Plätze, die in der laufenden Runde mitspielen, null heißt alle.
@@ -166,8 +175,9 @@ globalThis.BJ = globalThis.BJ || {};
       this.returning = saved?.guests; // Bis die Gäste wieder eingetragen sind, bleiben sie so im Spielstand.
       const { topic, key } = await roomKeys(this.code);
       this.pair ||= await newPair();
-      Object.assign(this, { topic, key, id: await idOf(this.pair.pub) });
-      if (this.isHost) for (const g of saved?.guests || []) this.guests.push({ ...g, id: await idOf(g.pub), key: await shared(this.pair.secret, g.pub), heard: Date.now() }); // Schonfrist, bis sie sich melden
+      this.own ||= this.isHost ? await newPair() : this.pair;
+      Object.assign(this, { topic, key, table: topic.split('/')[1], id: await idOf(this.pair.pub), ownId: await idOf(this.own.pub), pass: this.keeper && await BJ.passFor(this.own) });
+      if (this.isHost) for (const g of saved?.guests || []) this.guests.push({ ...g, id: await idOf(g.pub), key: await shared(this.pair.secret, g.pub), heard: Date.now() - (g.gone ? LOST : 0) }); // Schonfrist, bis sie sich melden
       else if (this.hostPub) this.pairKey = await shared(this.pair.secret, this.hostPub);
       this.returning = null;
       if (this.over) return;
@@ -180,8 +190,15 @@ globalThis.BJ = globalThis.BJ || {};
     // Der Spielstand des Tisches, damit er das Schließen der Seite übersteht
     save() {
       if (this.over) return;
-      const { code, name, pair, hostPub, states, n, started, game, isHost, bots, lineup } = this;
-      this.keep({ host: isHost, code, name, pair, hostPub, states, n, started, game, bots, lineup, guests: this.returning || this.guests.map(({ pub, name: called, seat }) => ({ pub, name: called, seat })), at: Date.now() });
+      const { code, name, pair, hostPub, states, n, started, game, isHost, bots, lineup, own, epoch, slot, turn } = this;
+      this.keep({ host: isHost, code, name, pair, hostPub, states, n, started, game, bots, lineup, own, epoch, slot, turn, guests: this.company, at: Date.now() });
+      this.keeper?.saved();
+    }
+    get company() { return this.returning || this.guests.map(({ pub, name, seat, mark }) => ({ pub, name, seat, mark })); }
+    // Alles, was ein Nachfolger braucht. me: So kommt der jetzige Spielleiter als Gast wieder.
+    estate() {
+      const { pair, states, n, started, game, bots, lineup, turn, name, own, pass } = this;
+      return { pair, states, n, started, game, bots, lineup, turn, guests: this.company, me: { pub: own.pub, name, mark: pass.mark } };
     }
     changed() { this.onchange(this); }
 
@@ -198,7 +215,7 @@ globalThis.BJ = globalThis.BJ || {};
       return this.tail;
     }
     toHost(data) { if (this.pairKey) this.send(`${this.topic}/h`, 1, this.pairKey, data); }
-    toGuest(g, data) { this.send(`${this.topic}/${g.id}`, 1, g.key, data); }
+    toGuest(g, data) { this.send(`${this.topic}/${g.id}`, 1, g.key, { ...data, e: this.epoch, turn: this.turn, seat: g.seat }); }
 
     async receive(packet) {
       if (this.over || packet.length < 38 || packet.length > 20000) return;
@@ -233,20 +250,22 @@ globalThis.BJ = globalThis.BJ || {};
       this.reseated();
     }
     reseated() { this.save(); this.beat(); this.changed(); }
-    get hostName() { return this.roster[0]?.name || (BJ.T || String)('Der Spielleiter'); }
-    // local: Platz aus deiner Sicht, du bist 0. Jeder Platz hat seine feste Figur, alle sehen dieselbe. Der Spielleiter sitzt auf Platz 0 und ist HOST, nur er selbst hat -1, die Hand des Stils.
+    get hostName() { return this.roster.find((p) => !p.seat)?.name || (BJ.T || String)('Der Spielleiter'); }
+    // Figur auf einem Platz. Sie bleibt dieselbe, auch wenn die Plätze bei einer Übergabe rücken. Wer den Tisch geöffnet hat, ist HOST, nur er selbst hat -1, die Hand des Stils.
+    figure(seat) { const at = (seat + this.turn) % SEATS; return at ? at - 1 : seat === Math.max(0, this.me) ? -1 : BJ.HOST; }
+    // local: Platz aus deiner Sicht, du bist 0. Jeder Platz hat seine feste Figur, alle sehen dieselbe.
     who(local) {
       const me = Math.max(0, this.me);
       const seat = (local + me) % SEATS;
       const p = this.roster.find((x) => x.seat === seat);
       // Wer gerade erst dazukam, gehört noch nicht zur Runde. Wer aufsteht, dessen Karten spielt der Computer zu Ende.
-      return { figure: seat || !me ? seat - 1 : BJ.HOST, name: p?.name || '', away: !!p && !p.on, empty: this.lineup ? !this.lineup.includes(seat) : !p };
+      return { figure: this.figure(seat), name: p?.name || '', away: !!p && !p.on, empty: this.lineup ? !this.lineup.includes(seat) : !p };
     }
 
     // --- Spielleiter ---
     async greet({ t, v, pub, name }, from) {
       if (t !== 'hello' || typeof pub !== 'string' || !/^04[0-9a-f]{128}$/.test(pub) || await idOf(pub) !== from) return;
-      const answer = (data) => this.send(`${this.topic}/${from}`, 0, this.key, { t: 'welcome', v: VERSION, pub: this.pair.pub, ...data });
+      const answer = (data) => this.send(`${this.topic}/${from}`, 0, this.key, { t: 'welcome', v: VERSION, pub: this.pair.pub, e: this.epoch, turn: this.turn, ...data });
       if (v !== VERSION) { answer({ no: 'fassung' }); return; }
       let g = this.guests.find((x) => x.id === from);
       if (!g) {
@@ -278,8 +297,9 @@ globalThis.BJ = globalThis.BJ || {};
       for (let i = 2; taken.includes(out); i++) out = `${name.slice(0, NAME - 2)} ${i}`;
       return out;
     }
-    fromGuest(g, { t, n, act, info, pal, asks }) {
+    fromGuest(g, { t, n, act, info, pal, asks, mark }) {
       const back = !this.human(g.seat);
+      if (t === 'ping' && isPal(mark) && mark !== g.mark) { g.mark = mark; this.save(); }
       g.heard = Date.now(); // Auch wer kurz das Fenster wechselt, hat noch LOST Zeit, dann spielt der Computer.
       if (t === 'bye') { this.guests = this.guests.filter((x) => x !== g); this.save(); }
       if (t === 'sync') this.sync(g);
@@ -355,24 +375,33 @@ globalThis.BJ = globalThis.BJ || {};
       const { t, n } = data;
       if (kind === 0) {
         if (t !== 'welcome' || (this.hostPub && this.hostPub !== data.pub)) return;
+        if (data.e < this.epoch) return; // ein früherer Spielleiter, der es noch nicht weiß
         if (data.no) { this.end(data.no); return; } // auch wer schon saß: Sein Platz ist inzwischen vergeben
         if (!(data.seat > 0 && data.seat < SEATS)) return;
         if (!this.hostPub) Object.assign(this, { hostPub: data.pub, pairKey: await shared(this.pair.secret, data.pub) });
-        Object.assign(this, { me: data.seat, heard: Date.now() });
+        const first = this.me < 0;
+        this.arrange(data);
+        this.heard = Date.now();
         this.save();
+        if (first) this.beat(); // Mit dem ersten Lebenszeichen erfährt der Spielleiter, wer übernehmen könnte.
         this.changed();
         return;
       }
-      this.heard = Date.now();
+      if (data.e < this.epoch) return;
+      const moved = this.arrange(data);
+      Object.assign(this, { heard: Date.now(), left: false });
+      if (moved) { this.save(); this.changed(); }
+      if (t === 'left') { Object.assign(this, { heard: 0, left: true }); this.keeper?.check(this); this.changed(); return; } // Er ist aufgestanden, der Nächste übernimmt.
       if (t === 'closed') { this.end('zu'); return; }
       if (t === 'away') { this.heard = 0; this.changed(); }
       if (t === 'ping') {
         const old = JSON.stringify([this.players, this.game, this.started]);
-        Object.assign(this, { players: data.players, game: data.game, started: data.started, newest: n });
+        Object.assign(this, { players: data.players, game: data.game, started: data.started, newest: n, slot: data.slot || 0 });
         if (old !== JSON.stringify([this.players, this.game, this.started])) this.changed();
       }
       if (t === 'ok' && this.acting?.n === n) this.acting = null;
       if (t === 'state') {
+        if (this.fresh) { this.fresh = false; data.snap = true; } // Der erste Stand vom neuen Spielleiter gilt, wie er ist.
         if (n < this.last || (n === this.last && !data.snap)) return;
         if (data.snap) this.queue = this.queue.filter((m) => m.n > n);
         if (!this.queue.some((m) => m.n === n)) this.queue.push(data);
@@ -380,6 +409,15 @@ globalThis.BJ = globalThis.BJ || {};
         this.newest = Math.max(n, this.newest || 0);
         this.deliver();
       }
+    }
+    // Wechselt der Spielleiter, rücken die Plätze so, dass er auf 0 sitzt. Aus deiner Sicht bleibt jeder, wo er war.
+    arrange({ e, seat, turn }) {
+      const moved = e > this.epoch;
+      const at = turner((turn - this.turn + SEATS) % SEATS);
+      if (turn !== this.turn) Object.assign(this, { players: this.players.map((p) => ({ ...p, seat: at.seat(p.seat) })), lineup: at.list(this.lineup) });
+      if (moved) Object.assign(this, { queue: [], acting: null, fresh: this.last >= 0 });
+      Object.assign(this, { epoch: e, turn, me: seat });
+      return moved;
     }
     // Nächster Schritt für die Anzeige, immer der Reihe nach. null, wenn der Tisch zu ist.
     next() {
@@ -410,14 +448,15 @@ globalThis.BJ = globalThis.BJ || {};
       if (this.over || globalThis.document?.hidden) return; // Ein weggelegtes Handy gilt als weg.
       if (!this.isHost) {
         if (this.me < 0 || Date.now() - this.heard > LOST) this.send(`${this.topic}/h`, 0, this.key, { t: 'hello', v: VERSION, pub: this.pair.pub, name: this.name });
-        else this.toHost({ t: 'ping', info: this.info, ...this.pal(this.players.map((p) => p.pal)) });
+        else this.toHost({ t: 'ping', info: this.info, mark: this.pass?.mark, ...this.pal(this.players.map((p) => p.pal)) });
         return;
       }
       this.players = this.roster;
-      for (const g of this.guests) this.toGuest(g, { t: 'ping', n: this.n, players: this.players, game: this.game, started: this.started });
+      for (const g of this.guests) this.toGuest(g, { t: 'ping', n: this.n, players: this.players, game: this.game, started: this.started, slot: this.slot });
     }
     check() {
       this.awake();
+      this.keeper?.check(this);
       const now = Date.now();
       if (this.isHost) {
         this.stopWaiting((seat) => !this.human(seat));
@@ -436,8 +475,9 @@ globalThis.BJ = globalThis.BJ || {};
     // Seite verdeckt oder wieder da
     visible(hidden) {
       if (this.over || !this.key) return;
-      if (hidden) { for (const g of this.guests) this.toGuest(g, { t: 'away' }); return; }
+      if (hidden) { if (this.isHost) this.keeper?.flush(this); for (const g of this.guests) this.toGuest(g, { t: 'away' }); return; }
       for (const r of this.relays) r.wake();
+      if (this.isHost) this.keeper?.recheck(); // Vielleicht leitet inzwischen ein anderer.
       this.beat();
     }
     end(why) {
@@ -447,14 +487,20 @@ globalThis.BJ = globalThis.BJ || {};
       this.stopWaiting();
       this.deliver(null);
       const { relays } = this;
-      this.tail.then(() => { for (const r of relays) r.close(); });
+      (this.farewell || this.tail).then(() => { for (const r of relays) r.close(); });
       if (why !== 'pause') this.keep(null);
       this.changed();
     }
-    // Aufstehen: Der Spielleiter schließt den Tisch für alle, ein Gast gibt nur seinen Platz frei.
+    // Sitzt noch jemand da, der übernehmen kann?
+    get heirs() { return this.isHost && !!this.keeper && this.guests.some((g) => g.mark && this.human(g.seat)); }
+    // Aufstehen: Ein Gast gibt seinen Platz frei, der Spielleiter gibt auch die Leitung ab. Ist niemand mehr da, ist der Tisch zu.
     leave() {
       if (this.over) return;
-      if (this.isHost) for (const g of this.guests) this.toGuest(g, { t: 'closed' }); else this.toHost({ t: 'bye' });
+      if (this.isHost) {
+        const { guests } = this;
+        const given = this.keeper && (this.slot || guests.length) ? this.ready.then(() => this.keeper.resign(this, this.estate())).catch(() => false) : Promise.resolve(false);
+        this.farewell = given.then((ok) => { for (const g of guests) this.toGuest(g, { t: ok ? 'left' : 'closed' }); return this.tail; });
+      } else this.toHost({ t: 'bye' });
       this.end('selbst');
     }
   }
@@ -469,7 +515,7 @@ globalThis.BJ = globalThis.BJ || {};
     get over() { return this.closed || this.room.over; }
     get ready() { return this.room.ready; } // Nach dem Neuladen: bis die Gäste wieder eingetragen sind
     get isHost() { return this.room.isHost; }
-    get code() { return this.room.code; }
+    get code() { return this.room.slot || this.room.code; } // so heißt der Tisch in der Anzeige
     get hostName() { return this.room.hostName; }
     // Stand dieses Spiels am Tisch, nur beim Spielleiter
     get state() { return this.room.states[this.game] || null; }
@@ -489,7 +535,7 @@ globalThis.BJ = globalThis.BJ || {};
     get enough() { return this.room.seats.length > 1; }
     seated(seat) { return !this.over && this.room.guests.some((g) => g.seat === seat); }
     // Wer dort sitzt, auch wenn er gerade weg ist. Nur beim Spielleiter, leer heißt: der Computer.
-    id(seat) { return seat ? this.room.guests.find((g) => g.seat === seat)?.id || '' : 'host'; }
+    id(seat) { return seat ? this.room.guests.find((g) => g.seat === seat)?.id || '' : this.room.ownId; }
     info(seat) { return this.room.guests.find((g) => g.seat === seat)?.info; }
     tellHost(info) { this.room.info = info; this.room.beat(); }
     wait(seat, ms) { return this.over ? Promise.resolve(null) : this.room.wait(seat, ms); }
@@ -507,5 +553,5 @@ globalThis.BJ = globalThis.BJ || {};
     return { seat, list: (l) => l && l.map(seat), by: (l) => l && l.map((_, s) => l[(s + me) % SEATS]) };
   };
 
-  Object.assign(BJ, { Link, turner, Room, Relay, newCode, cleanCode, cleanName, CODE_LENGTH: CODE, NAME_LENGTH: NAME });
+  Object.assign(BJ, { Link, turner, Room, Relay, newCode, draft, cleanCode, cleanName, CODE_LENGTH: CODE, NAME_LENGTH: NAME });
 }

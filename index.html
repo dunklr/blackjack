@@ -470,14 +470,20 @@
     <form id="fStart" method="dialog">
       <label>Dein Name <input id="fName" maxlength="10" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
       <button id="fBack" type="button" class="btn gold" hidden></button>
+      <section id="fRooms" aria-labelledby="fRoomTitle" hidden>
+        <h3 id="fRoomTitle">Feste Tische</h3>
+        <div id="fRoomList"></div>
+        <p id="fRoomNote" class="fine"></p>
+      </section>
       <div class="join"><label>Code <input id="fCode" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"></label><button id="fJoin" type="button" class="btn gold">Beitreten</button></div>
       <button id="fOpen" type="button" class="btn">Neuen Tisch öffnen</button>
       <button id="fPals" type="button" class="btn" aria-haspopup="dialog" hidden>Freunde</button>
       <p id="fHint" class="fine" hidden>Freunde einladen geht am iPhone nur vom Homescreen: im Browser auf Teilen tippen, dann „Zum Home-Bildschirm“, und das Spiel von dort öffnen.</p>
-      <p class="fine">Jeder spielt am eigenen Handy, alle brauchen Internet. Bis zu fünf Plätze, auf freie kannst du Computer setzen. Die Verbindung läuft verschlüsselt über öffentliche, kostenlose Vermittler im Netz.</p>
+      <p class="fine">Jeder spielt am eigenen Handy, alle brauchen Internet. Bis zu fünf Plätze, auf freie kannst du Computer setzen. Die Verbindung läuft verschlüsselt über öffentliche, kostenlose Vermittler im Netz. Solange ihr spielt, liegt der Spielstand verschlüsselt auf einem kleinen Server, damit ein anderer den Tisch übernehmen kann, wenn der Spielleiter weg ist.</p>
     </form>
     <div id="fTable" hidden>
       <p class="code"><span>Tisch</span> <b id="fShow"></b></p>
+      <p id="fOpenSeat" class="fine" hidden>Ein fester Tisch: Jeder, der das Spiel hat, kann sich dazusetzen.</p>
       <ul id="fSeats"></ul>
       <p id="fState" role="status"></p>
       <button id="fPick" class="btn picker" aria-haspopup="dialog"><span id="fGame"></span><svg viewBox="0 0 9 5" aria-hidden="true"><path d="M0 0h9v1H8v1H7v1H6v1H5v1H4V4H3V3H2V2H1V1H0z"/></svg></button>
@@ -568,6 +574,7 @@
   <script src="js/luegen.js"></script>
   <script src="js/knack.js"></script>
   <script src="js/net.js"></script>
+  <script src="js/handover.js"></script>
   <script src="js/shapes.js"></script>
   <script src="js/hands.js"></script>
   <script src="js/rivals.js"></script>

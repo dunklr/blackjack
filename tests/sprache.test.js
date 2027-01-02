@@ -8,7 +8,7 @@ import '../js/words.js';
 const { ENGLISH, T, setLanguage } = globalThis.BJ;
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 const scripts = [...readdirSync(new URL('../js', import.meta.url)).map((f) => `js/${f}`), ...readdirSync(new URL('../js/styles', import.meta.url)).map((f) => `js/styles/${f}`)]
-  .filter((f) => f.endsWith('.js') && !/english|words|net\.js/.test(f));
+  .filter((f) => f.endsWith('.js') && !/english|words|net\.js|handover/.test(f));
 const numbered = (s) => { let n = 0; return s.replace(/\d+/g, () => `{${n++}}`); };
 const known = (s) => { const text = s.trim(); return !/[a-zäöü]{2}/i.test(text) || Object.hasOwn(ENGLISH, text) || Object.hasOwn(ENGLISH, numbered(text)); };
 
