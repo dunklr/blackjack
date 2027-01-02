@@ -31,6 +31,9 @@ globalThis.BJ = globalThis.BJ || {};
     let since = 0; // seit wann ein Gast sucht
     let lock = null;
     const box = $('friends');
+    const tabs = [...$('fTabs').children];
+    let tab = 'fPlay'; // oder 'pals', 'mail'
+    let sat = ''; // an diesem Tisch sitzt du, der Server weiß es schon
     const stored = (role) => { const s = load(KEYS[role]); return s && s.code && s.pair && games[s.game || 'arsch'] && Date.now() - s.at < KEPT ? s : null; };
 
     function note(text = '') { $('fNote').textContent = text; $('fNote').hidden = !text; }
@@ -43,8 +46,9 @@ globalThis.BJ = globalThis.BJ || {};
       const key = KEYS[options.host ? 'host' : 'guest'];
       since = Date.now();
       playing = false;
-      room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update, pal: (ids) => (pals.id ? { pal: pals.id, asks: ids.filter((id) => id && pals.has(id)) } : {}) });
-      const mine = room;
+      let mine = null;
+      room = new Room({ game: 'arsch', ...options, name, keep: (data) => keep(key, data || {}), onchange: update, pal: (ids) => (pals.id ? { pal: pals.id, asks: ids.filter((id) => id && pals.has(id)), called: pals.calling(mine?.code, ids) } : {}) });
+      mine = room;
       // Ein Gast soll nicht ewig vor „Suche“ sitzen.
       const watch = setInterval(() => { if (mine !== room || mine.over) clearInterval(watch); else if (box.open) show(); else showLink(); }, 1000);
       awake();
@@ -55,7 +59,9 @@ globalThis.BJ = globalThis.BJ || {};
       if (room.over) {
         const { why } = room;
         const was = playing;
+        if (room.isHost && why !== 'pause') pals.recall(room.code);
         room = null;
+        sat = '';
         playing = swapping = false;
         next = null;
         dim();
@@ -64,6 +70,7 @@ globalThis.BJ = globalThis.BJ || {};
         if (was) { box.close(); closed(WHY[why]); } else note(T(WHY[why]));
         return;
       }
+      if (!room.isHost && room.me > 0 && sat !== room.code) { sat = room.code; pals.seated(sat); }
       if (!playing && !room.isHost && room.me > 0 && room.started) play();
       show();
       if (playing) changed();
@@ -127,12 +134,14 @@ globalThis.BJ = globalThis.BJ || {};
 
     // --- Anzeige ---
     // Der Spielleiter setzt auf leere Plätze einen Computer und nimmt ihn wieder weg. Gilt ab der nächsten Runde.
-    function seatRow(seat) {
+    // called: Ist der Platz leer, steht dort ausgegraut ein Eingeladener. Reserviert ist er damit nicht.
+    function seatRow(seat, called) {
       const p = room.roster.find((x) => x.seat === seat);
       const li = document.createElement('li');
       li.className = p ? '' : 'free';
       const figure = figureName(seat);
-      const name = Object.assign(document.createElement('span'), { textContent: !p ? T('frei') : p.bot ? figure : p.name });
+      const name = Object.assign(document.createElement('span'), { textContent: !p ? called || T('frei') : p.bot ? figure : p.name });
+      if (!p && called) name.append(Object.assign(document.createElement('small'), { textContent: T('eingeladen, wartet auf Antwort …') }));
       const right = !p ? '' : p.bot ? T('Computer') : seat === Math.max(0, room.me) && (room.isHost || room.me > 0) ? T('du') : !p.on ? T('weg') : seat ? T('dabei') : T('Spielleiter');
       const friend = palButton(p, seat);
       li.append(name, friend && friend.button ? friend.button : Object.assign(document.createElement('span'), { textContent: friend ? friend.text : right }));
@@ -156,6 +165,7 @@ globalThis.BJ = globalThis.BJ || {};
       button.dataset.pal = seat;
       button.setAttribute('aria-label', asked ? T`Freundschaft mit ${p.name} annehmen` : T`${p.name} als Freund hinzufügen`);
       button.onclick = async () => {
+        if (pals.full) { note(pals.full); return; }
         const mine = room;
         const ok = pals.add(p.pal, p.name); // fragt auch nach Mitteilungen, deshalb ohne Umweg aus dem Tipp
         if (room) room.beat();
@@ -167,7 +177,9 @@ globalThis.BJ = globalThis.BJ || {};
     }
     let drawn = ''; // wofür die Liste zuletzt gebaut wurde. Sie jede Sekunde neu zu bauen, schluckte sonst Tipps auf die Knöpfe.
     function showSeats() {
-      const rows = [0, 1, 2, 3, 4].map(seatRow);
+      const { roster } = room;
+      const called = [...new Set(roster.flatMap((p) => p.called || []))].filter((name) => !roster.some((p) => p.on && !p.bot && p.name === name));
+      const rows = [0, 1, 2, 3, 4].map((seat) => seatRow(seat, roster.some((p) => p.seat === seat) ? '' : called.shift()));
       const now = rows.map((r) => r.outerHTML).join();
       if (now === drawn && $('fSeats').children.length) return;
       drawn = now;
@@ -189,8 +201,10 @@ globalThis.BJ = globalThis.BJ || {};
       for (const id of NEXT) $(id).disabled = playing && !enough(room.game);
       $('fStart').hidden = !!room;
       $('fTable').hidden = !room;
-      $('fPals').hidden = !pals.usable;
-      $('fPals').textContent = pals.asks ? T`Freunde (${pals.asks})` : T('Freunde');
+      box.className = `panel${pals.usable ? ' tabbed' : ''} ${tab}`;
+      $('fTabs').hidden = !pals.usable;
+      for (const b of tabs) { b.setAttribute('aria-pressed', b.dataset.tab === tab); $(b.dataset.tab).hidden = b.dataset.tab !== tab; }
+      $('withNew').textContent = $('mailNew').textContent = pals.waiting ? ` (${pals.waiting})` : '';
       $('fHint').hidden = !pals.hint;
       pals.show();
       $('fClose').textContent = playing ? T('Weiterspielen') : T('Zurück');
@@ -248,12 +262,19 @@ globalThis.BJ = globalThis.BJ || {};
       const old = stored('guest');
       enter({ host: false, code, saved: old && old.code === code ? old : null });
     }
-    function openBox() {
-      next = null;
+    function openTab(to) {
+      document.activeElement?.blur(); // Tastatur zu
+      tab = to;
       note();
       show();
+      box.scrollTop = 0;
+      pals.open();
+    }
+    function openBox(to = 'fPlay') {
+      next = null;
       if (!$('fName').value) $('fName').value = cleanName((load(NAME_KEY) || {}).name);
-      box.showModal();
+      if (!box.open) box.showModal();
+      openTab(to);
     }
     // Solange ein Tisch offen ist, soll das Handy nicht von selbst dunkel werden.
     async function awake() {
@@ -274,26 +295,28 @@ globalThis.BJ = globalThis.BJ || {};
     const pals = BJ.pals({
       load, keep, signal, language, share,
       name: () => cleanName($('fName').value) || cleanName((load(NAME_KEY) || {}).name),
-      // Eine neue Anfrage: auf dem Startbild als Tafel, sonst steht sie in der Freundesliste.
+      // Eine neue Anfrage: auf dem Startbild als Tafel, sonst steht sie im Postfach.
       asked({ name }, answer) {
         if (room || box.open || document.body.dataset.view !== 'title' || !$('sheet').hidden) return false;
         sheet({ title: 'Anfrage', text: T`${name} möchte mit dir befreundet sein.`, primary: 'Annehmen', onPrimary: () => answer(true), secondary: 'Ablehnen', onSecondary: () => answer(false) });
         return true;
       },
       table: () => (room && (room.isHost || room.me > 0) ? { code: room.code, name: room.name, ids: room.roster.filter((p) => p.on && p.pal).map((p) => p.pal) } : null),
-      changed: () => show(),
-      // Lag eine Einladung bereit, zeigt das Startbild sie an. Wer schon auf die Mitteilung getippt hat, sitzt längst.
+      changed() { if (room) room.beat(); show(); }, // Wer eingeladen ist, sehen alle am Tisch.
+      join: (code) => come(code),
+      // Lag eine Einladung bereit, zeigt das Startbild sie an, sonst steht sie im Postfach. Wer schon auf die Mitteilung getippt hat, sitzt längst.
       arrived({ name, code }) {
-        if (room || code === came || box.open || document.body.dataset.view !== 'title' || !$('sheet').hidden) return;
+        if (room || code === came || box.open || document.body.dataset.view !== 'title' || !$('sheet').hidden) return false;
         sheet({ title: 'Einladung', text: T`${name} lädt dich an den Tisch ein.`, primary: 'Mitspielen', onPrimary: () => come(code), secondary: 'Später' });
+        return true;
       },
     });
-    // Mitten in einem Spiel allein stört die Mitteilung nicht, die Anfrage wartet in der Liste.
+    // Mitten in einem Spiel allein stört die Mitteilung nicht, die Anfrage wartet im Postfach.
     function openPals() {
       if (!room && document.body.dataset.view !== 'title') return;
       if (!$('sheet').hidden) return;
-      if (!box.open) openBox();
-      pals.open();
+      openBox(pals.waiting ? 'mail' : 'pals');
+      pals.sync().then(() => { if (box.open && tab === 'pals' && pals.waiting) openTab('mail'); });
     }
     let came = '';
     // Eine Einladung angenommen: gleich dazusetzen. Ein Spiel allein bleibt gespeichert.
@@ -302,13 +325,13 @@ globalThis.BJ = globalThis.BJ || {};
       if (code.length < CODE_LENGTH) return;
       came = code;
       if (room) {
-        if (!box.open) openBox();
+        openBox();
         if (room.code !== code) note(T`Du sitzt schon an einem Tisch. Steh dort zuerst auf, dann komm mit dem Code ${code} dazu.`);
         return;
       }
       if (document.body.dataset.view !== 'title') { swap(() => come(code)); return; }
       $('sheet').hidden = true;
-      if (!box.open) openBox();
+      openBox();
       $('fCode').value = code;
       join(code);
     }
@@ -316,8 +339,8 @@ globalThis.BJ = globalThis.BJ || {};
     const menu = choice($('fGames'), Object.entries(games).map(([id, { label }]) => ({ id, label })), ({ id }) => choose(id), true);
     $('fPick').onclick = () => menu.show($('fPick'));
     box.addEventListener('close', () => { next = null; $('fGames').close(); }, { signal });
-    $('withFriends').onclick = openBox;
-    $('showTable').onclick = openBox;
+    for (const b of tabs) b.onclick = () => openTab(b.dataset.tab);
+    for (const id of ['withFriends', 'showTable']) $(id).onclick = () => openBox();
     $('fClose').onclick = () => box.close();
     $('fStart').onsubmit = (e) => { e.preventDefault(); if (cleanCode($('fCode').value)) join(cleanCode($('fCode').value)); else if (document.activeElement) document.activeElement.blur(); };
     $('fJoin').onclick = () => join(cleanCode($('fCode').value));
@@ -328,8 +351,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (!cleanName($('fName').value)) $('fName').value = saved.name;
       enter({ host: saved.host, code: saved.code, saved });
     };
-    $('fShare').onclick = () => { if (pals.usable) pals.open(); else share(); };
-    $('fPals').onclick = () => pals.open();
+    $('fShare').onclick = () => { if (pals.usable) openTab('pals'); else share(); };
     $('fGo').onclick = go;
     $('fLeave').onclick = leave;
     box.addEventListener('cancel', (e) => { if (room && !playing) e.preventDefault(); }, { signal }); // Escape soll keinen offenen Tisch verstecken.
@@ -347,7 +369,7 @@ globalThis.BJ = globalThis.BJ || {};
       if (!location.hash.startsWith(HASH)) return;
       const code = cleanCode(location.hash.slice(HASH.length));
       history.replaceState(null, '', location.href.split('#')[0]);
-      if (!box.open) openBox();
+      openBox();
       $('fCode').value = code;
     };
     // Der Link kann auch in ein schon offenes Spiel kommen. Mitten in einer Runde stört er nicht.

@@ -144,7 +144,7 @@ globalThis.BJ = globalThis.BJ || {};
   // --- Der Tisch im Netz ---
   // saved: was keep() zuletzt bekam, um nach dem Schließen am selben Tisch weiterzumachen.
   // onchange: Mitspieler oder Verbindung haben sich geändert.
-  // pal(kennungen): deine Kennung für die Freundesliste (js/pals.js) und asks, wen von diesen du als Freund hast. Ohne Kennung bleibt es leer.
+  // pal(kennungen): deine Kennung für die Freundesliste (js/pals.js) und asks, wen von diesen du als Freund hast. called: Namen, die du eingeladen hast und die noch nicht da sind. Ohne Kennung bleibt es leer.
   class Room {
     constructor({ host, code, name, saved = null, game = '', keep = () => {}, onchange = () => {}, pal = () => ({}) }) {
       Object.assign(this, {
@@ -278,7 +278,7 @@ globalThis.BJ = globalThis.BJ || {};
       for (let i = 2; taken.includes(out); i++) out = `${name.slice(0, NAME - 2)} ${i}`;
       return out;
     }
-    fromGuest(g, { t, n, act, info, pal, asks }) {
+    fromGuest(g, { t, n, act, info, pal, asks, called }) {
       const back = !this.human(g.seat);
       g.heard = Date.now(); // Auch wer kurz das Fenster wechselt, hat noch LOST Zeit, dann spielt der Computer.
       if (t === 'bye') { this.guests = this.guests.filter((x) => x !== g); this.save(); }
@@ -297,7 +297,7 @@ globalThis.BJ = globalThis.BJ || {};
       }
       if (t === 'ping' && JSON.stringify(info) !== JSON.stringify(g.info)) { g.info = info; this.changed(); }
       if (t === 'ping' && isPal(pal)) {
-        const next = { pal, asks: (Array.isArray(asks) ? asks : []).filter(isPal).slice(0, SEATS) };
+        const next = { pal, asks: (Array.isArray(asks) ? asks : []).filter(isPal).slice(0, SEATS), called: (Array.isArray(called) ? called : []).slice(0, SEATS - 1).map(cleanName).filter(Boolean) };
         if (JSON.stringify(next) !== JSON.stringify(g.pal)) { g.pal = next; this.beat(); this.changed(); }
       }
       if (back !== !this.human(g.seat)) { this.beat(); this.changed(); }

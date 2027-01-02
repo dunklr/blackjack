@@ -1,7 +1,7 @@
 // Briefkasten für Einladungen: läuft als Cloudflare Worker mit einer D1-Datenbank (Bindung DB).
 // Der Browser darf Push-Nachrichten nicht selbst verschicken, deshalb gibt es diesen kleinen Server.
-// Gespeichert wird je Gerät: Kennung, Push-Adresse, Sprache, Kennungen der Freunde, Freundescode, kurz die letzte Einladung und wann das Spiel zuletzt offen war.
-// Eine Anfrage trägt den Namen des Absenders, bis sie beantwortet und abgeholt ist. Keine Namenslisten, keine Spielzüge.
+// Gespeichert wird je Gerät: Kennung, Push-Adresse, Sprache, Kennungen der Freunde, Freundescode, Einladungen für 15 Minuten und wann das Spiel zuletzt offen war.
+// Anfragen und Einladungen tragen den Namen des Absenders, bis sie erledigt oder abgelaufen sind. Keine Namenslisten, keine Spielzüge.
 // Die Kennung ist der Anfang der Prüfsumme eines Geheimnisses, das nur das Gerät hat. So braucht es kein Konto.
 // Tabellen und Schlüssel legt er beim ersten Aufruf selbst an, es gibt nichts von Hand einzutragen.
 const GAME = 'https://dunklr.github.io/blackjack/';
@@ -18,7 +18,7 @@ const TRIES = 10; // Freundescodes, die ein Gerät je Stunde eingeben darf
 const TRIES_ALL = 200; // und alle Geräte zusammen, denn ein neues Gerät ist schnell erfunden
 const WAITING = 20; // offene Anfragen je Gerät
 const ASKED = 30 * DAY; // so lange bleibt eine Anfrage liegen
-const OPEN = 100000; // so lange nach der letzten Meldung gilt ein Spiel noch als offen, js/pals.js meldet sich jede Minute
+const OPEN = 100000; // so lange nach der letzten Meldung gilt ein Spiel noch als offen, js/pals.js meldet sich alle 20 Sekunden
 
 const utf = new TextEncoder();
 export const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -69,10 +69,12 @@ async function pass(endpoint, { pub, secret }, now) {
 async function prepare(db) {
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)'),
-    db.prepare("CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, sub TEXT, lang TEXT, friends TEXT NOT NULL DEFAULT '[]', seen INTEGER NOT NULL, invite TEXT, sent TEXT NOT NULL DEFAULT '[]')"),
+    db.prepare("CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, sub TEXT, lang TEXT, friends TEXT NOT NULL DEFAULT '[]', seen INTEGER NOT NULL, sent TEXT NOT NULL DEFAULT '[]')"),
     db.prepare('CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE)'),
     // yes 0: Anfrage wartet auf Antwort. yes 1: angenommen, der Absender weiß es noch nicht. name gehört immer zu sender.
     db.prepare('CREATE TABLE IF NOT EXISTS asks (sender TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL, yes INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (sender, target))'),
+    // no 1: abgesagt, das soll der Absender noch erfahren. Je Paar gilt nur die neueste Einladung.
+    db.prepare('CREATE TABLE IF NOT EXISTS invites (sender TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL, code TEXT NOT NULL, no INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (sender, target))'),
     db.prepare('CREATE TABLE IF NOT EXISTS tries (id TEXT NOT NULL, at INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS presence (id TEXT PRIMARY KEY, at INTEGER NOT NULL)'),
   ]);
@@ -99,10 +101,13 @@ async function codeOf(db, id) {
   return found?.code || '';
 }
 // Was auf das Gerät wartet. asks: Anfragen an dich. yes: Wer deine angenommen hat.
+// invites: Einladungen von Freunden. sent: deine eigenen und ob jemand abgesagt hat.
 async function waiting(db, id, now) {
   const { results } = await db.prepare('SELECT sender AS id, name, yes FROM asks WHERE target = ? AND at > ? ORDER BY at').bind(id, now - ASKED).all();
   const pick = (yes) => results.filter((r) => r.yes === yes).map(({ id: from, name }) => ({ id: from, name }));
-  return { asks: pick(0), yes: pick(1) };
+  const invites = await db.prepare('SELECT sender AS id, name, code FROM invites WHERE target = ?1 AND no = 0 AND at > ?2 AND sender IN (SELECT value FROM json_each((SELECT friends FROM devices WHERE id = ?1))) ORDER BY at').bind(id, now - FRESH).all();
+  const sent = await db.prepare('SELECT target AS id, code, no FROM invites WHERE sender = ? AND at > ?').bind(id, now - FRESH).all();
+  return { asks: pick(0), yes: pick(1), invites: invites.results, sent: sent.results };
 }
 // Schickt eine Mitteilung. en, de: der Text. Zurück kommt, was daraus wurde.
 async function notify(db, to, friend, { en, de }, hash, tag, now) {
@@ -123,7 +128,7 @@ async function notify(db, to, friend, { en, de }, hash, tag, now) {
 }
 
 const acts = {
-  // Ein Gerät meldet sich: aktuelle Push-Adresse und Freunde. Zurück kommt eine Einladung, die noch wartet.
+  // Ein Gerät meldet sich: aktuelle Push-Adresse und Freunde. Zurück kommt, was auf es wartet.
   async sync(db, id, { sub, lang, friends }, now) {
     const { pub } = await keys(db);
     const old = await device(db, id);
@@ -135,12 +140,12 @@ const acts = {
     }
     const list = JSON.stringify([...new Set(Array.isArray(friends) ? friends.filter(isId) : [])].slice(0, 100));
     const address = cleanSub(sub);
-    await db.prepare('INSERT INTO devices (id, sub, lang, friends, seen) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE SET sub = ?2, lang = ?3, friends = ?4, seen = ?5, invite = NULL')
+    await db.prepare('INSERT INTO devices (id, sub, lang, friends, seen) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE SET sub = ?2, lang = ?3, friends = ?4, seen = ?5')
       .bind(id, address && JSON.stringify(address), lang === 'en' ? 'en' : 'de', list, now).run();
     // Wer schon auf der Liste steht, dessen Zusage ist angekommen.
     await db.prepare('DELETE FROM asks WHERE at < ?1 OR (target = ?2 AND yes = 1 AND sender IN (SELECT value FROM json_each(?3)))').bind(now - ASKED, id, list).run();
-    const invite = old?.invite && JSON.parse(old.invite);
-    return { key: pub, code: await codeOf(db, id), ...await waiting(db, id, now), invite: invite && now - invite.at < FRESH && JSON.parse(list).includes(invite.from) ? { name: invite.name, code: invite.code } : null };
+    const wait = await waiting(db, id, now);
+    return { key: pub, code: await codeOf(db, id), ...wait, invite: wait.invites.at(-1) || null }; // invite: für Spiele von vor dem Postfach
   },
   // Das Spiel ist offen oder wird weggelegt. Zurück kommen die Freunde, deren Spiel auch offen ist, aber nur gegenseitige.
   async here(db, id, { away }, now) {
@@ -191,13 +196,24 @@ const acts = {
     const friend = await device(db, to);
     if (!me || !friend || !JSON.parse(friend.friends).includes(id)) return { result: 'fremd' };
     const sent = JSON.parse(me.sent).filter((t) => now - t < 3600000);
-    const last = friend.invite && JSON.parse(friend.invite);
-    if (sent.length >= HOURLY || (last && last.from === id && now - last.at < PAUSE)) return { result: 'langsam' };
+    await db.prepare('DELETE FROM invites WHERE at < ?').bind(now - FRESH).run();
+    const last = await db.prepare('SELECT at FROM invites WHERE sender = ? AND target = ?').bind(id, to).first();
+    if (sent.length >= HOURLY || (last && now - last.at < PAUSE)) return { result: 'langsam' };
     await db.batch([
       db.prepare('UPDATE devices SET sent = ? WHERE id = ?').bind(JSON.stringify([...sent, now]), id),
-      db.prepare('UPDATE devices SET invite = ? WHERE id = ?').bind(JSON.stringify({ from: id, name: called, code, at: now }), to),
+      db.prepare('INSERT INTO invites (sender, target, name, code, no, at) VALUES (?1, ?2, ?3, ?4, 0, ?5) ON CONFLICT (sender, target) DO UPDATE SET name = ?3, code = ?4, no = 0, at = ?5').bind(id, to, called, code, now),
     ]);
     return notify(db, to, friend, { en: `${called} invites you to the table.`, de: `${called} lädt dich an den Tisch ein.` }, `komm=${code}`, 'tisch', now);
+  },
+  // Antwort auf die Einladungen an einen Tisch: Wer dort sitzt, braucht sie nicht mehr. Eine Absage sieht, wer eingeladen hat.
+  async reply(db, id, { code, yes }) {
+    await db.prepare(yes ? 'DELETE FROM invites WHERE target = ? AND code = ?' : 'UPDATE invites SET no = 1 WHERE target = ? AND code = ?').bind(id, String(code)).run();
+    return { result: 'da' };
+  },
+  // Der Tisch ist zu: Wer noch eingeladen ist, soll nicht ins Leere laufen.
+  async recall(db, id, { code }) {
+    await db.prepare('DELETE FROM invites WHERE sender = ? AND code = ?').bind(id, String(code)).run();
+    return { result: 'da' };
   },
 };
 

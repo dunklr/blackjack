@@ -25,7 +25,7 @@
           <button id="play" class="btn gold">Spielen</button>
           <button id="restart" class="btn" hidden>Neu</button>
         </div>
-        <div class="mode"><button id="withFriends" class="btn" aria-haspopup="dialog">Mit Freunden</button><button class="btn" data-rules>Regeln</button></div>
+        <div class="mode"><button id="withFriends" class="btn" aria-haspopup="dialog">Mit Freunden<span id="withNew"></span></button><button class="btn" data-rules>Regeln</button></div>
       </div>
       <div id="titleSet">
         <button class="small" id="titleLang" aria-haspopup="dialog">Sprache: <span id="langName"></span></button>
@@ -450,7 +450,7 @@
       <li>Im Hauptmenü öffnet einer einen Tisch, die anderen treten mit dem Code bei. Bis zu fünf Leute spielen zusammen, jeder am eigenen Gerät.</li>
       <li><b>Besetzung:</b> Der Spielleiter bestimmt unter „Tisch“, wer mitspielt: „+ Computer“ setzt einen Computer auf einen freien Platz, das Kreuz nimmt ihn wieder weg. Freie Plätze bleiben leer. Was er mitten in der Runde ändert, gilt ab der nächsten, und wer dazukommt, schaut bis dahin zu. Sind alle Plätze besetzt, macht ein Computer Platz. Gegen die Bank und beim Roulette geht es auch allein, sonst braucht es mindestens zwei.</li>
       <li><b>Spielleiter</b> ist, wer den Tisch geöffnet hat. Er startet das Spiel und wechselt unter „Tisch“ das Spiel, das dann für alle von vorn beginnt. Die nächste Runde darf danach jeder starten, wer zuerst tippt, startet sie für alle. Legt er das Handy weg, wartet das Spiel. Für alle anderen, die weg sind, spielt so lange der Computer.</li>
-      <li><b>Freunde:</b> Unter „Freunde“ steht dein fester Freundescode aus fünf Ziffern. Wer ihn bei sich eingibt, schickt dir eine Anfrage, die du annimmst oder ablehnst. Am gemeinsamen Tisch geht es auch mit „+ Freund“ neben dem Namen. Danach lädst du ihn mit „Einladen“ an jeden neuen Tisch ein, und er bekommt eine Mitteilung. Am iPhone geht das nur, wenn das Spiel auf dem Homescreen liegt und von dort geöffnet wurde.</li>
+      <li><b>Freunde:</b> Unter „Freunde“ steht dein fester Freundescode aus fünf Ziffern. Wer ihn bei sich eingibt, schickt dir eine Anfrage, die du annimmst oder ablehnst. Am gemeinsamen Tisch geht es auch mit „+ Freund“ neben dem Namen. Danach lädst du ihn mit „Einladen“ an jeden neuen Tisch ein, und er bekommt eine Mitteilung. Anfragen und Einladungen warten im „Postfach“, eine Einladung gilt 15 Minuten. Am iPhone geht das nur, wenn das Spiel auf dem Homescreen liegt und von dort geöffnet wurde.</li>
       <li>Es gelten dieselben Regeln wie allein, mit diesen Ausnahmen:</li>
       <li><b>Blackjack:</b> Statt des Duells spielen alle nacheinander gegen die Bank, nur um Gold und ohne Herzen. Es gelten die Kasinoregeln: sechs Kartenspiele, die Bank nimmt erst nur eine Karte, zieht bis 16 und steht ab 17. Ein Blackjack zahlt 3 zu 2. Verdoppeln geht mit den ersten zwei Karten, teilen einmal, geteilte Asse bekommen nur je eine Karte. Hat die Bank am Ende Blackjack, sind auch verdoppelte und geteilte Einsätze weg. Zeigt sie ein Ass, kannst du dich für den halben Einsatz versichern, das zahlt 2 zu 1. Gesetzt wird gleichzeitig. Jeder startet mit 100. Wer pleite ist, entscheidet vor der nächsten Runde: mit 100 wieder mitspielen oder zuschauen, bis der Spielleiter ein anderes Spiel auswählt.</li>
       <li><b>Roulette:</b> Jeder setzt für sich aus eigener Kasse, der Spielleiter dreht für alle. Drehen kann er erst, wenn jeder „Fertig“ oder „Passen“ getippt hat. Wer weg ist, setzt aus. Wer pleite ist, fängt mit 100 neu an.</li>
@@ -467,12 +467,13 @@
 
   <dialog id="friends" class="panel" aria-labelledby="friendsTitle">
     <h2 id="friendsTitle" tabindex="-1" autofocus>Mit Freunden</h2>
+    <div id="fTabs" role="group" aria-label="Ansicht" hidden><button type="button" class="btn" data-tab="fPlay">Spielen</button><button type="button" class="btn" data-tab="pals">Freunde</button><button type="button" class="btn" data-tab="mail">Postfach<span id="mailNew"></span></button></div>
+    <div id="fPlay">
     <form id="fStart" method="dialog">
       <label>Dein Name <input id="fName" maxlength="10" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
       <button id="fBack" type="button" class="btn gold" hidden></button>
       <div class="join"><label>Code <input id="fCode" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"></label><button id="fJoin" type="button" class="btn gold">Beitreten</button></div>
       <button id="fOpen" type="button" class="btn">Neuen Tisch öffnen</button>
-      <button id="fPals" type="button" class="btn" aria-haspopup="dialog" hidden>Freunde</button>
       <p id="fHint" class="fine" hidden>Freunde einladen geht am iPhone nur vom Homescreen: im Browser auf Teilen tippen, dann „Zum Home-Bildschirm“, und das Spiel von dort öffnen.</p>
       <p class="fine">Jeder spielt am eigenen Handy, alle brauchen Internet. Bis zu fünf Plätze, auf freie kannst du Computer setzen. Die Verbindung läuft verschlüsselt über öffentliche, kostenlose Vermittler im Netz.</p>
     </form>
@@ -484,22 +485,29 @@
       <div class="row"><button id="fShare" class="btn">Einladen</button><button id="fGo" class="btn gold"></button></div>
       <button id="fLeave" class="small"></button>
     </div>
+    </div>
+    <div id="pals" hidden>
+      <ul id="palList"></ul>
+      <p id="palNone">Noch keine Freunde. Gib unten den Freundescode eines anderen ein, oder tippt am gemeinsamen Tisch neben dem Namen auf „+ Freund“.</p>
+      <button id="palShare" class="btn">Link zum Tisch teilen</button>
+      <form id="palForm" class="join"><label>Freundescode <input id="palCode" maxlength="7" inputmode="numeric" autocomplete="off" enterkeyhint="send"></label><button id="palAsk" class="btn gold">Anfragen</button></form>
+      <div id="palMine" class="join" hidden><p>Dein Freundescode <b id="palId"></b></p><button id="palTell" type="button" class="btn">Teilen</button></div>
+      <details class="fine"><summary>Was wird gespeichert?</summary>Die Liste gilt für dieses Gerät. Grün heißt: Das Spiel ist dort gerade offen. Das sehen nur Freunde, die sich gegenseitig hinzugefügt haben. Ein kleiner Server speichert dafür eine Kennung des Geräts, deinen Freundescode, die Kennungen deiner Freunde und wann dein Spiel zuletzt offen war. Einladungen liegen dort 15 Minuten, dein Name nur, solange eine Anfrage oder Einladung offen ist.</details>
+    </div>
+    <div id="mail" hidden>
+      <div id="mailAll">
+        <h3 id="mailGames">Einladungen an den Tisch</h3>
+        <ul id="mailInvites"></ul>
+        <h3 id="mailPeople">Freundschaftsanfragen</h3>
+        <ul id="mailAsks"></ul>
+        <p id="mailNone">Nichts Neues. Hier landen Einladungen an einen Tisch und Freundschaftsanfragen.</p>
+      </div>
+      <p id="palState" class="fine"></p>
+      <button id="palBell" class="btn">Mitteilungen einschalten</button>
+    </div>
+    <p id="palNote" role="alert" hidden></p>
     <p id="fNote" role="alert" hidden></p>
     <button id="fClose" class="small">Zurück</button>
-  </dialog>
-
-  <dialog id="pals" class="panel" aria-labelledby="palsTitle">
-    <h2 id="palsTitle" tabindex="-1" autofocus>Freunde</h2>
-    <ul id="palList"></ul>
-    <p id="palNone">Noch keine Freunde. Gib unten den Freundescode eines anderen ein, oder tippt am gemeinsamen Tisch neben dem Namen auf „+ Freund“.</p>
-    <button id="palShare" class="btn">Link zum Tisch teilen</button>
-    <form id="palForm" class="join"><label>Freundescode <input id="palCode" maxlength="7" inputmode="numeric" autocomplete="off" enterkeyhint="send"></label><button id="palAsk" class="btn gold">Anfragen</button></form>
-    <p id="palNote" role="alert" hidden></p>
-    <div id="palMine" class="join" hidden><p>Dein Freundescode <b id="palId"></b></p><button id="palTell" type="button" class="btn">Teilen</button></div>
-    <p id="palState" class="fine"></p>
-    <button id="palBell" class="btn">Mitteilungen einschalten</button>
-    <p class="fine">Die Liste gilt für dieses Gerät. Grün heißt: Das Spiel ist dort gerade offen. Das sehen nur Freunde, die sich gegenseitig hinzugefügt haben. Ein kleiner Server speichert dafür eine Kennung des Geräts, deinen Freundescode, die Kennungen deiner Freunde, kurz die letzte Einladung und wann dein Spiel zuletzt offen war. Dein Name liegt dort nur, solange eine Anfrage offen ist.</p>
-    <button id="palClose" class="small">Zurück</button>
   </dialog>
 
   <dialog id="styles" class="panel choice" aria-label="Stil wählen"></dialog>
